@@ -1,5 +1,11 @@
 # MOA Catalog availability observations
 
+> **Moved on December 4, 2026.** This check no longer runs in n8n. It runs in MoaOS, outside the shop app, on a Vercel cron at the same minutes (4, 19, 34 and 49 of each hour, UTC): `GET os.magnumopus.agency/api/shop-observers/availability`. The targets and the pass rules are unchanged; they were copied from `scripts/operations/n8n-availability.mjs` into MoaOS `src/lib/shop-observers.ts` and are tested there against the n8n code on the same failure cases. Each result is a row in the MoaOS table `shop_observations` (kind `availability`, 45 days kept) instead of n8n's execution history. It still sends no message to anyone.
+>
+> To read it: `GET os.magnumopus.agency/api/shop-observers/latest` (signed-in MOA staff, or the internal secret) returns the newest result of each check and `quiet: true` when a check has not run for more than two of its intervals. A 200 from the check route means the check ran, not that the shop is healthy: read `healthy`. Wherever the procedure below says to open the n8n Executions view, read that result instead. The n8n workflow `3pcoIJotE7sgBUP8` is kept only until it is switched off; the sections below describe it as it ran from October 6 to December 4 and are kept as the record.
+>
+> One difference to know: MoaOS and the shop are separate projects but both run on Vercel, so a Vercel-wide outage would stop the observer too. n8n was on separate infrastructure. The GitHub Actions observer remains the path that does not depend on Vercel.
+
 The independent observer runs in the existing [MOA n8n cloud account](https://magnumopus.app.n8n.cloud/workflow/3pcoIJotE7sgBUP8). Workflow ID: `3pcoIJotE7sgBUP8`. Its source is `scripts/operations/n8n-availability.mjs`; generate the workflow JSON by running that script. It uses five nodes: Schedule, three public GET requests, and a result summary. No application credentials, customer records, Slack nodes, email nodes or factory actions are present.
 
 The UTC schedule is minute 4, 19, 34 and 49 of each hour. This consumes 96 executions per day, about 2,880 per 30 days, from the existing n8n plan. No subscription or capacity upgrade was made. Remaining account quota was not independently verified; monitor usage alongside other MOA workflows. The observer is isolated from the existing 24 workflows, which were not edited.
