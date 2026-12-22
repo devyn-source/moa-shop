@@ -17,9 +17,10 @@ export type Studio3DStyle = {
 };
 
 const V = "10";
-const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${V}`;
+const assetVersion = (slug: string) => slug === "work-jacket" ? "11" : V;
+const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${assetVersion(slug)}`;
 // Written by ~/projects/moa-express-render/studio3d/detail.py; the numbers are the box it prints.
-const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${V}`, halfW, bottom, top });
+const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${assetVersion(slug)}`, halfW, bottom, top });
 export const fabricUrl = (f: Fabric) => `/studio3d/${f}.webp?v=${V}`;
 
 export const STUDIO_3D: Record<string, Studio3DStyle> = {

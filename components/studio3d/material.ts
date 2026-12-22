@@ -26,6 +26,10 @@ attribute vec4 aData; varying vec4 vData; varying vec2 vPrint; varying vec3 vObj
 `;
 const VERT_BODY = /* glsl */ `
 vData = aData; vPrint = uv; vObj = position; vObjN = normal;
+#ifdef WORK_JACKET
+  // Exterior artwork cannot print through to the inside of the garment.
+  vData.ba *= 1. - aData.g;
+#endif
 `;
 
 const FRAG_HEAD = /* glsl */ `
@@ -110,6 +114,10 @@ const FRAG_COLOR = /* glsl */ `
   vec2 dq = vec2((vObj.x + uBox.x) / (4. * uBox.x), (vObj.y - uBox.y) / (uBox.z - uBox.y));
   vec3 sew = textureGrad(uDetail, dq + vec2(vObjN.z < 0. ? .5 : 0., 0.), dFdx(dq), dFdy(dq)).rgb - .5;
   float sewOn = uBox.w * smoothstep(.08, .32, abs(normalize(vObjN).z));
+  #ifdef WORK_JACKET
+    // The reverse of the jacket has no zipper tape or pocket openings.
+    sewOn *= 1. - smoothstep(.12,.72,vData.g);
+  #endif
   gSew = vec3(sew.xy * 2.8 * sewOn, 0.); tone *= 1. + sew.z * 1.42 * sewOn;
   if (uDrape > 0.) gSew.xy += tension(vObj) * uDrape * smoothstep(.17,.75,abs(vObjN.z));
 
@@ -117,14 +125,38 @@ const FRAG_COLOR = /* glsl */ `
   vec3 fq = vec3(vObj.x + vObj.y * .10, vObj.y, vObj.z);
   float fib = .5; if (uHeather > .5) fib = vnoise(fq * vec3(24., 5., 24.)) * .40 + vnoise(fq * vec3(52., 13., 52.) + 7.) * .35 + vnoise(fq * vec3(8., 2.6, 8.) + 3.) * .25;
   vec3 dyed = diffuseColor.rgb;
-  // corduroy: vertical wales, eight to the inch
-  float tw = vObj.x > -8. && vObj.x < 8. && vObj.y > 20.5 ? (vObj.z > 0. ? textureLod(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.), 0.).r : textureLod(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.), 0.).g) : 0.;
-  float cord = smoothstep(.35, .65, tw) * uTrimOn; float wc = (bw.x > .6 ? vObj.z : vObj.x) * 8.; float wf = 1. - smoothstep(.3, .8, fwidth(wc)); float wale = pow(abs(sin(wc * 3.14159)), .5);
-  dyed = mix(dyed, uTrimColor * mix(.92, .62 + .42 * wale, wf), cord);
+  #ifdef WORK_JACKET
+    // Carry each wale from one point around the neck to the other. A
+    // dominant-axis projection breaks the ridges at the roll of the collar.
+    vec2 at = vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.);
+    vec2 trim = texture2D(uTrimMask, at).rg;
+    float facing = smoothstep(-.92,.32,vObj.z);
+    float tw = mix(trim.g, trim.r, facing);
+    // The shoulder underneath the swept-back points shares the mask's XY.
+    // Follow the raised roll so the cord stops before it hits the canvas.
+    float roll = smoothstep(26.21,26.50,vObj.y);
+    tw *= mix(1., roll, smoothstep(3.14,4.03,abs(vObj.x)) * (1. - facing));
+    float cord = smoothstep(.22,.67,tw) * uTrimOn;
+    float radius = max(.01, length(vObj.xz));
+    float arc = atan(abs(vObj.x), -vObj.z + 1.e-6);
+    float wc = arc * 25. + .055 * slub;
+    float wf = 1. - smoothstep(.24,.65,length(vec2(dFdx(wc),dFdy(wc))));
+    float phase = wc * 6.2831853;
+    float wale = .5 - .5 * cos(phase);
+    float pile = smoothstep(.01, .81, wale);
+    // Use the analytic slope so grazing light does not turn the narrow
+    // flutes into rows of alternating dots at medium distance.
+    vec3 tangent = vec3(-sign(vObj.x)*vObj.z,0.,abs(vObj.x))/radius;
+    gSew += tangent * (.29 * sin(phase) * (1.25 - wale) * wf * cord);
+    dyed = mix(dyed, uTrimColor * mix(.91, .70 + .35 * pile, wf), cord);
+    float speckle = vnoise(vObj * vec3(21., 23., 21.) + 4.5) - .5;
+    tone += .205 * speckle * (1. - smoothstep(.03,.095,footprint));
+    gWeave *= mix(1.28,.58,cord);
+  #endif
   vec3 base = dyed * tone;
   base *= mix(1., mix(.62, 1.20, smoothstep(.30, .66, fib)), uHeather);
 
-  gHeight = wale * .022 * cord * wf; gInk = 0.; gRough = clamp(roughness + dry * .12 + slub * .08, .42, .99); gClothMix = 1.;
+  gHeight = 0.; gInk = 0.; gRough = clamp(roughness + dry * .12 + slub * .08, .42, .99); gClothMix = 1.;
   #ifdef TWILL_CAP
     // Follow the six curved gores of the existing crown. These are the
     // ellipse, seam offsets and stitch pitch used in studio3d/proc.py.
@@ -192,6 +224,7 @@ const FRAG_COLOR = /* glsl */ `
 export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle) {
   const m = new THREE.MeshPhysicalMaterial({ color: "#cccccc", roughness: s.roughness, metalness: 0, side: THREE.DoubleSide, sheen: s.sheen, sheenRoughness: 0.55, specularIntensity: s.fabric === "nylon" ? 0.7 : 0.35 });
   m.defines ??= {};
+  if (s.trimMask) m.defines.WORK_JACKET = 1;
   if (s.fabric === "twill") m.defines.TWILL_CAP = 1;
   if (s.fabric === "fleece") m.defines.BRUSHED_FLEECE = 1;
   m.userData.cloth = uniforms;
