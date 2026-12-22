@@ -5,26 +5,26 @@
   "front": {
    "w": 2400,
    "h": 3000,
-   "hpsY": 632.1,
+   "hpsY": 632.8,
    "cfX": 1200.0,
-   "pxPerIn": 60.131
+   "pxPerIn": 59.987
   },
   "back": {
    "w": 2400,
    "h": 3000,
-   "hpsY": 632.1,
+   "hpsY": 632.8,
    "cfX": 1200.0,
-   "pxPerIn": 60.131
+   "pxPerIn": 59.987
   }
  },
  "base": "light",
- "v": "f2473fdc49",
+ "v": "072855e262",
  "colours": {
   "light": "#C8C8C8"
  },
- "card": "card-8515c7527b.webp",
+ "card": "card-472a92cc4c.webp",
  "trim": {
-  "front": "trim-front-998140b479.webp",
-  "back": "trim-back-f4db23910b.webp"
+  "front": "trim-front-7b1e14ef96.webp",
+  "back": "trim-back-b4eb2edac7.webp"
  }
 }

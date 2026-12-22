@@ -16,7 +16,7 @@ export type Studio3DStyle = {
   polar?: number; // resting camera tilt in degrees from straight up
 };
 
-const V = "8";
+const V = "9";
 const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${V}`;
 // Written by ~/projects/moa-express-render/studio3d/detail.py; the numbers are the box it prints.
 const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${V}`, halfW, bottom, top });

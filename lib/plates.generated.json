@@ -27,26 +27,26 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 950.3,
+    "hpsY": 949.0,
     "cfX": 1200.0,
-    "pxPerIn": 56.16
+    "pxPerIn": 56.12
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 950.3,
+    "hpsY": 949.0,
     "cfX": 1200.0,
-    "pxPerIn": 56.16
+    "pxPerIn": 56.12
    }
   },
   "base": "light",
-  "v": "633c12f03a",
+  "v": "8a9cd4cb36",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-93d5b90496.webp",
+  "card": "card-cbd6dde514.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-fe9fc5c9ae.webp"
+  "cardBack": "cardback-323f3b1523.webp"
  },
  "heavyweight-tee": {
   "kind": "2d",
@@ -55,26 +55,26 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 611.9,
+    "hpsY": 612.9,
     "cfX": 1200.0,
-    "pxPerIn": 60.612
+    "pxPerIn": 60.613
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 611.9,
+    "hpsY": 612.9,
     "cfX": 1200.0,
-    "pxPerIn": 60.612
+    "pxPerIn": 60.613
    }
   },
   "base": "light",
-  "v": "597d23f023",
+  "v": "ebeb15b7e3",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-fade0a2dd5.webp",
+  "card": "card-cf5072735f.webp",
   "lead": "Bone",
-  "cardBack": "cardback-caafe89ca8.webp"
+  "cardBack": "cardback-324864fc88.webp"
  },
  "rib-knit-beanie": {
   "kind": "2d",
@@ -145,13 +145,13 @@
    }
   },
   "base": "light",
-  "v": "cf60efbd4d",
+  "v": "51a9921d63",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-f464e0ed80.webp",
+  "card": "card-f34f23f551.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-99f9b3efee.webp"
+  "cardBack": "cardback-05869c55b4.webp"
  },
  "vintage-cut-tee": {
   "kind": "2d",
@@ -160,26 +160,26 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 635.4,
+    "hpsY": 638.4,
     "cfX": 1200.0,
-    "pxPerIn": 64.026
+    "pxPerIn": 63.849
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 635.4,
+    "hpsY": 638.4,
     "cfX": 1200.0,
-    "pxPerIn": 64.026
+    "pxPerIn": 63.849
    }
   },
   "base": "light",
-  "v": "87ecd04025",
-  "card": "card-260314f093.webp",
+  "v": "5cf455d8e7",
+  "card": "card-e6fec4225e.webp",
   "colours": {
    "light": "#C8C8C8"
   },
   "lead": "Jet Black",
-  "cardBack": "cardback-1250ebec8a.webp"
+  "cardBack": "cardback-876e49971a.webp"
  },
  "work-jacket": {
   "kind": "2d",
@@ -188,29 +188,29 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 632.1,
+    "hpsY": 632.8,
     "cfX": 1200.0,
-    "pxPerIn": 60.131
+    "pxPerIn": 59.987
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 632.1,
+    "hpsY": 632.8,
     "cfX": 1200.0,
-    "pxPerIn": 60.131
+    "pxPerIn": 59.987
    }
   },
   "base": "light",
-  "v": "f2473fdc49",
+  "v": "072855e262",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-8515c7527b.webp",
+  "card": "card-472a92cc4c.webp",
   "trim": {
-   "front": "trim-front-998140b479.webp",
-   "back": "trim-back-f4db23910b.webp"
+   "front": "trim-front-7b1e14ef96.webp",
+   "back": "trim-back-b4eb2edac7.webp"
   },
   "lead": "Walnut",
-  "cardBack": "cardback-eb223b0542.webp"
+  "cardBack": "cardback-1db62e1ecc.webp"
  }
 }
