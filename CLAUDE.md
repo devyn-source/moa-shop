@@ -119,6 +119,11 @@ Factory grading specs (xlsx) → parsed into `product_zones.measurements` (POMs 
 - Tech packs: `lib/techpack/`, drawn on request at `/api/admin/tech-pack?order=<shop order id>` or `?style=<slug>`. Specs come from `scripts/launch-specs.mjs` until someone edits them at `/admin/specs`. A pack reads DRAFT until its spec is locked.
 - Routing: `lib/factory-routing.ts` only suggests. `lib/handoff.ts` prepares the internal handoff after the last proof approval, and only when every spec is locked. Neither sends anything to a factory.
 
+## Customer pages: design (Dec 21, 2026)
+- `app/shop.css` loads last and owns every customer page. It follows magnumopus.agency: cutouts on cream, big left titles, all text #1E1E1E, no lines, frames, grey text or rounded images, black buttons, choices shown by a solid black fill or bold. It replaces the older visual rules below for customer pages; admin screens keep `globals.css`.
+- Home opens on `components/hx/HeroStage.tsx` (the real 3D stage). Style cards read `lib/style-cards.ts`; back views come from `~/projects/moa-express-render/make_card_backs.py`.
+- Request limits live in this project's Supabase (`take_rate_limit`), see `lib/rate-limit.ts`.
+
 ## Brand — match MOA OS exactly (do not approximate)
 
 Source of truth: `~/moa-os` (`src/app/globals.css`, `sidebar.tsx`, `stat-card.tsx`, `page-header.tsx`). Local assets in `public/brand/`.

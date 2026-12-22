@@ -5,7 +5,7 @@ export function PageHero({ title, children }: { title: ReactNode; children?: Rea
   return (
     <section className="hx-row hx-pagehero">
       <h1 className="hx-h2 hx-pagehero-title">{title}</h1>
-      {children ? <div className="hx-split-side">{children}</div> : null}
+      {children ? <div className="hx-pagehero-copy">{children}</div> : null}
     </section>
   );
 }

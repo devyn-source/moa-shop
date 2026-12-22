@@ -135,10 +135,10 @@ export function CheckoutClient({ express = false }: { express?: boolean }) {
   }
 
   if (!hydrated) return <main className="page checkout-page" aria-busy="true"><p>Loading your order…</p></main>;
-  if (!items.length) return <main className="page checkout-page"><div className="empty-state">Your cart is empty. <Link href="/shop" className="link-button">Browse the shop</Link></div></main>;
+  if (!items.length) return <main className="hx checkout-page"><div className="empty-state">Your cart is empty. <Link href="/shop" className="link-button">Browse the shop</Link></div></main>;
 
   return (
-    <main className="page checkout-page">
+    <main className="hx checkout-page">
       {clerkConfigured ? <ClerkContactPrefill onPrefill={handlePrefill} /> : null}
       <nav className="co-progress" aria-label="Checkout progress">
         <Link href="/cart"><span>01</span> Cart</Link>
@@ -146,8 +146,7 @@ export function CheckoutClient({ express = false }: { express?: boolean }) {
         <span><span>03</span> Payment</span>
       </nav>
       <header className="co-heading">
-        <p className="eyebrow">Checkout</p>
-        <h1 className="hx-h2">The final details.</h1>
+        <h1 className="hx-h2 hx-pagehero-title">Checkout</h1>
         <p className="hx-body">One delivery address for your order. Your production proof follows payment.</p>
       </header>
       <div className="co-layout">
@@ -192,7 +191,7 @@ export function CheckoutClient({ express = false }: { express?: boolean }) {
           {error ? <p className="co-error" role="alert">{error}</p> : null}
           <button className="button button--lg button--full co-pay" type="submit" form="checkout-form" disabled={submitting || !ipAttested}>{submitting ? "Opening payment…" : "Continue to payment"}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
           <p className="co-payment-note">Applicable sales tax is calculated at payment. Pay for your order, then review your production proof. Nothing is made until you approve.</p>
-          <div className="co-next"><span>After payment</span><h3>Your proof, then production.</h3><p>{express ? "We check every placement and prepare your proof by the end of the next business day. Review it or request a change from your account." : "We check your artwork and prepare your production proof for approval in your account."}</p></div>
+          <div className="co-next"><span>After payment</span><h3>Your proof</h3><p>{express ? "We check every placement and prepare your proof by the end of the next business day. Review it or request a change from your account." : "We check your artwork and prepare your production proof for approval in your account."}</p></div>
           <div className="co-help"><InvoiceRequestDialog prefillEmail={accountEmail ?? ""} /><BespokeLine from="checkout" className="trust-note" /></div>
         </aside>
       </div>

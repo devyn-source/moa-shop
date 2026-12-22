@@ -77,11 +77,6 @@ export default async function ProductPage({
     const initialComponents = (preset?.components ?? []).filter((c) => eligibleIds.has(c.productId));
     return (
       <main className="page">
-        <nav className="crumbs" aria-label="Breadcrumb">
-          <Link href="/shop">Shop</Link>
-          <span aria-hidden>/</span>
-          <span className="crumb-current">{product.displayName}</span>
-        </nav>
         <BoxBuilder product={product} eligible={eligible} packaging={packaging} initialComponents={initialComponents} />
         <CaseStudies slug={product.slug} />
       </main>
@@ -122,16 +117,9 @@ export default async function ProductPage({
   };
 
   return (
-    <main className="page">
+    <main className="pdp-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <Link href="/shop">Shop</Link>
-        <span aria-hidden>/</span>
-        <span>{product.category}</span>
-        <span aria-hidden>/</span>
-        <span className="crumb-current">{product.skuCode}</span>
-      </nav>
 
       {(() => {
         // Start the mockup download with the HTML, before any script runs.

@@ -1,4 +1,5 @@
-import { BespokeLine } from "@/components/hx/Bespoke";
+import { HeroStage } from "@/components/hx/HeroStage";
+import { styleCard } from "@/lib/style-cards";
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -23,8 +24,8 @@ export const metadata: Metadata = {
 const fromPrice = (p: CatalogProduct) => Math.min(...p.priceTiers.map((t) => t.perUnitUsd));
 const stagger = (i: number) => ({ "--lp-i": i } as CSSProperties);
 
-// Same layout language as the studio site: full-bleed photography, the terracotta
-// wordmark, big left-aligned section titles, hairline rows. The shop path comes first.
+// Same language as magnumopus.agency: cutouts on cream, big left titles, black type, space
+// instead of lines. The page opens on the product.
 export default async function LandingPage() {
   const [products, thumbs] = await Promise.all([getProducts(), listModelThumbs()]);
   const styles = products.filter((p) => !p.isBundleBuilder && p.category !== "packaging" && p.slug !== "test-sku");
@@ -50,34 +51,14 @@ export default async function LandingPage() {
   return (
     <main className="hx">
       <ScrollReveal />
-      <StickyCta fromLabel={`From ${currency(fromLow)}/unit`} />
+      <StickyCta fromLabel={`${moq} piece minimum`} />
 
-      {/* ===== Hero: the studio's photo + wordmark, the shop's offer ===== */}
-      <section className="hx-hero">
-        <Image className="hx-hero-img" src="/landing/studio-hero.webp" alt="The Magnum Opus studio in Los Angeles" fill priority sizes="100vw" />
-        <div className="hx-hero-shade" aria-hidden />
-        <div className="hx-hero-inner">
-          <ul className="hx-hero-tags">
-            <li>Cut and sew</li>
-            <li>{moq} piece minimum</li>
-            <li>Proof in one business day</li>
-            <li>One invoice</li>
-          </ul>
-          <h1 className="hx-wordmark">MOA Shop</h1>
-          <div className="hx-hero-foot">
-            <div>
-              <p className="hx-hero-lede">Custom merch in smaller runs, cut and sewn to our own patterns.</p>
-              <p className="hx-hero-sub">From {currency(fromLow)}/unit. Designed on the garment, proofed by the next business day.</p>
-            </div>
-            <div className="hx-hero-ctas">
-              <Link className="hx-btn hx-btn--primary" href="#styles">Start designing</Link>
-              <Link className="hx-btn hx-btn--glass" href="/shop">Browse styles</Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      <HeroStage styles={styles.map((p) => styleCard(p, thumbs[p.slug]))} first="work-jacket">
+        <p className="hs-lede">Custom merch in smaller runs, cut and sewn to our own patterns.</p>
+        <p className="hs-sub">{moq} piece minimum. Volume pricing from {currency(fromLow)} per unit.</p>
+        <Link className="hx-btn" href="#styles">See all styles</Link>
+      </HeroStage>
 
-      {/* ===== Clientele ===== */}
       <section className="hx-row hx-clients" aria-label="Clientele">
         <h2 className="hx-h2">Clientele</h2>
         <div className="lp-marquee-viewport">
@@ -90,105 +71,59 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      {/* ===== The styles (the conversion core, high on the page) ===== */}
       <section className="hx-row hx-styles" id="styles">
-        <div className="hx-split-head" data-reveal>
+        <div className="hx-head" data-reveal>
           <h2 className="hx-h2">The styles</h2>
-          <div className="hx-split-side">
-            <p className="hx-body">{styles.length} styles, cut and sewn to the patterns we produce for our clients. From {currency(fromLow)}/unit, {moq} piece minimum, delivered in {formatLeadTime(lead)}.</p>
-            <Link className="hx-btn hx-btn--dark" href="/shop">Browse all styles</Link>
-          </div>
+          <p className="hx-body">{styles.length} styles, {moq} piece minimum. Delivery starts at {formatLeadTime(lead)} after you approve the proof.</p>
         </div>
-        <StyleTiles products={styles} thumbs={thumbs} />
+        <StyleTiles products={styles} thumbs={thumbs} from="landing" />
       </section>
 
-      <HowRows stylesHref="#styles" />
+      <HowRows />
 
-      {/* ===== See it before it is made ===== */}
-      <section className="hx-dark">
-        <div className="hx-dark-copy" data-reveal>
-          <h2 className="hx-h2 hx-h2--light">See it before it is made.</h2>
-          <p className="hx-body hx-body--light">Your artwork goes onto a photo of the real garment, in the colour you pick, at its exact size and position in inches. Resolution and seams are checked as you place it.</p>
-          <dl className="hx-facts hx-facts--light">
-            <div><dt>Mockup fees</dt><dd>None</dd></div>
-            <div><dt>Proof</dt><dd>24 hr</dd></div>
-            <div><dt>Made before you approve</dt><dd>Nothing</dd></div>
-          </dl>
-          <Link className="hx-btn hx-btn--primary" href="#styles">Start designing</Link>
+      <section className="hx-row hx-inches">
+        <div className="hx-head" data-reveal>
+          <h2 className="hx-h2">Placed in inches</h2>
+          <p className="hx-body">Drag your artwork on the garment and read its width and position as you move it. Those are the measurements on your proof.</p>
+          <Link className="hx-btn" href="/p/heavyweight-hoodie">Design a hoodie</Link>
         </div>
-        <figure className="hx-dark-shot" data-reveal style={stagger(1)}>
-          <Image src="/landing/configurator-live.webp" alt="The MOA Shop configurator: a Jet Black heavyweight hoodie with the artwork placed at centre chest" width={1266} height={1570} sizes="(max-width: 900px) 92vw, 520px" />
-          <figcaption>Captured from the configurator</figcaption>
-        </figure>
+        <Image className="hx-inches-shot" src="/landing/inches.webp" alt="A Jet Black heavyweight hoodie on the MOA Shop stage with the MOA logo selected and measured across the chest" width={1710} height={1570} sizes="(max-width: 760px) 100vw, 60vw" data-reveal />
       </section>
 
-      {/* ===== Studio proof points ===== */}
       <section className="hx-row hx-studio">
         <h2 className="hx-h2" data-reveal>Studio</h2>
-        <div className="hx-split-side" data-reveal style={stagger(1)}>
-          <p className="hx-lead">The MOA Shop is run by Magnum Opus, a Los Angeles studio of designers, producers and engineers. Same team, same factories, same quality control as our largest programs.</p>
+        <div className="hx-studio-side" data-reveal style={stagger(1)}>
+          <p className="hx-lead">The MOA Shop is run by Magnum Opus, a Los Angeles product studio. The same team and factory partners make our clients&apos; larger programs.</p>
           <dl className="hx-facts">
-            <div><dt>Brands</dt><dd>112</dd></div>
-            <div><dt>Units delivered</dt><dd>504,731</dd></div>
-            <div><dt>Projects completed</dt><dd>198</dd></div>
+            <div><dt>Brands</dt><dd>126</dd></div>
+            <div><dt>Units delivered</dt><dd>436,047</dd></div>
+            <div><dt>Projects completed</dt><dd>518</dd></div>
           </dl>
         </div>
       </section>
 
-      {/* ===== Signature work ===== */}
       <section className="hx-row hx-work">
         <h2 className="hx-h2" data-reveal>Signature work</h2>
         <div className="hx-work-grid">
           {work.map((w, i) => (
             <figure key={w.name} className="hx-work-card" data-reveal style={stagger(i)}>
-              <Image src={w.img} alt={w.name} fill sizes="(max-width: 700px) 92vw, 32vw" />
-              <span className="hx-work-tag">{w.tag}</span>
-              <figcaption>{w.name}</figcaption>
+              <span className="hx-work-img"><Image src={w.img} alt={w.name} fill sizes="(max-width: 760px) 92vw, 31vw" /></span>
+              <figcaption><strong>{w.name}</strong><span>{w.tag}</span></figcaption>
             </figure>
           ))}
         </div>
       </section>
 
-      {/* ===== Made, not printed ===== */}
-      <section className="hx-row hx-compare">
-        <h2 className="hx-h2" data-reveal>Made, not printed</h2>
-        <div className="hx-table" data-reveal style={stagger(1)}>
-          <div className="hx-table-head"><span /><span>Print shops</span><span>MOA Shop</span></div>
-          {[
-            ["Garment", "Stock blanks with a print", "Cut and sewn to our patterns"],
-            ["Price", "A quote by email, days later", "Shown per unit, up front"],
-            ["Mockups", "Fees and PDF back-and-forth", "Live on the garment, free"],
-            ["Billing", "Add-ons after the fact", "One invoice for the full order"],
-            ["After you order", "Little visibility", "Tracked from proof to delivery"],
-          ].map(([k, a, b]) => (
-            <div key={k} className="hx-table-row"><span>{k}</span><span>{a}</span><span>{b}</span></div>
-          ))}
-        </div>
-      </section>
-
-      {/* ===== Questions ===== */}
       <section className="hx-row hx-faq" id="faq">
         <h2 className="hx-h2" data-reveal>Questions</h2>
-        <div className="hx-split-side">
+        <div>
           <div className="lp-faq-list">
             {faqs.map((f, i) => <FaqItem key={f.q} q={f.q} a={f.a} style={stagger(i)} />)}
           </div>
           <Link className="hx-link" href="/faq">All questions</Link>
         </div>
       </section>
-
-      {/* ===== Final CTA ===== */}
-      <section className="hx-row hx-final">
-        <h2 className="hx-h2 hx-final-h" data-reveal>Start with a style</h2>
-        <div className="hx-split-side" data-reveal style={stagger(1)}>
-          <p className="hx-body">Pick a style, design it on the garment and approve your proof. From {currency(fromLow)}/unit, delivered in {formatLeadTime(lead)}.</p>
-          <div className="hx-hero-ctas">
-            <Link className="hx-btn hx-btn--primary" href="#styles">Start designing</Link>
-            <Link className="hx-btn hx-btn--dark" href="/shop">Browse styles</Link>
-          </div>
-          <BespokeLine from="landing" />
-        </div>
-      </section>
+      <div className="hx-endpad" />
     </main>
   );
 }

@@ -1,200 +1,214 @@
 {
- "dad-hat": {
-  "kind": "2d",
-  "style": "dad-hat",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 531.0,
-    "cfX": 1192.0,
-    "pxPerIn": 297.846
-   }
+  "dad-hat": {
+    "kind": "2d",
+    "style": "dad-hat",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 531.0,
+        "cfX": 1192.0,
+        "pxPerIn": 297.846
+      }
+    },
+    "base": "light",
+    "v": "95835cbdd8",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "card": "card-5b1c97b4ce.webp",
+    "lead": "Jet Black"
   },
-  "base": "light",
-  "v": "95835cbdd8",
-  "colours": {
-   "light": "#C8C8C8"
+  "heavyweight-hoodie": {
+    "kind": "2d",
+    "style": "heavyweight-hoodie",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 944.0,
+        "cfX": 1199.5,
+        "pxPerIn": 56.238
+      },
+      "back": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 841.0,
+        "cfX": 1199.5,
+        "pxPerIn": 60.752
+      }
+    },
+    "base": "light",
+    "v": "c51bbed569",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "card": "card-6a91f882f0.webp",
+    "lead": "Jet Black",
+    "cardBack": "cardback-50bfb51b3d.webp"
   },
-  "card": "card-5b1c97b4ce.webp"
- },
- "heavyweight-hoodie": {
-  "kind": "2d",
-  "style": "heavyweight-hoodie",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 944.0,
-    "cfX": 1199.5,
-    "pxPerIn": 56.238
-   },
-   "back": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 841.0,
-    "cfX": 1199.5,
-    "pxPerIn": 60.752
-   }
+  "heavyweight-tee": {
+    "kind": "2d",
+    "style": "heavyweight-tee",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 615.0,
+        "cfX": 1209.0,
+        "pxPerIn": 61.0
+      },
+      "back": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 637.0,
+        "cfX": 1195.0,
+        "pxPerIn": 59.483
+      }
+    },
+    "base": "light",
+    "v": "66b9eeb022",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "card": "card-70c8cee119.webp",
+    "lead": "Bone",
+    "cardBack": "cardback-d8490196e7.webp"
   },
-  "base": "light",
-  "v": "c51bbed569",
-  "colours": {
-   "light": "#C8C8C8"
+  "rib-knit-beanie": {
+    "kind": "2d",
+    "style": "rib-knit-beanie",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 531.0,
+        "cfX": 1200.0,
+        "pxPerIn": 215.222
+      }
+    },
+    "base": "light",
+    "v": "4d883c3460",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "card": "card-bc7987e0f5.webp",
+    "lead": "Heather Gray"
   },
-  "card": "card-6a91f882f0.webp"
- },
- "heavyweight-tee": {
-  "kind": "2d",
-  "style": "heavyweight-tee",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 615.0,
-    "cfX": 1209.0,
-    "pxPerIn": 61.0
-   },
-   "back": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 637.0,
-    "cfX": 1195.0,
-    "pxPerIn": 59.483
-   }
+  "standard-tote": {
+    "kind": "2d",
+    "style": "standard-tote",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 1290.0,
+        "cfX": 1201.5,
+        "pxPerIn": 83.455
+      },
+      "back": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 1279.0,
+        "cfX": 1202.5,
+        "pxPerIn": 84.121
+      }
+    },
+    "base": "light",
+    "v": "91fec651d3",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "card": "card-ef13ea405b.webp",
+    "lead": "Natural",
+    "cardBack": "cardback-95717d00ee.webp"
   },
-  "base": "light",
-  "v": "66b9eeb022",
-  "colours": {
-   "light": "#C8C8C8"
+  "track-jacket": {
+    "kind": "2d",
+    "style": "track-jacket",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 527.7,
+        "cfX": 1198.0,
+        "pxPerIn": 70.743
+      },
+      "back": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 539.9,
+        "cfX": 1199.5,
+        "pxPerIn": 74.659
+      }
+    },
+    "base": "light",
+    "v": "329baff6c1",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "card": "card-24b0e4ad10.webp",
+    "lead": "Jet Black",
+    "cardBack": "cardback-6ef6f14f18.webp"
   },
-  "card": "card-70c8cee119.webp"
- },
- "rib-knit-beanie": {
-  "kind": "2d",
-  "style": "rib-knit-beanie",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 531.0,
-    "cfX": 1200.0,
-    "pxPerIn": 215.222
-   }
+  "vintage-cut-tee": {
+    "kind": "2d",
+    "style": "vintage-cut-tee",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 643.0,
+        "cfX": 1200.0,
+        "pxPerIn": 64.037
+      },
+      "back": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 643.0,
+        "cfX": 1199.5,
+        "pxPerIn": 64.0
+      }
+    },
+    "base": "light",
+    "v": "1e7a12d6c5",
+    "card": "card-7a8653225e.webp",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "lead": "Jet Black",
+    "cardBack": "cardback-52bfdf14ff.webp"
   },
-  "base": "light",
-  "v": "4d883c3460",
-  "colours": {
-   "light": "#C8C8C8"
-  },
-  "card": "card-bc7987e0f5.webp"
- },
- "standard-tote": {
-  "kind": "2d",
-  "style": "standard-tote",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 1290.0,
-    "cfX": 1201.5,
-    "pxPerIn": 83.455
-   },
-   "back": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 1279.0,
-    "cfX": 1202.5,
-    "pxPerIn": 84.121
-   }
-  },
-  "base": "light",
-  "v": "91fec651d3",
-  "colours": {
-   "light": "#C8C8C8"
-  },
-  "card": "card-ef13ea405b.webp"
- },
- "track-jacket": {
-  "kind": "2d",
-  "style": "track-jacket",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 527.7,
-    "cfX": 1198.0,
-    "pxPerIn": 70.743
-   },
-   "back": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 539.9,
-    "cfX": 1199.5,
-    "pxPerIn": 74.659
-   }
-  },
-  "base": "light",
-  "v": "329baff6c1",
-  "colours": {
-   "light": "#C8C8C8"
-  },
-  "card": "card-24b0e4ad10.webp"
- },
- "vintage-cut-tee": {
-  "kind": "2d",
-  "style": "vintage-cut-tee",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 643.0,
-    "cfX": 1200.0,
-    "pxPerIn": 64.037
-   },
-   "back": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 643.0,
-    "cfX": 1199.5,
-    "pxPerIn": 64.0
-   }
-  },
-  "base": "light",
-  "v": "1e7a12d6c5",
-  "card": "card-7a8653225e.webp",
-  "colours": {
-   "light": "#C8C8C8"
+  "work-jacket": {
+    "kind": "2d",
+    "style": "work-jacket",
+    "views": {
+      "front": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 633.1,
+        "cfX": 1196.0,
+        "pxPerIn": 59.866
+      },
+      "back": {
+        "w": 2400,
+        "h": 3000,
+        "hpsY": 623.7,
+        "cfX": 1197.5,
+        "pxPerIn": 63.183
+      }
+    },
+    "base": "light",
+    "v": "bf04a6826b",
+    "colours": {
+      "light": "#C8C8C8"
+    },
+    "card": "card-54cecbad80.webp",
+    "trim": {
+      "front": "trim-front-1b19b1e2b7.webp",
+      "back": "trim-back-2ae0c919ac.webp"
+    },
+    "lead": "Walnut",
+    "cardBack": "cardback-d15c097154.webp"
   }
- },
- "work-jacket": {
-  "kind": "2d",
-  "style": "work-jacket",
-  "views": {
-   "front": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 633.1,
-    "cfX": 1196.0,
-    "pxPerIn": 59.866
-   },
-   "back": {
-    "w": 2400,
-    "h": 3000,
-    "hpsY": 623.7,
-    "cfX": 1197.5,
-    "pxPerIn": 63.183
-   }
-  },
-  "base": "light",
-  "v": "bf04a6826b",
-  "colours": {
-   "light": "#C8C8C8"
-  },
-  "card": "card-54cecbad80.webp",
-  "trim": {
-   "front": "trim-front-1b19b1e2b7.webp",
-   "back": "trim-back-2ae0c919ac.webp"
-  }
- }
 }

@@ -165,3 +165,46 @@
   .round { display: flex; flex-wrap: wrap; gap: 8px; text-align: left; }
   .round small { font-size: 11px; }
 }
+
+/* Same rules as shop.css: no lines, no grey, sharp blocks, big left titles. */
+.portal { --color-neutral: #1E1E1E; --color-cream-dark: transparent; --frame-bg: transparent; max-width: none; padding-bottom: clamp(80px, 10vw, 160px); }
+.hero { display: block; background: none; border-radius: 0; overflow: visible; }
+.heroMain { padding: 0; }
+.hero h1 { max-width: none; margin: 20px 0 18px; font-size: clamp(38px, 7vw, 108px); line-height: .94; letter-spacing: -.025em; }
+.lede { max-width: 620px; font-size: 13px; }
+.micro { letter-spacing: 0; }
+.sandbox { padding: 0; font-weight: 700; color: var(--color-terracotta); }
+.status > span { display: none; }
+.progress { background: none; padding: clamp(32px, 4vw, 56px) 0 0; gap: 8px 24px; }
+.progress li, .progress li[data-state="complete"], .progress li[data-state="current"] { color: #1E1E1E; font-size: 12px; font-weight: 400; }
+.progress li[data-state="current"] { font-weight: 700; }
+.progress li::after, .timeline li::before { display: none; }
+.progress li .stepNumber, .progress li[data-state="complete"] .stepNumber { width: 28px; height: 28px; border: 0; border-radius: 0; background: #fff; color: #1E1E1E; }
+.progress li[data-state="current"] .stepNumber { background: #000; color: #fff; }
+.layout { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: clamp(28px, 4vw, 64px); margin-top: 32px; }
+.portal h2 { font-size: clamp(24px, 2.6vw, 40px); line-height: 1.02; letter-spacing: -.01em; }
+.summary h2, .shipping h2, .support h2, .cancellation h2 { font-size: 18px; }
+.workspaceHead { margin-top: clamp(56px, 7vw, 104px); }
+.count { min-width: 0; height: auto; border: 0; font-size: .5em; vertical-align: super; }
+.piece { border: 0; border-radius: 0; box-shadow: none; background: none; }
+.proofVisual { padding: 0; }
+.proofImage img { height: auto; max-height: 460px; padding: 0; }
+.pieceBody { padding: 0 0 0 28px; }
+.portal h3 { font-size: 18px; }
+.expand { padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 5px; }
+.badge, .badge[data-tone] { padding: 0; background: none; font-weight: 700; }
+.panel { border: 0; border-radius: 0; }
+.notice, .feedback { border: 0; border-radius: 0; background: #fff; }
+.shipping { background: #fff; }
+.timelineDot, .timeline li:first-child .timelineDot { border-radius: 0; background: #fff; color: #1E1E1E; }
+.panel .timelineDot { background: #EEEAE3; }
+.payment, .tracking, .cancellation, .details { border: 0; }
+.support, .cancellation { padding-left: 24px; padding-right: 24px; }
+.supportIcon { display: none; }
+.primaryLink { border-radius: 8px; background: #000; }
+.primaryLink:hover { background: #000; opacity: .82; }
+.textLink { color: #1E1E1E; text-decoration: underline; text-underline-offset: 5px; }
+.portal :global(.button) { border-radius: 8px; }
+@media (max-width: 1100px) { .pieceBody { padding: 18px 0 0; } }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .heroMain { padding: 0; } .hero h1 { font-size: 11vw; } .progress { padding: 28px 0 10px; } .mobileProgress { padding: 0; background: none; color: #1E1E1E; } .support, .cancellation { padding-left: 0; padding-right: 0; } }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ClerkProvider } from "@clerk/nextjs";
 import "./globals.css";
-import "./header-mobile.css";
+import "./shop.css";
 import { CartProvider } from "@/components/CartProvider";
 import { CartButton } from "@/components/CartButton";
 import { NavLink } from "@/components/NavLink";
@@ -75,57 +75,38 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <CartProvider>
         <ToastProvider>
         {launchMode() ? null : <PromoBanner />}
-        <header className="site-header site-header--sticky">
-          <nav className="site-nav site-nav--primary" aria-label="Primary navigation">
-            <NavLink href="/shop">Shop</NavLink>
-            <NavLink href="/faq">FAQ</NavLink>
-          </nav>
+        <header className="site-header">
           <Link className="brand-lockup" href="/" aria-label="MOA Shop home">
-            <Image className="brand-logo" src="/brand/logos/moa-logo.png" alt="MOA Magnum Opus" width={2104} height={766} sizes="110px" priority />
+            <Image className="brand-logo" src="/brand/logos/moa-mark-nav.svg" alt="MOA" width={45} height={35} priority unoptimized />
           </Link>
-          <div className="site-actions">
+          <nav className="site-nav" aria-label="Primary navigation">
+            <NavLink href="/shop">Styles</NavLink>
+            <NavLink href="/faq">Questions</NavLink>
             <AccountNav />
             <CartButton />
-          </div>
+          </nav>
         </header>
         <div id="main">{children}</div>
         <footer className="ft">
-          <div className="ft-top">
-            <div className="ft-brand">
-              <Image className="ft-logo" src="/brand/logos/moa-logo.png" alt="MOA Magnum Opus" width={2104} height={766} sizes="232px" />
-              <p className="ft-statement">
-                Every style is cut and sewn to our own patterns. Fixed prices, a proof in one business day and one invoice.
-              </p>
+          <Image className="ft-logo" src="/brand/logos/moa-logo.png" alt="MOA Magnum Opus" width={2104} height={766} sizes="(max-width: 760px) 60vw, 420px" />
+          <nav className="ft-nav" aria-label="Footer">
+            <div className="ft-col">
+              <Link href="/shop">Styles</Link>
+              <Link href="/orders">My orders</Link>
+              <Link href="/cart">Cart</Link>
+              <Link href="/faq">Questions</Link>
             </div>
-            <nav className="ft-nav" aria-label="Footer">
-              <div className="ft-col">
-                <p className="ft-h">Shop</p>
-                <Link href="/shop">All styles</Link>
-                <Link href="/orders">My orders</Link>
-                <Link href="/cart">Cart</Link>
-                <Link href="/faq">FAQ</Link>
-              </div>
-              <div className="ft-col">
-                <p className="ft-h">Socials</p>
-                <a href="https://instagram.com/magnumopus" target="_blank" rel="noreferrer">Instagram</a>
-              </div>
-            </nav>
-          </div>
-
-          <div className="ft-rule" aria-hidden />
-
-          <div className="ft-base">
-            <span className="ft-base-left">© {new Date().getFullYear()} Magnum Opus LLC, all rights reserved</span>
-            <div className="ft-base-right">
-              <span className="ft-tagline">Custom cut and sew. Proof in one business day. One invoice.</span>
-              <span className="ft-legal">
-                <Link href="/terms">Terms</Link>
-                <Link href="/refund-policy">Refunds</Link>
-                <Link href="/shipping">Shipping</Link>
-                <Link href="/privacy">Privacy</Link>
-              </span>
+            <div className="ft-col">
+              <Link href="/terms">Terms</Link>
+              <Link href="/refund-policy">Refunds</Link>
+              <Link href="/shipping">Shipping</Link>
+              <Link href="/privacy">Privacy</Link>
             </div>
-          </div>
+            <div className="ft-col">
+              <a href="https://instagram.com/magnumopus" target="_blank" rel="noreferrer">Instagram</a>
+            </div>
+          </nav>
+          <p className="ft-base">© {new Date().getFullYear()} Magnum Opus LLC, all rights reserved</p>
         </footer>
         </ToastProvider>
         </CartProvider>

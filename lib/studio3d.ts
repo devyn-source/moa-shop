@@ -15,7 +15,7 @@ export type Studio3DStyle = {
   polar?: number; // resting camera tilt in degrees from straight up
 };
 
-const V = "4";
+const V = "7";
 const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${V}`;
 export const fabricUrl = (f: Fabric) => `/studio3d/${f}.webp?v=${V}`;
 

@@ -5,18 +5,18 @@ type Appearance = NonNullable<ComponentProps<typeof SignIn>["appearance"]>;
 // Shared tokens cover sign-in, verification, account menus and profile UI.
 export const moaClerkAppearance = {
   variables: {
-    colorPrimary: "#B04731",
+    colorPrimary: "#000000",
     colorPrimaryForeground: "#FFFFFF",
     colorForeground: "#1E1E1E",
-    colorMutedForeground: "#6F6A63",
+    colorMutedForeground: "#1E1E1E",
     colorBackground: "#FFFFFF",
     colorInput: "#FFFFFF",
     colorInputForeground: "#1E1E1E",
-    colorBorder: "#E2DED6",
+    colorBorder: "#FFFFFF",
     colorMuted: "#EEEAE3",
     colorDanger: "#B04731",
     colorSuccess: "#3D7A4A",
-    colorRing: "rgba(176, 71, 49, 0.25)",
+    colorRing: "rgba(30, 30, 30, 0.3)",
     borderRadius: "0.5rem",
     fontFamily: '"Archivo Expanded", sans-serif',
     fontFamilyButtons: '"Archivo Expanded", sans-serif',
@@ -56,6 +56,6 @@ export const moaAuthAppearance = {
 export const moaAuthLocalization = {
   formFieldInputPlaceholder__emailAddress: "Your email",
   formFieldInputPlaceholder__emailAddress_username: "Your email",
-  signIn: { start: { title: "Welcome back", titleCombined: "Welcome back", subtitle: "", subtitleCombined: "" } },
+  signIn: { start: { title: "Sign in", titleCombined: "Sign in", subtitle: "", subtitleCombined: "" } },
   signUp: { start: { title: "Create an account", titleCombined: "Create an account", subtitle: "", subtitleCombined: "" } },
 };

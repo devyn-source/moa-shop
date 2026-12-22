@@ -56,10 +56,10 @@ export default async function OrdersPage() {
     .filter((p): p is NonNullable<typeof p> => Boolean(p && isVisible(p)));
 
   return (
-    <main className="page">
+    <main className="hx orders-page">
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
         <div>
-          <h1 className="hx-h2">Your orders</h1>
+          <h1 className="hx-h2 hx-pagehero-title">Your orders</h1>
           <p className="hx-body" style={{ marginTop: 10 }}>{email}</p>
         </div>
       </div>
@@ -91,7 +91,7 @@ export default async function OrdersPage() {
       {orders.length === 0 ? (
         <div className="empty-state" style={{ marginTop: 28 }}>
           No orders under this email yet.{" "}
-          <Link href="/shop" style={{ color: "var(--color-terracotta)" }}>Browse the shop</Link>
+          <Link href="/shop" className="hx-link">See the styles</Link>
         </div>
       ) : (
         <div className="ol-list">
@@ -149,8 +149,8 @@ export default async function OrdersPage() {
         <h2 className="sd-title">Saved designs</h2>
         {savedDesigns.length === 0 && wishlistProducts.length === 0 ? (
           <p className="sd-empty">
-            Nothing saved yet. Designs you share and products you heart land here.{" "}
-            <Link href="/shop" style={{ color: "var(--color-terracotta)" }}>Browse the shop</Link>
+            Nothing saved yet. Designs you share are kept here.{" "}
+            <Link href="/shop" className="hx-link">See the styles</Link>
           </p>
         ) : (
           <>

@@ -30,6 +30,7 @@ export type GarmentStageProps = {
   onError?: () => void;
   handleRef?: Ref<StageHandle>;
   label?: string;
+  spin?: boolean; // turn slowly until someone takes hold of it
 };
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
@@ -204,7 +205,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
 
 // Light rig and camera. The rig turns with the camera, so the garment reads as
 // turning on a stand under fixed studio light and the back is lit like the front.
-function Rig({ config, box, view, controls, onFacing, zoomRef }: { config: Studio3DStyle; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<(f: number) => void> }) {
+function Rig({ config, box, view, controls, onFacing, zoomRef, spin }: { spin?: boolean; config: Studio3DStyle; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<(f: number) => void> }) {
   const { camera, size, scene, invalidate, gl } = useThree();
   const key = useRef<THREE.DirectionalLight>(null), rig = useRef<THREE.Group>(null);
   const { centre, dist } = useMemo(() => {
@@ -214,6 +215,8 @@ function Rig({ config, box, view, controls, onFacing, zoomRef }: { config: Studi
   }, [box, size.width, size.height, config.hang]);
   const polar = ((config.polar ?? 87) * Math.PI) / 180;
   const anim = useRef<{ az: number; pol: number; d: number } | null>(null);
+  const held = useRef(false);
+  useEffect(() => { if (spin) invalidate(); }, [spin, invalidate]);
   const facing = useRef<PlateView>(view), booted = useRef(false);
   const sph = useMemo(() => new THREE.Spherical(), []), off = useMemo(() => new THREE.Vector3(), []);
   const put = (r: number, pol: number, az: number) => { off.setFromSphericalCoords(r, pol, az); camera.position.copy(centre).add(off); camera.lookAt(centre); };
@@ -239,6 +242,7 @@ function Rig({ config, box, view, controls, onFacing, zoomRef }: { config: Studi
       if (Math.abs(da) < 0.002 && Math.abs(a.d - sph.radius) < 0.05 && Math.abs(a.pol - sph.phi) < 0.002) anim.current = null;
       controls.current?.update(); invalidate(); off.copy(camera.position).sub(centre); sph.setFromVector3(off);
     }
+    else if (spin && !held.current && !still()) { put(sph.radius, sph.phi, sph.theta - Math.min(dt, 0.05) * 0.32); controls.current?.update(); invalidate(); off.copy(camera.position).sub(centre); sph.setFromVector3(off); }
     scene.environmentRotation.set(0, sph.theta, 0);
     if (rig.current) rig.current.rotation.y = sph.theta;
   });
@@ -269,7 +273,7 @@ function Rig({ config, box, view, controls, onFacing, zoomRef }: { config: Studi
       </Environment>
       <OrbitControls ref={controls} target={centre} enablePan={false} enableDamping dampingFactor={0.07} rotateSpeed={0.75} minDistance={dist * 0.22} maxDistance={dist * 1.15}
         minPolarAngle={Math.PI * 0.26} maxPolarAngle={Math.PI * 0.62}
-        onStart={() => { anim.current = null; }}
+        onStart={() => { anim.current = null; held.current = true; }}
         onEnd={() => { off.copy(camera.position).sub(centre); sph.setFromVector3(off); const v: PlateView = Math.abs(sph.theta) > Math.PI / 2 ? "back" : "front"; if (v !== facing.current) { facing.current = v; onFacing?.(v); } }} />
     </>
   );
@@ -282,7 +286,7 @@ function Scene(props: GarmentStageProps & { zoomRef: React.RefObject<(f: number)
   return (
     <>
       <Garment {...props} parts={parts} controls={controls} />
-      <Rig config={props.config} box={parts.box} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} />
+      <Rig config={props.config} box={parts.box} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} spin={props.spin} />
       <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={props.config.hang ? 0.3 : 0.55} scale={Math.max(s.x, s.z) * 1.7} blur={props.config.hang ? 2.6 : 1.7} far={props.config.hang ? s.y * 0.5 : s.y * 0.7} resolution={512} color="#2a221a" />
     </>
   );

@@ -1297,12 +1297,14 @@ export function PdpConfigurator({
                   aria-expanded={open}
                   aria-controls={`pdpx-panel-${s.key}`}
                   onClick={(e) => {
-                    // Keep the tapped header where it is while the step above collapses.
+                    // Keep the tapped header where it is while the step above collapses. On phones
+                    // it glides up under the garment instead, so the opened step is in view.
                     const el = e.currentTarget, before = el.getBoundingClientRect().top;
                     setStep(s.key);
-                    const until = performance.now() + 700; // follow the collapse animation
+                    const start = performance.now(), until = start + 700; // follow the collapse animation
+                    const goal = window.innerWidth <= 900 ? Math.min(before, (document.querySelector(".pdpx-stage")?.getBoundingClientRect().bottom ?? before) + 8) : before;
                     const settle = () => {
-                      const drift = el.getBoundingClientRect().top - before;
+                      const drift = el.getBoundingClientRect().top - (before + (goal - before) * (1 - (1 - Math.min(1, (performance.now() - start) / 450)) ** 3));
                       if (Math.abs(drift) > 1) window.scrollBy({ top: drift, behavior: "instant" as ScrollBehavior });
                       if (performance.now() < until) requestAnimationFrame(settle);
                     };

@@ -1,4 +1,3 @@
-import { BespokeLine } from "@/components/hx/Bespoke";
 import { PageHero } from "@/components/hx/PageHero";
 import { StyleTiles } from "@/components/hx/StyleTiles";
 import { HowRows } from "@/components/hx/HowRows";
@@ -28,21 +27,11 @@ export default async function HomePage() {
     <main className="hx">
       <ScrollReveal />
       <PageHero title="The styles">
-        <p className="hx-body">Every style is cut and sewn to our own patterns. Design it on the garment, pay at checkout and review your proof by the next business day.</p>
-        <dl className="hx-facts">
-          <div><dt>Piece minimum</dt><dd>{Math.min(...products.map((p) => p.moq))}</dd></div>
-          <div><dt>Proof turnaround</dt><dd>24 hr</dd></div>
-          <div><dt>From, per unit</dt><dd>{currency(Math.min(...products.flatMap((p) => p.priceTiers.map((t) => t.perUnitUsd))))}</dd></div>
-        </dl>
+        <p className="hx-body">Cut and sewn to our own patterns. {Math.min(...products.map((p) => p.moq))} piece minimum. Volume pricing from {currency(Math.min(...products.flatMap((p) => p.priceTiers.map((t) => t.perUnitUsd))))} per unit.</p>
       </PageHero>
-
-      <section className="hx-row hx-row--tight">
-        <StyleTiles products={products} thumbs={modelThumbs} />
-      </section>
-
+      <section className="hx-row hx-row--tight"><StyleTiles products={products} thumbs={modelThumbs} from="shop" /></section>
       <HowRows />
-      <section className="hx-row"><BespokeLine from="shop" /></section>
-      <div className="hx-row hx-endpad" />
+      <div className="hx-endpad" />
     </main>
   );
 }

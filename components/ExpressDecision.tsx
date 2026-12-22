@@ -32,7 +32,7 @@ export function ExpressDecision({ number, skuId, round }: { number: string; skuI
   if (stale) return <div role="alert" style={{ fontSize: 13 }}><p>{error}</p><button className="secondary-button" type="button" onClick={() => window.location.reload()}>Refresh proof</button></div>;
   return (
     <div style={{ display: "grid", gap: 10 }}>
-      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, opacity: 0.75 }}>Check the artwork, spelling, colours, placement, measurements and size run above. Approval releases this piece for production once every piece in your order is approved.</p>
+      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6 }}>Check the artwork, spelling, colours, placement, measurements and size run above. Approval releases this piece for production once every piece in your order is approved.</p>
       {mode === "changes" ? (
         <>
           <label htmlFor={`chg-${skuId}`} className="eyebrow">What should we change?</label>

@@ -24,14 +24,14 @@ function AccountNavInner() {
 
   if (isSignedIn) {
     return (
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>
-        <Link href="/orders" className="nav-link">My Orders</Link>
+      <span className="nav-account">
+        <Link href="/orders" className="nav-link">Orders</Link>
         <UserButton />
       </span>
     );
   }
 
   return (
-    <Link href="/sign-in" className="nav-link nav-link--muted">Sign in</Link>
+    <Link href="/sign-in" className="nav-link">Sign in</Link>
   );
 }

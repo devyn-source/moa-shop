@@ -45,7 +45,7 @@ function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string)
               Style {item.skuCode} · {item.colorLabel} · {item.decorationLabel}
             </p>
           </div>
-          <button type="button" className="cart-remove" onClick={() => onRemove(item.lineId)} aria-label="Remove">✕</button>
+          <button type="button" className="cart-remove" onClick={() => onRemove(item.lineId)} aria-label={`Remove ${item.displayName}`}>Remove</button>
         </div>
         {sizes.length > 0 ? (
           <div className="cart-line-sizes">
@@ -76,7 +76,7 @@ export default function CartPage() {
           <p className="hx-body">{count.toLocaleString()} units across {items.length} {items.length === 1 ? "style" : "styles"}. Each line is made to its own approved proof.</p>
         ) : null}
       </PageHero>
-      <div className="hx-row hx-row--tight hx-endpad">
+      <div className="hx-row hx-row--tight cart-wrap-page">
       {!hydrated ? (
         <div className="empty-state">Loading cart…</div>
       ) : items.length === 0 ? (
@@ -156,24 +156,24 @@ export default function CartPage() {
             ))}
             </AnimatePresence>
 
-            <Link href="/" className="ghost-button cart-add-more">+ Add another SKU</Link>
+            <Link href="/shop" className="ghost-button cart-add-more">Add another style</Link>
           </div>
 
           <aside className="cart-summary panel">
             <div className="cart-summary-pad">
-              <p className="eyebrow">Order summary</p>
+              <h2>Order summary</h2>
               {bundles.length > 0 ? <div className="price-line"><span>PR Boxes</span><strong>{bundles.length}</strong></div> : null}
-              {singles.length > 0 ? <div className="price-line"><span>SKUs</span><strong>{singles.length}</strong></div> : null}
+              {singles.length > 0 ? <div className="price-line"><span>Styles</span><strong>{singles.length}</strong></div> : null}
               <div className="price-line"><span>Total units</span><strong>{count.toLocaleString()}</strong></div>
               <div className="price-total-big" style={{ marginTop: 14 }}>
                 <span className="from-label">Order total</span>
                 <span className="price-total-num">{currency(total)}</span>
-                <span className="price-total-sub">pre-tax · upfront</span>
+                <span className="price-total-sub">Before tax and paid at checkout</span>
               </div>
               <Link href="/checkout" className="button button--lg button--full" style={{ marginTop: 12 }}>
                 Checkout
               </Link>
-              <p className="trust-note">Each line becomes its own production order. Enter contact + ship-to once at checkout.</p>
+              <p className="trust-note">Sales tax is calculated at payment. Each style gets its own proof.</p>
             </div>
           </aside>
         </div>
