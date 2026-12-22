@@ -68,6 +68,24 @@ it("starts one valid sandbox checkout", async () => {
   expect((await submit()).status).toBe(200);
   expect(db.start).toHaveBeenCalledTimes(1);
 });
+it("blocks old work jacket art over the chest zip before charging, and accepts it below", async () => {
+  const product = seedProducts.find(p => p.slug === "work-jacket")!;
+  const method = product.decorations.find(d => d.id === "embroidery")!;
+  const jacket = (belowHpsIn: number) => {
+    const placement = { ...art, zoneId:"left-chest", method:method.label,
+      spec3d:{...art.spec3d, widthIn:3.5, fromCenterIn:5.25, belowHpsIn} };
+    return { ...line, productId:product.id, variantId:product.variants[0].id, decorationIds:[method.id],
+      displayName:product.displayName, fabricOptionId:product.fabricOptions![0].id,
+      artworkPlacement:placement, artworkPlacements:[placement] };
+  };
+  const blocked = await submit([line,jacket(8)]);
+  expect(blocked.status).toBe(400);
+  expect(await blocked.text()).toMatch(/chest zip/);
+  expect(db.create).not.toHaveBeenCalled();
+  expect(db.start).not.toHaveBeenCalled();
+  expect((await submit([line,jacket(11.25)])).status).toBe(200);
+  expect(db.start).toHaveBeenCalledTimes(1);
+});
 it("blocks a disputed artwork rights flag", async () => {
   expect((await submit([line], "false")).status).toBe(400);
   expect(db.create).not.toHaveBeenCalled();

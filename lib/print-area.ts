@@ -29,8 +29,43 @@ export function placementAspect(q: PlatePlacement, fallback: number) {
 const TOTE = { body: 16.5, strapCentre: 4.05, strapHalfWidth: .66, pocketTop: 12.3, pocketStitch: 11.5, base: 2.52 };
 const CAP_BRIM = 4.2;
 
+// Outward-rounded print UV bounds of the work jacket hardware and welts.
+// Units are inches from centre front and down from HPS. These only protect
+// artwork on the mesh. Production measurements come from the garment passport.
+const CHEST_ZIP = { left: 2.25, right: 8.375, top: 8.875, bottom: 10.25 };
+const HAND_WELT = { inner: 4.375, top: 16.625, bottom: 22 };
+
+export function workJacketConflict(x: number, top: number, width: number, height: number, clearance: number) {
+  const half = width / 2 + clearance;
+  if (Math.abs(x) < half + .625) return "Move the artwork clear of the front zipper.";
+  if (x + half > CHEST_ZIP.left && x - half < CHEST_ZIP.right &&
+      top < CHEST_ZIP.bottom + clearance && top + height > CHEST_ZIP.top - clearance)
+    return "Move the artwork clear of the chest zip.";
+  // The pocket lips run diagonally down and out on both panels.
+  const outer = Math.abs(x) + half;
+  const inner = Math.abs(x) - half;
+  if (outer > HAND_WELT.inner && top < HAND_WELT.bottom + clearance &&
+      top + height > HAND_WELT.top + Math.max(0, inner - 5.125) * .69 - clearance)
+    return "Move the artwork clear of the hand pocket.";
+}
+
 export function checkPrintBounds(slug: string, view: PlateView, grid: Coverage, clearance: number,
   x: number, top: number, width: number, height: number): PrintCheck {
+  if (slug === "work-jacket") {
+    // The silhouette includes sleeves and the collar. Only torso panels
+    // have printable UVs. Limit the box to the narrower upper body.
+    const edge = top < 12.25 ? (view === "front" ? 8.5 : 9) : 9.75;
+    if (Math.abs(x) + width / 2 + clearance > edge)
+      return { ok: false, reason: "Move the artwork away from the armhole or side seam." };
+    if (top + height + clearance > 27.25 - 2.25)
+      return { ok: false, reason: "Keep the artwork above the waistband." };
+    if (top < (view === "front" ? 5.75 : 1) + clearance && Math.abs(x) - width / 2 < 4.25 + clearance)
+      return { ok: false, reason: "Move the artwork clear of the collar." };
+  }
+  if (slug === "work-jacket" && view === "front") {
+    const reason = workJacketConflict(x, top, width, height, clearance);
+    if (reason) return { ok: false, reason };
+  }
   if (slug.endsWith("-jacket") && view === "front" && Math.abs(x) <= width / 2)
     return { ok: false, reason: "Move the artwork clear of the zipper." };
   if (slug === "dad-hat" && top + height > CAP_BRIM - clearance)
@@ -59,11 +94,14 @@ export function checkStudioPlacement(slug: string, areas: StudioAreas, clearance
   const result = check(q.widthIn, q.belowHpsIn);
   if (!result.ok && Number.isFinite(q.widthIn) && q.widthIn <= 14) {
     const pocket = slug === "standard-tote" && view === "front" && Math.abs(x) < TOTE.strapCentre - TOTE.strapHalfWidth;
-    const belowSeam = Math.ceil((TOTE.body - TOTE.pocketStitch + clearance) * 8) / 8;
+    const chestZip = slug === "work-jacket" && view === "front" && x > 0 &&
+      q.belowHpsIn + q.widthIn / aspect > CHEST_ZIP.top - clearance;
+    const seam = chestZip ? CHEST_ZIP.bottom : TOTE.body - TOTE.pocketStitch;
+    const belowSeam = Math.ceil((seam + clearance) * 8) / 8;
     // Offer the widest fit. Prefer the current shoulder/top offset if it fits.
     for (let w = Math.floor(q.widthIn * 8) / 8; w >= .5; w -= .125) {
       if (check(w, q.belowHpsIn).ok) { result.fitWidth = w; break; }
-      if (pocket && q.belowHpsIn < belowSeam && check(w, belowSeam).ok) {
+      if ((pocket || chestZip) && q.belowHpsIn < belowSeam && check(w, belowSeam).ok) {
         result.fitWidth = w; result.fitBelowHpsIn = belowSeam; break;
       }
     }

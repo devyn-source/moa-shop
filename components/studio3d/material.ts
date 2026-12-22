@@ -10,10 +10,10 @@ const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0
 export type GarmentUniforms = ReturnType<typeof garmentUniforms>;
 export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
   return {
-    uDrape: { value: s.hang ? (s.fabric === "nylon" ? 1.18 : s.fabric === "canvas" ? 0.91 : s.fabric === "fleece" ? 0.72 : 0.84) : 0 },
+    uDrape: { value: s.hang && !s.cordCollar ? (s.fabric === "nylon" ? 1.18 : s.fabric === "canvas" ? 0.91 : s.fabric === "fleece" ? 0.72 : 0.84) : 0 },
     uFabric: { value: fabric }, uTile: { value: s.tileIn }, uRelief: { value: s.relief }, uHeather: { value: 0 },
     uDetail: { value: blank() as THREE.Texture }, uBox: { value: new THREE.Vector4(1, 0, 1, 0) }, // sewing detail map: half width, bottom, top (in), on
-    uTrimMask: { value: blank() as THREE.Texture }, uTrimColor: { value: new THREE.Color() }, uTrimOn: { value: 0 }, // corduroy collar
+    uTrimColor: { value: new THREE.Color() }, // corduroy collar
     uArt: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] }, uMask: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] },
     uRect: { value: Array.from({ length: MAX_ART }, () => new THREE.Vector4(0, 0, 1, 1)) }, // centre u, top v, width, height (in)
     uMeta: { value: Array.from({ length: MAX_ART }, () => new THREE.Vector4(0, 0, 0, 0)) }, // side (0 off, 1 front, 2 back), method, selected (1 ok, 2 bad), rotation
@@ -26,15 +26,11 @@ attribute vec4 aData; varying vec4 vData; varying vec2 vPrint; varying vec3 vObj
 `;
 const VERT_BODY = /* glsl */ `
 vData = aData; vPrint = uv; vObj = position; vObjN = normal;
-#ifdef WORK_JACKET
-  // Exterior artwork cannot print through to the inside of the garment.
-  vData.ba *= 1. - aData.g;
-#endif
 `;
 
 const FRAG_HEAD = /* glsl */ `
 varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
-uniform sampler2D uFabric, uTrimMask, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uDrape, uTile, uRelief, uHeather, uGuide, uTrimOn;
+uniform sampler2D uFabric, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uDrape, uTile, uRelief, uHeather, uGuide;
 uniform sampler2D uArt[${MAX_ART}]; uniform sampler2D uMask[${MAX_ART}];
 uniform vec4 uRect[${MAX_ART}]; uniform vec4 uMeta[${MAX_ART}];
 float gHeight; float gInk; float gRough; float gClothMix; vec3 gWeave; vec3 gSew;
@@ -102,10 +98,9 @@ const FRAG_COLOR = /* glsl */ `
     // three sides of each panel to keep yarn width through tight folds.
     vec3 P = vObj;
     float ax = abs(P.x), side = sign(P.x);
-    float armY = clamp(P.y, 0., 23.);
-    float seamX = 8.14 + .006 * (armY-13.) * (armY-13.) + .079 * max(armY-15.,0.);
-    seamX += (1. - smoothstep(13.,18.,armY)) * (.52 + 1.5 * (1. - smoothstep(1.,12.,armY)));
-    float sleeve = smoothstep(seamX - .16,seamX + .16,ax);
+    // Panel ID is constant on each connected pattern piece.
+    float part = floor(vData.g * 255. + .5);
+    float sleeve = float(part == 32.);
     vec3 n = normalize(vObjN);
     vec3 bw = pow(abs(n), vec3(5.)); bw /= bw.x + bw.y + bw.z;
     vec2 pull = vec2(vnoise(P * 1.1), vnoise(P * 1.53 + 4.3)) * .026;
@@ -151,7 +146,11 @@ const FRAG_COLOR = /* glsl */ `
   float sewOn = uBox.w * smoothstep(.08, .32, abs(normalize(vObjN).z));
   #ifdef WORK_JACKET
     // The reverse of the jacket has no zipper tape or pocket openings.
-    sewOn *= 1. - smoothstep(.12,.72,vData.g);
+    // Body sewing and the back sleeve run cannot transfer between
+    // panels even when one layer is draped directly over another.
+    bool armSeam = n.z < 0. && ax > 8.75 && P.y > 3. && P.y < 20.;
+    bool rearSleeve = sleeve > .5 && n.z < 0. && ax > 9.2 && P.y < 19.;
+    sewOn *= float(rearSleeve || (!armSeam && (part == 0. || part == 144.)));
   #endif
   gSew = vec3(sew.xy * 2.8 * sewOn, 0.); tone *= 1. + sew.z * 1.42 * sewOn;
   if (uDrape > 0.) gSew.xy += tension(vObj) * uDrape * smoothstep(.17,.75,abs(vObjN.z));
@@ -161,29 +160,13 @@ const FRAG_COLOR = /* glsl */ `
   float fib = .5; if (uHeather > .5) fib = vnoise(fq * vec3(24., 5., 24.)) * .40 + vnoise(fq * vec3(52., 13., 52.) + 7.) * .35 + vnoise(fq * vec3(8., 2.6, 8.) + 3.) * .25;
   vec3 dyed = diffuseColor.rgb;
   #ifdef WORK_JACKET
-    // Carry each wale from one point around the neck to the other. A
-    // dominant-axis projection breaks the ridges at the roll of the collar.
-    vec2 at = vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.);
-    vec2 trim = texture2D(uTrimMask, at).rg;
-    float facing = smoothstep(-.92,.32,vObj.z);
-    float tw = mix(trim.g, trim.r, facing);
-    // The shoulder underneath the swept-back points shares the mask's XY.
-    // Follow the raised roll so the cord stops before it hits the canvas.
-    float roll = smoothstep(26.21,26.50,vObj.y);
-    tw *= mix(1., roll, smoothstep(3.14,4.03,abs(vObj.x)) * (1. - facing));
-    float cord = smoothstep(.22,.67,tw) * uTrimOn;
-    float radius = max(.01, length(vObj.xz));
-    float arc = atan(abs(vObj.x), -vObj.z + 1.e-6);
-    float wc = arc * 25. + .055 * slub;
-    float wf = 1. - smoothstep(.24,.65,length(vec2(dFdx(wc),dFdy(wc))));
+    float cord = float(part == 64.);
+    float wc = vPrint.x * 12.9 + .04 * slub;
+    float wf = 1. - smoothstep(.24,.62,fwidth(wc));
     float phase = wc * 6.2831853;
-    float wale = .5 - .5 * cos(phase);
-    float pile = smoothstep(.01, .81, wale);
-    // Use the analytic slope so grazing light does not turn the narrow
-    // flutes into rows of alternating dots at medium distance.
-    vec3 tangent = vec3(-sign(vObj.x)*vObj.z,0.,abs(vObj.x))/radius;
-    gSew += tangent * (.186 * sin(phase) * (1.25 - wale) * wf * cord);
-    dyed = mix(dyed, uTrimColor * mix(.48, .405 + .136 * pile, wf), cord);
+    float pile = smoothstep(.01, .81, .5 - .5*cos(phase));
+    float jacketHeight = cord * wf * .004 * pile;
+    dyed = mix(dyed, uTrimColor * mix(.48, .32 + .225 * pile, wf), cord);
     float speckle = vnoise(vObj * vec3(21., 23., 21.) + 4.5) - .5;
     tone = mix(tone,1. + slub*.24 + sew.z*sewOn,cord);
     tone += .31 * speckle * (1. - smoothstep(.03,.095,footprint));
@@ -195,29 +178,39 @@ const FRAG_COLOR = /* glsl */ `
     float nap = .22*slub + .24*fleck*(1.-smoothstep(.038,.107,footprint)) + .14*fade;
     float relief = clamp(length(sew.xy)*3.1,0.,1.) * sewOn;
     tone *= 1. + nap * (1.-.5*cord) + relief * (.19 + .43*slub);
-    // Ridges beside the tape catch the key, with a soft contact line
-    // immediately inside each roll. The front zip is centred at x=-.07.
-    float tape = smoothstep(1.6,2.3,P.z) * smoothstep(.1,.35,P.y)
-               * (1.-smoothstep(21.84,22.22,P.y)) * (1. - vData.g);
-    float zx = P.x + .07;
-    float recess = abs(zx);
-    float rib = (recess - .34)/.165;
-    float groove = (recess - .205)/.053;
-    float ridge = exp(-rib*rib);
-    gSew.x -= tape * sign(zx) * (.78*rib*ridge - .24*groove*exp(-groove*groove));
-    tone *= 1. + tape*(.15*ridge - .37*exp(-groove*groove) - .25*(1. - smoothstep(.12,.22,recess)));
-    vec2 folded = vec2(ax,P.y + side*.21);
-    vec2 pullLines = crease(folded,vec2(7.62,21.98),vec2(.34,.94),vec2(2.3,.46),.46)
-                   + crease(folded,vec2(7.06,21.92),vec2(.21,.98),vec2(2.1,.24),-.28)
-                   + crease(folded,vec2(2.35,2.21),vec2(-.19,.982),vec2(2.15,.36),.35)
-                   + crease(folded,vec2(3.85,1.8),vec2(-.37,.93),vec2(1.85,.48),-.25);
-    gSew.xy += pullLines*vec2(side,1.)*smoothstep(.4,.93,abs(n.z));
+    // Cuff stitching follows the turned edge, including the inside of
+    // the arm, independently of the projection used for the shoulder.
+    float cuffEdge = min(abs(vPrint.y - 3.),abs(vPrint.y - .1));
+    float cuff = exp(-400.*cuffEdge*cuffEdge) * sleeve;
+    jacketHeight -= .021 * cuff;
+    tone *= 1. - .47*cuff;
+    // A turned seam runs around each sleeve, even on its outer face.
+    float joint = vPrint.y - 23.75 - 1.37*cos(vPrint.x/2.2);
+    float sewDist = min(abs(joint-.104), min(abs(joint-.241),abs(joint-.378)));
+    float pitch = vPrint.x * 10. + .13 * slub;
+    float stitch = (1.-smoothstep(.27,.5,abs(fract(pitch)-.5))) * (1.-smoothstep(.26,.92,fwidth(pitch)));
+    float seam = exp(-520.*joint*joint);
+    float seamRow = exp(-440.*sewDist*sewDist);
+    float running = exp(-2100.*sewDist*sewDist)*stitch;
+    jacketHeight += sleeve * (.018*running-.014*seamRow-.032*seam);
+    tone *= 1. + sleeve * (.34*running-.186*seamRow-.44*seam);
+    float weltThread = exp(-1900.*pow(abs(vPrint.y-.097),2.))*stitch*float(part == 128.);
+    jacketHeight += .011*weltThread;
+    tone *= 1. + .34*weltThread;
+    // Thin raised cord along the leading edge of the folded collar.
+    float point = min(vPrint.x, 3.-vPrint.y);
+    float topstitch = exp(-925.*pow(abs(point-.108),2.))*cord;
+    tone *= 1. - .31 * topstitch;
+    jacketHeight -= .012 * topstitch;
     tone = max(.15,tone);
   #endif
   vec3 base = dyed * tone;
   base *= mix(1., mix(.62, 1.20, smoothstep(.30, .66, fib)), uHeather);
 
   gHeight = 0.; gInk = 0.; gRough = clamp(roughness + dry * .12 + slub * .08, .42, .99); gClothMix = 1.;
+  #ifdef WORK_JACKET
+    gHeight = jacketHeight;
+  #endif
   #ifdef TRACK_JACKET
     // The crinkle of the nylon is finer and less regular than the
     // broad compression folds. Follow the forearm down to the binding.
@@ -309,7 +302,7 @@ const FRAG_COLOR = /* glsl */ `
 export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle) {
   const m = new THREE.MeshPhysicalMaterial({ color: "#cccccc", roughness: s.roughness, metalness: 0, side: THREE.DoubleSide, sheen: s.sheen, sheenRoughness: 0.55, specularIntensity: s.fabric === "nylon" ? 0.7 : 0.35 });
   m.defines ??= {};
-  if (s.trimMask) m.defines.WORK_JACKET = 1;
+  if (s.cordCollar) m.defines.WORK_JACKET = 1;
   if (s.fabric === "nylon") m.defines.TRACK_JACKET = 1;
   if (s.fabric === "twill") m.defines.TWILL_CAP = 1;
   if (s.fabric === "fleece") m.defines.BRUSHED_FLEECE = 1;

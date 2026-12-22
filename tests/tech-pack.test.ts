@@ -16,6 +16,10 @@ const OUT = process.env.PACK_OUT;
 describe("automatic tech pack", () => {
   it.each(LAUNCH_STYLES)("draws %s", async (slug) => {
     const p = await sampleTechPack(slug);
+    if (slug === "work-jacket") {
+      expect(p.blockers).toContain("Confirm the left chest zip trim, dimensions and placement");
+      expect(p.blockers.some(msg => msg.includes("Move the artwork"))).toBe(false);
+    }
     if (OUT) writeFileSync(`${OUT}/${p.fileName}`, p.pdf);
     const pdf = await PDFDocument.load(p.pdf);
     expect(pdf.getPageCount()).toBeGreaterThanOrEqual(6);

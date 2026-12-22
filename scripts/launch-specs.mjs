@@ -39,12 +39,19 @@ const S = {
       c("CUFF", "RIB CUFF, 2 1/4 IN", "front", -15.6, 25.6, "504 + 406", 12, false),
       c("HEM", "RIB HEM, 2 1/4 IN", "front", 5, 24.2, "504 + 406", 12, false)], labels: labels(false, "centre back neck inside") },
   "work-jacket": { fibre: ["SHELL: 100% COTTON", "LINING: 100% ACETATE"],
-    bom: [f("SHELL", "COTTON CANVAS", "100% COTTON", "12 OZ", true), f("LINING", "ACETATE LINING", "100% ACETATE", TBC, true, { color: TBC }), f("COLLAR", "8 WALE CORDUROY, ONE SHADE FROM SHELL", "100% COTTON", TBC, false, { color: "TONAL" }), t("FRONT ZIPPER", "TWO WAY METAL ZIPPER", TBC, "1", "ANTIQUE BRASS"), t("CUFF BUTTON", "METAL SHANK BUTTON", TBC, "2", "ANTIQUE BRASS"), thread],
+    date: "2026-12-22",
+    open: ["Confirm the left chest zip dimensions, placement, tape, teeth and pull against the sample.",
+      "Verify the covered front zip, shoulder stitching, continuous back and waist tabs.",
+      "Reconcile hand pocket positions and sleeve dimensions with the graded chart before cutting."],
+    bom: [f("SHELL", "COTTON CANVAS", "100% COTTON", "12 OZ", true), f("LINING", "ACETATE LINING", "100% ACETATE", TBC, true, { color: TBC }), f("COLLAR", "8 WALE CORDUROY, ONE SHADE FROM SHELL", "100% COTTON", TBC, false, { color: "TONAL" }), t("FRONT ZIPPER", "TWO WAY METAL ZIPPER", TBC, "1", "ANTIQUE BRASS"), t("LEFT CHEST ZIPPER", "WELT POCKET ZIPPER", TBC, "1", TBC), t("CUFF BUTTON", "METAL SHANK BUTTON", TBC, "2", "ANTIQUE BRASS"), thread],
     construction: [
       c("COLLAR", "CORDUROY COLLAR, TOPSTITCHED EDGE", "front", 3, 2.6, "301", 10),
-      c("FRONT", "FULL LENGTH TWO WAY ZIPPER", "front", 0, 14, "301", 8),
+      c("FRONT", "COVERED FRONT ZIPPER", "front", 0, 14),
+      // Arrows locate the features in the 3D view. They are not cut dimensions.
+      c("LEFT CHEST", "HORIZONTAL ZIP WELT POCKET. CONFIRM FINISHED SIZE AND PLACEMENT.", "front", 5.25, 9.57),
       c("POCKETS", "SLANTED WELT HAND POCKETS, BARTACKED", "front", -5, 18, "301 + BARTACK", 8),
-      c("BACK YOKE", "BACK YOKE SEAM, TOPSTITCHED", "back", 5, 5.4, "301", 8),
+      c("BACK", "CONTINUOUS BACK PANEL", "back", 5, 5.4),
+      c("WAIST", "SIDE ADJUSTMENT TABS. CONFIRM TRIMS.", "back", -9.3, 26.1),
       c("CUFF", "3 IN CUFF WITH ONE BUTTON", "back", 14.4, 26.6, "301", 8, false),
       c("HEM", "2 1/4 IN HEM BAND", "back", -4, 25.4, "301", 8, false)], labels: labels(false, "centre back neck inside, on lining") },
   "track-jacket": { fibre: ["SHELL: 100% NYLON", "LINING: 100% POLYESTER"],
@@ -91,7 +98,7 @@ for (const [slug, s] of Object.entries(S)) {
     sizeChart: old?.sizeChart?.poms?.length && !s.poms ? { ...old.sizeChart, poms: old.sizeChart.poms.map((p) => ({ ...p, name: fix(p.name) })) }
       : { baseSize: "ONE", poms: (s.poms ?? []).map(([code, name, v]) => ({ code, name, tolerance: 0.5, bySize: { ONE: v }, _assumed: false })) },
     construction: s.construction, labelsPackaging: s.labels, flatsNeeded: ["front", "back"].slice(0, slug === "dad-hat" || slug === "rib-knit-beanie" ? 1 : 2),
-    openQuestions: s.open ?? [], _generatedAt: DATE, _status: "draft",
+    openQuestions: s.open ?? [], _generatedAt: s.date ?? DATE, _status: "draft",
   };
 }
 function fix(n) { return n.toUpperCase().replace("SHOUDLER", "SHOULDER").replace("AMRHOLE", "ARMHOLE").replace("FOLED", "FOLDED").replace(/FORWAR$/, "FORWARD").replace(/^POCKE /, "POCKET ").replace("HOODIE WIDTH", "HOOD WIDTH").replace(/-1" (FM|FROM|UNDER|DOWN FM) ARMHOLE/, ", 1 IN BELOW ARMHOLE").replace(/-7" DOWN FM ARMHOLE/, ", 7 IN BELOW ARMHOLE").replace(/ ?-7" (DOWN )?FM HPS/, ", 7 IN BELOW HPS").replace(/-FROM CB/, ", FROM CB").replace(/-HPS$/, ", FROM HPS").replace(/-CLOSE$/, ", CLOSED").replace("PKT", "POCKET"); }

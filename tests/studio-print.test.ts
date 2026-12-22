@@ -31,12 +31,23 @@ describe("3D editor and server print boundaries", () => {
       }
     });
   }
-  const q: PlatePlacement = { id: "left-chest", artUrl: "test", piece: 1, fromCfIn: 4.5, widthIn: 3.5, belowHpsIn: 8 };
+  const q: PlatePlacement = { id: "left-chest", artUrl: "test", piece: 1, fromCfIn: 5.25, widthIn: 3.5, belowHpsIn: 11.25 };
   const jacket = studioAreas(printAreas["work-jacket"]);
   it("rejects a zipper overlap on the front only", () => {
     expect(checkStudioPlacement("work-jacket",jacket,.75,q,1).ok).toBe(true);
     expect(checkStudioPlacement("work-jacket",jacket,.75,{ ...q, fromCfIn: 0 },1).reason).toMatch(/zipper/);
     expect(checkStudioPlacement("work-jacket",jacket,.75,{ ...q, piece: 2, fromCfIn: 0 },1).ok).toBe(true);
+  });
+  it("offers a one-click move below the zip without rewriting saved art", () => {
+    const old = { ...q, belowHpsIn: 8, fromCfIn: 4.5 };
+    const fit = checkStudioPlacement("work-jacket", jacket, .75, old, 1);
+    expect(fit).toMatchObject({ok:false, fitWidth:3.5, fitBelowHpsIn:11});
+    expect(fit.reason).toMatch(/chest zip/);
+    expect(old.belowHpsIn).toBe(8);
+    expect(checkStudioPlacement("work-jacket", jacket, .75, {...old, belowHpsIn:fit.fitBelowHpsIn!}, 1).ok).toBe(true);
+    expect(checkStudioPlacement("work-jacket", jacket, .75, {...old, fromCfIn:-4.5}, 1).ok).toBe(true);
+    expect(checkStudioPlacement("work-jacket", jacket, .75, {...old, piece:2}, 1).ok).toBe(true);
+    expect(checkStudioPlacement("work-jacket", jacket, .75, {...q, belowHpsIn:15}, 1).reason).toMatch(/hand pocket/);
   });
   it("offers the largest safe eighth-inch fit without moving the centre", () => {
     const result = checkStudioPlacement("work-jacket",jacket,.75,{ ...q, widthIn: 10 },1);

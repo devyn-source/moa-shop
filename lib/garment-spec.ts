@@ -88,6 +88,18 @@ export function reviewBurden(p: GarmentPassport): { assumed: number; questions: 
   return { assumed, questions: p.openQuestions.length };
 }
 
+// Pre-existing catalog passports may describe the old yoke and omit the
+// chest zip. Keep the old construction out of both release paths.
+export function workJacketReview(p: GarmentPassport): string[] {
+  const issues: string[] = [];
+  const chestZip = (description: string) => /chest/i.test(description) && /zip/i.test(description);
+  const trim = p.bom.some(r => !r._assumed && chestZip(r.component + " " + r.spec));
+  const pocket = p.construction.some(r => !r._assumed && chestZip(r.area + " " + r.detail));
+  if (!trim || !pocket) issues.push("Confirm the left chest zip trim, dimensions and placement");
+  if (p.construction.some(r => /back yoke/i.test(r.area))) issues.push("Reconcile the back yoke with the continuous back in the proof");
+  return issues;
+}
+
 // "Set in stone" — a passport may only go to a vendor when EVERY field is a real,
 // confirmed value: nothing assumed, no open questions, and explicitly approved.
 // The vendor tech pack must never be generated for an unlocked passport.
@@ -96,6 +108,7 @@ export function isPassportLocked(p: GarmentPassport): boolean {
   const confirmed = (value: string) => Boolean(value?.trim()) && !/\b(TBC|TBD|pending|unconfirmed)\b/i.test(value);
   if (assumed || questions || p._status !== "approved" || !confirmed(p.styleNumber) || !confirmed(p.styleName)) return false;
   if (!p.bom.length || !p.construction.length || !p.sizeChart.poms.length) return false;
+  if (p.styleNumber === "JKT101" && workJacketReview(p).length) return false;
   const labels = p.labelsPackaging;
   return labels._assumed === false && [labels.mainLabel,labels.sizeLabel,labels.careLabel,labels.hangTag,labels.polybag,labels.fold].every(confirmed)
     && p.bom.every(r=>r._assumed===false && [r.component,r.spec,r.color,r.supplier].every(confirmed)

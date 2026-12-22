@@ -128,7 +128,7 @@ export default async function ProductPage({
         const m = plateIndex[product.slug], scene = studioStyle(product.slug);
         if (scene) return <>
           <link rel="preload" as="fetch" href={scene.model} crossOrigin="anonymous" fetchPriority="high" />
-          {[fabricUrl(scene),scene.detail.url,scene.trimMask].map(src=>src ? <link key={src} rel="preload" as="image" href={src} crossOrigin="anonymous" /> : null)}
+          {[fabricUrl(scene),scene.detail.url].map(src=>src ? <link key={src} rel="preload" as="image" href={src} crossOrigin="anonymous" /> : null)}
         </>;
         return m && m.views?.front ? <link rel="preload" as="image" href={`/plates/${product.slug}/front.webp${m.v ? `?v=${m.v}` : ""}`} fetchPriority="high" /> : null;
       })()}

@@ -32,7 +32,7 @@ const HOODIE: PlacementPreset[] = [
 ];
 
 const JACKET: PlacementPreset[] = [
-  { id: "left-chest", label: "Left chest", view: "front", zoneId: "left-chest", widthIn: 3.5, belowHpsIn: 8, fromCfIn: 4.5 },
+  { id: "left-chest", label: "Left chest", view: "front", zoneId: "left-chest", widthIn: 3.5, belowHpsIn: 11.25, fromCfIn: 5.25 },
   { id: "yoke", label: "Upper back", view: "back", zoneId: "yoke", widthIn: 10, belowHpsIn: 5, fromCfIn: 0 },
   { id: "full-back", label: "Full back", view: "back", zoneId: "center-back", widthIn: 11, belowHpsIn: 7, fromCfIn: 0 },
 ];

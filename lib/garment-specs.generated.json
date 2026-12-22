@@ -2131,6 +2131,20 @@
       },
       {
         "group": "trim",
+        "component": "LEFT CHEST ZIPPER",
+        "spec": "WELT POCKET ZIPPER",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "1",
+        "color": "TBC",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
         "component": "CUFF BUTTON",
         "spec": "METAL SHANK BUTTON",
         "composition": "",
@@ -2491,14 +2505,27 @@
       },
       {
         "area": "FRONT",
-        "detail": "FULL LENGTH TWO WAY ZIPPER",
-        "stitch": "301",
-        "spi": 8,
+        "detail": "COVERED FRONT ZIPPER",
+        "stitch": "",
+        "spi": null,
         "seamClass": "",
         "at": {
           "view": "front",
           "xIn": 0,
           "yIn": 14
+        },
+        "_assumed": true
+      },
+      {
+        "area": "LEFT CHEST",
+        "detail": "HORIZONTAL ZIP WELT POCKET. CONFIRM FINISHED SIZE AND PLACEMENT.",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 5.25,
+          "yIn": 9.57
         },
         "_assumed": true
       },
@@ -2516,15 +2543,28 @@
         "_assumed": true
       },
       {
-        "area": "BACK YOKE",
-        "detail": "BACK YOKE SEAM, TOPSTITCHED",
-        "stitch": "301",
-        "spi": 8,
+        "area": "BACK",
+        "detail": "CONTINUOUS BACK PANEL",
+        "stitch": "",
+        "spi": null,
         "seamClass": "",
         "at": {
           "view": "back",
           "xIn": 5,
           "yIn": 5.4
+        },
+        "_assumed": true
+      },
+      {
+        "area": "WAIST",
+        "detail": "SIDE ADJUSTMENT TABS. CONFIRM TRIMS.",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": -9.3,
+          "yIn": 26.1
         },
         "_assumed": true
       },
@@ -2568,8 +2608,12 @@
       "front",
       "back"
     ],
-    "openQuestions": [],
-    "_generatedAt": "2026-12-21",
+    "openQuestions": [
+      "Confirm the left chest zip dimensions, placement, tape, teeth and pull against the sample.",
+      "Verify the covered front zip, shoulder stitching, continuous back and waist tabs.",
+      "Reconcile hand pocket positions and sleeve dimensions with the graded chart before cutting."
+    ],
+    "_generatedAt": "2026-12-22",
     "_status": "draft"
   },
   "wide-leg-sweatpant": {

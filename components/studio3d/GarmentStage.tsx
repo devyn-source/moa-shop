@@ -37,7 +37,7 @@ export type GarmentStageProps = {
 };
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
-const FOV = 22;
+const fieldOfView = (style: Studio3DStyle) => style.cordCollar ? 14 : 22;
 const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const round8 = (n: number) => Math.round(n * 8) / 8;
 
@@ -88,16 +88,6 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   const material = useMemo(() => makeGarmentMaterial(uniforms, config), [uniforms, config]);
   useEffect(() => () => material.dispose(), [material]);
   const mesh = useRef<THREE.Mesh>(null);
-  useEffect(() => {
-    if (!config.trimMask) return;
-    let active = true;
-    const t = new THREE.TextureLoader().load(config.trimMask, () => {
-      if (!active) return;
-      uniforms.uTrimMask.value = t; uniforms.uTrimOn.value = 1; invalidate();
-    }, undefined, () => { if (active) props.onError?.(); });
-    return () => { active = false; uniforms.uTrimOn.value = 0; t.dispose(); };
-  }, [config.trimMask, uniforms, invalidate]);
-
   // Colour change: a short dye fade rather than a hard cut.
   const target = useMemo(() => new THREE.Color(hex), [hex]);
   const first = useRef(true);
@@ -169,7 +159,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
     const d = parts.cloth.attributes.aData; const f = e.face; if (!f) return 0;
     return d.getZ(f.a) > 0.5 ? 1 : d.getW(f.a) > 0.5 ? 2 : 0;
   };
-  const inchPerPx = () => { const cam = camera as THREE.PerspectiveCamera; return (2 * cam.position.length() * Math.tan((FOV * Math.PI) / 360)) / gl.domElement.clientHeight; };
+  const inchPerPx = () => { const cam = camera as THREE.PerspectiveCamera; return (2 * cam.position.length() * Math.tan((cam.fov * Math.PI) / 360)) / gl.domElement.clientHeight; };
 
   const live = useRef({ placements, onChange }); live.current = { placements, onChange };
   useEffect(() => {
@@ -210,12 +200,12 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   const told = useRef(false);
   const artReady = placements.every(p => arts.current.has(p.artUrl));
   useEffect(() => { told.current = false; invalidate(); }, [urls, artReady, invalidate]);
-  useFrame(() => { if (artReady && (!config.trimMask || uniforms.uTrimOn.value) && !told.current) { told.current = true; onReady?.(); } });
+  useFrame(() => { if (artReady && !told.current) { told.current = true; onReady?.(); } });
 
   return (
     <group>
       <mesh name="studio-cloth" ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} castShadow receiveShadow onPointerDown={editable && placements.length ? onDown : undefined} onPointerMove={editable && placements.length ? onHover : undefined} onPointerOut={editable && placements.length ? () => { if (!drag) gl.domElement.style.cursor = ""; } : undefined} />
-      {parts.metal ? <mesh geometry={parts.metal} castShadow><meshStandardMaterial color="#a9a6a0" metalness={1} roughness={0.34} side={THREE.DoubleSide} /></mesh> : null}
+      {parts.metal ? <mesh geometry={parts.metal} castShadow><meshStandardMaterial color={config.cordCollar ? "#c0b9aa" : "#a9a6a0"} metalness={1} roughness={config.cordCollar ? .27 : .34} side={THREE.DoubleSide} /></mesh> : null}
     </group>
   );
 }
@@ -227,11 +217,11 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
   const shadowSize = size.width < 600 ? 1024 : 2048;
   const key = useRef<THREE.DirectionalLight>(null), rig = useRef<THREE.Group>(null);
   const { centre, dist } = useMemo(() => {
-    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((FOV * Math.PI) / 360), aspect = size.width / Math.max(1, size.height);
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((fieldOfView(config) * Math.PI) / 360), aspect = size.width / Math.max(1, size.height);
     const m = config.hang ? 1.16 : 1.3;
     const pol = ((config.polar ?? 87) * Math.PI) / 180, tall = s.y * Math.sin(pol) + s.z * Math.cos(pol); // height as the camera sees it, looking down
     return { centre: c, dist: Math.max((tall * m) / 2 / t, (Math.max(s.x, s.z * 0.9) * m) / 2 / (t * aspect)) + s.z / 2 };
-  }, [box, size.width, size.height, config.hang, config.polar]);
+  }, [box, size.width, size.height, config]);
   const polar = ((config.polar ?? 87) * Math.PI) / 180;
   const anim = useRef<{ az: number; pol: number; d: number } | null>(null);
   const held = useRef(false);
@@ -293,7 +283,7 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
     }
     // Keep pan local to the garment. The zoomed-out camera is always centred.
     if (orbit && !focus().equals(centre)) {
-      const limit = Math.max(0, 1 - sph.radius / dist) * dist * Math.tan(THREE.MathUtils.degToRad(FOV/2));
+      const limit = Math.max(0, 1 - sph.radius / dist) * dist * Math.tan(THREE.MathUtils.degToRad(fieldOfView(config)/2));
       const delta = shift.subVectors(focus(), centre);
       if (!close || delta.lengthSq() > limit * limit) {
         delta.setLength(close ? limit : 0).add(centre);
@@ -326,10 +316,10 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
   return (
     <>
       <group position={centre}><group ref={rig} name="studio-lights">
-        <directionalLight ref={key} position={[-span * 1.42, span * 1.16, span * (jacket ? .74 : 1.13)]} intensity={config.fabric === "twill" ? 2.88 : jacket ? 2.08 : 2.38} color="#fffaf2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={Math.min(.2,span * .012)} shadow-bias={-0.0006}>
+        <directionalLight ref={key} position={[-span * 1.42, span * 1.16, span * (jacket ? .74 : 1.13)]} intensity={config.fabric === "twill" ? 2.88 : config.cordCollar ? 2.43 : jacket ? 2.08 : 2.38} color="#fffaf2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={config.cordCollar ? .085 : Math.min(.2,span * .012)} shadow-bias={-0.0006}>
           <orthographicCamera attach="shadow-camera" args={[-span, span, span, -span, 0.1, span * 5]} />
         </directionalLight>
-        <directionalLight position={[span * 1.4, span * 0.83, -span * 0.74]} intensity={config.fabric === "twill" ? 1.42 : jacket ? 1.54 : 1.03} color="#f7f8ff" />
+        <directionalLight position={[span * 1.4, span * 0.83, -span * 0.74]} intensity={config.fabric === "twill" ? 1.42 : config.cordCollar ? 1.87 : jacket ? 1.54 : 1.03} color="#f7f8ff" />
       </group></group>
       <Environment resolution={256} frames={1} environmentIntensity={jacket ? .54 : 1}>
         <color attach="background" args={["#686665"]} />
@@ -368,7 +358,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
     const mesh = scene.getObjectByName("studio-cloth") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
     const rig = scene.getObjectByName("studio-lights"), box = mesh?.geometry.boundingBox;
     const u = mesh?.material.userData.cloth as ReturnType<typeof garmentUniforms>;
-    if (!box || !rig || !u || (config.trimMask && !u.uTrimOn.value) ||
+    if (!box || !rig || !u ||
         placements.some((p,i) => u.uMeta.value[i].x !== p.piece)) throw Error("Wait for the 3D preview.");
     const ratio = gl.getPixelRatio(), size = gl.getSize(new THREE.Vector2());
     const old = rig.rotation.y, env = scene.environmentRotation.y;
@@ -453,7 +443,7 @@ export default function GarmentStage(props: GarmentStageProps) {
   return (
     <div className={`stage3d${props.config.backdropShadow ? " has-backdrop" : ""}${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
       <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear([fabricUrl(props.config),props.config.detail.url]); lost.current?.(); }}><Canvas
-        flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+        flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: fieldOfView(props.config), near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });
           // The page offers a 3D retry if the device cannot compile the cloth.

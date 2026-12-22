@@ -5,9 +5,10 @@ import { scaleVector } from "./art";
 import sharp from "sharp";
 import type { ArtworkPlacement, CatalogProduct, ShopOrder } from "../types";
 import { getCatalogSpec } from "../garment-spec-store";
-import { isPassportLocked, reviewBurden } from "../garment-spec";
+import { isPassportLocked, reviewBurden, workJacketReview } from "../garment-spec";
 import { getProductById, getProductBySlug } from "../store";
 import { routeFactory } from "../factory-routing";
+import { workJacketConflict } from "../print-area";
 import { presetsFor } from "../presets";
 import { drawTechPack, type PackGraphic } from "./pdf";
 import { plateFor, renderMockup, type MockArt } from "./mockup";
@@ -56,6 +57,7 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
   const fabric = product.fabricOptions?.find(f => f.id === o.fabricOptionId) ?? null;
   const blockers: string[] = [], artworks: PackFile[] = [];
   if (!isPassportLocked(spec)) blockers.push("Style measurements, construction or materials need approval");
+  if (product.slug === "work-jacket") blockers.push(...workJacketReview(spec));
   if (!variant.colorTcx || /TBC|TBD/.test(variant.colorTcx)) blockers.push("Confirm garment Pantone");
   if (product.fabricOptions?.length && !fabric) blockers.push("Confirm fabric");
   if (!sides.length) blockers.push("Missing artwork");
@@ -71,6 +73,10 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
     const label = p.zoneLabel || p.zoneId;
     if (!p.pantones?.length) blockers.push(label + " needs Pantones");
     if (!p.method || ![s.widthIn,s.heightIn,s.fromCenterIn,s.belowHpsIn].every(Number.isFinite)) blockers.push(label + " needs a measured placement");
+    if (product.slug === "work-jacket" && p.view === "front") {
+      const conflict = workJacketConflict(s.fromCenterIn, s.belowHpsIn, s.widthIn, s.heightIn, .75);
+      if (conflict) blockers.push(label + " / " + conflict);
+    }
     let vector = false;
     try {
       if (!original || file?.type !== "pdf") throw Error("Supply outlined vector artwork");
@@ -85,13 +91,27 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
   }
   const heather = /heather/i.test(variant.colorLabel);
   const draw = (v: "front" | "back", a: MockArt[]) => renderMockup(product.slug, v, variant.colorHex, heather, a);
-  const [front, back, blankFront, blankBack] = await Promise.all([draw("front", arts.front), draw("back", arts.back), draw("front", []), draw("back", [])]);
+  const [blankFront, blankBack] = await Promise.all([draw("front", []), draw("back", [])]);
   const covers: Partial<Record<"front" | "back", Buffer>> = {};
   for (const side of ["front","back"] as const) {
     const bytes = await load(o.mockupUrls?.[side]);
     if (bytes) covers[side] = await sharp(bytes).flatten({background:"#ffffff"}).jpeg({quality:95}).toBuffer();
-    else if (arts[side].length) blockers.push("Missing reviewed 3D view / " + side);
+    else if (sides.some(s => s.placement.view === side)) blockers.push("Missing reviewed 3D view / " + side);
   }
+  // These blanks use the same orthographic lens and framing as the customer's
+  // work jacket proof. Use the actual WebGL render underneath the inch arrows.
+  const decorated = async (side: "front" | "back", blank: typeof blankFront) => {
+    const cover = covers[side];
+    if (product.slug === "work-jacket" && blank && cover) {
+      const meta = await sharp(cover).metadata();
+      if (meta.width === 1600 && meta.height === 2000) {
+        return { ...blank, jpg: await sharp(cover).resize(blank.w,blank.h).jpeg({quality:95}).toBuffer() };
+      }
+      blockers.push("Refresh the work jacket 3D proof / " + side);
+    }
+    return arts[side].length ? draw(side, arts[side]) : blank;
+  };
+  const [front, back] = await Promise.all([decorated("front", blankFront), decorated("back", blankBack)]);
   const locked = !blockers.length, burden = reviewBurden(spec), sizes = product.sizes ?? [];
   // the chart lists only the sizes the shop sells
   const sold = new Set(sizes), poms = spec.sizeChart.poms.map((q) => ({ ...q, bySize: Object.fromEntries(Object.entries(q.bySize).filter(([z]) => sold.has(z))) }));

@@ -476,6 +476,7 @@ export function PdpConfigurator({
   const plateBlocked = plateOn && Boolean(invalidArt);
   const fitWidth = invalidArt && plateChecks[invalidArt.id]?.fitWidth;
   const fitTop = invalidArt && plateChecks[invalidArt.id]?.fitBelowHpsIn;
+  const fitLabel = product.slug === "work-jacket" ? "Fit below chest zip" : "Fit below seam";
   const lowestMethod = product.decorations.filter(d=>d.isAvailable!==false).sort((a,b)=>a.perUnitAdderUsd-b.perUnitAdderUsd)[0];
   const activeP = plateP.find((q) => q.id === plateActive && (q.piece === 1) === (plateView === "front")) ?? plateP.find((q) => (q.piece === 1) === (plateView === "front"));
   const design: DesignDraft = { version: 1, slug: product.slug, savedAt: Date.now(), variantId, decorationIds: decorationIds.slice(0, 1), sizeQty, placements: plateP, wovenLabel, fabricOptionId };
@@ -1184,7 +1185,7 @@ export function PdpConfigurator({
     <button type="button" className={className} onClick={onCta} disabled={rendering || submitting || uploading || !previewReady}>
 
             {rendering ? "Rendering your design..." : uploading ? "Uploading artwork..." : failedView ? "Reload preview to continue" : !previewReady ? "Preparing preview..." : plateOn && !plateP.length ? "Add artwork" : plateOn && !decoSelected.length ? "Choose decoration" : plateBlocked
-              ? fitTop ? "Fit below seam" : fitWidth ? "Fit to " + fitWidth + " in" : "Adjust placement"
+              ? fitTop ? fitLabel : fitWidth ? "Fit to " + fitWidth + " in" : "Adjust placement"
               : blockRes
               ? "Replace low-res art"
               : belowMoq
@@ -1678,7 +1679,7 @@ export function PdpConfigurator({
                                   <div className="pdpx-art-actions">{!(product.slug.endsWith("-jacket") && activeP.piece === 1) && <button type="button" onClick={() => setPlateP((all) => all.map((q) => q.id === activeP.id ? { ...q, fromCfIn: 0 } : q))}>Centre artwork</button>}<button type="button" onClick={() => { const pr = presets.find((p) => p.id === activeP.id); if (pr) addPlatePreset(pr); }}>Reset placement</button></div>
                                   <p className="pdpx-slider-hint">{["headwear", "bag", "accessory"].includes(product.category) ? "Position is measured down from the top of the product body." : "Position is measured down from the top of the shoulder."}</p>
                                   <p className={`pdpx-printable${plateChecks[activeP.id] && !plateChecks[activeP.id].ok ? " is-bad" : ""}`}>
-                                    {plateChecks[activeP.id] && !plateChecks[activeP.id].ok ? [plateChecks[activeP.id].reason, activeP.id === invalidArt?.id && fitTop ? `Fit below seam changes the width to ${fitWidth} in and starts ${fitTop} in below the top.` : ""].join(" ") : `Fits the preview. ${activeP.widthIn} in wide, ${activeP.belowHpsIn} in below the ${["headwear","bag","accessory"].includes(product.category) ? "top" : "shoulder"}, ${activeP.fromCfIn === 0 ? "centred" : `${Math.abs(activeP.fromCfIn)} in wearer's ${activeP.fromCfIn > 0 ? "left" : "right"}`}.`}
+                                    {plateChecks[activeP.id] && !plateChecks[activeP.id].ok ? [plateChecks[activeP.id].reason, activeP.id === invalidArt?.id && fitTop ? `${fitLabel} sets the top edge ${fitTop} in below the ${product.slug === "work-jacket" ? "shoulder" : "top"}${fitWidth !== activeP.widthIn ? ` and changes the width to ${fitWidth} in` : ""}.` : ""].join(" ") : `Fits the preview. ${activeP.widthIn} in wide, ${activeP.belowHpsIn} in below the ${["headwear","bag","accessory"].includes(product.category) ? "top" : "shoulder"}, ${activeP.fromCfIn === 0 ? "centred" : `${Math.abs(activeP.fromCfIn)} in wearer's ${activeP.fromCfIn > 0 ? "left" : "right"}`}.`}
                                   </p>
                                 </div>
                               ) : null}
