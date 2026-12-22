@@ -290,7 +290,7 @@ def paint(side):
     relief = np.zeros((height, width), np.float32)
     dye = np.zeros_like(relief)
 
-    def stroke(points, rows=(), groove=0.015, tension=0.004, start=0.08, stop=0.08, shadow=1.0, lip=0.0):
+    def stroke(points, rows=(), groove=0.015, tension=0.004, start=0.08, stop=0.08, shadow=1.0, mouth=False):
         # Resample at a fraction of a texel, with sub-texel stitch phase.
         p = np.array(points)
         t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
@@ -317,10 +317,16 @@ def paint(side):
         fade = valid * smooth((along + 0.02) / start) * smooth((u[-1] - along + 0.02) / stop)
         h = -groove * 1.25 * np.exp(-((e / 0.043) ** 2))
         value = -shadow * (groove / 0.016) * 0.182 * np.exp(-((e / 0.043) ** 2))
-        if lip:
-            # A little cloth rolls over at the mouth of the welt.
-            h += 0.032 * np.exp(-(((e - 0.105 * lip) / 0.11) ** 2))
-            value -= 0.115 * np.exp(-(((e + 0.013 * lip) / 0.078) ** 2))
+        if mouth:
+            # A pair of turned lips borders the recessed pocket opening.
+            edge = np.exp(-(((abs(e) - 0.138) / 0.081) ** 2))
+            slit = np.exp(-((e / 0.059) ** 2))
+            h += 0.041 * edge - 0.036 * slit
+            value += 0.079 * edge - 0.41 * slit
+        elif rows:
+            roll = np.exp(-(((e - np.sign(rows[0]) * 0.124) / 0.145) ** 2))
+            h += 0.019 * roll
+            value += 0.037 * roll
         for row in rows:
             phase = abs((along / 0.12) % 1 - 0.5)
             d = e - row
@@ -363,7 +369,9 @@ def paint(side):
             t = np.linspace(0, 1, len(outer))
             outer[:, 0] -= sign * np.sin(t * np.pi) ** 1.5 * (0.20 if right else 0.23)
             stroke(inner, (0.083 * sign,), 0.015, 0.002, 0.061, 0.2)
-            stroke(outer, (-0.096 * sign,), 0.023, 0.003, 0.075, 0.205, 1.14, -sign)
+            stroke(outer, (-0.096 * sign,), 0.017, 0.003, 0.075, 0.205)
+            edge = np.column_stack([np.interp(t, np.linspace(0, 1, len(inner)), q) for q in inner.T])
+            stroke(0.52 * outer + 0.48 * edge, groove=0.01, start=0.18, stop=0.24, mouth=True)
             stroke([inner[0], outer[0]], (-0.08 * sign,), 0.016, 0.001, 0.045, 0.05)
             stroke([inner[-1], outer[-1]], (0.066 * sign,), 0.011, 0.001)
             hem = lines[10 + right]

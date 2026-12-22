@@ -9382,6 +9382,13 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
 .stage3d { position: absolute; inset: 0; cursor: grab; }
 .stage3d:active { cursor: grabbing; }
 .stage3d canvas { touch-action: pan-y !important; }
+/* Keep the shadow inside the 3D viewport when zoomed past its edges. */
+.stage3d.has-backdrop canvas {
+  filter: drop-shadow(.5vmin .83vmin .88vmin rgba(37,26,19,.21)) drop-shadow(.11vmin .19vmin .21vmin rgba(37,26,19,.10));
+}
+@media (max-width: 600px) {
+  .stage3d.has-backdrop canvas { filter: drop-shadow(2px 3px 4px rgba(37,26,19,.24)); }
+}
 .stage3d.is-editing canvas { touch-action: none !important; }
 
 /* 3D stage over the photo mockup: the photo shows until the model is ready. */

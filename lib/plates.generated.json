@@ -149,9 +149,9 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-f34f23f551.webp",
+  "card": "card-203d6cdd9b.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-05869c55b4.webp"
+  "cardBack": "cardback-4ebd0c8ad8.webp"
  },
  "vintage-cut-tee": {
   "kind": "2d",
@@ -205,12 +205,12 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-21cbee3680.webp",
+  "card": "card-44bc1b2ff9.webp",
   "trim": {
    "front": "trim-front-7b1e14ef96.webp",
    "back": "trim-back-b4eb2edac7.webp"
   },
   "lead": "Walnut",
-  "cardBack": "cardback-f8a40261ba.webp"
+  "cardBack": "cardback-ca81fe8163.webp"
  }
 }

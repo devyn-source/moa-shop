@@ -77,7 +77,7 @@ type Drag = { id: string; mode: "move" | "size"; du: number; dv: number };
 function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enabled: boolean } | null>; parts: Parts }) {
   const { config, hex, heather, placements, editable, selectedId, badIds, onChange, onSelect, onReady, parts, controls } = props;
   const { gl, camera, invalidate, raycaster } = useThree();
-  const [fabric, sewn] = useTexture([fabricUrl(config.fabric), config.detail.url]);
+  const [fabric, sewn] = useTexture([fabricUrl(config), config.detail.url]);
   const uniforms = useMemo(() => {
     fabric.wrapS = fabric.wrapT = THREE.RepeatWrapping; fabric.colorSpace = THREE.NoColorSpace; fabric.anisotropy = 8; fabric.needsUpdate = true;
     sewn.colorSpace = THREE.NoColorSpace; sewn.anisotropy = 8; sewn.needsUpdate = true;
@@ -321,16 +321,17 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
     el.addEventListener("wheel", wheel, { capture: true, passive: true }); return () => el.removeEventListener("wheel", wheel, { capture: true });
   }, [gl, expanded]);
 
+  const jacket = config.backdropShadow;
   const span = box.getSize(new THREE.Vector3()).length() * 0.6;
   return (
     <>
       <group position={centre}><group ref={rig} name="studio-lights">
-        <directionalLight ref={key} position={[-span * 1.42, span * 1.16, span * 1.13]} intensity={config.fabric === "twill" ? 2.88 : 2.38} color="#fffaf2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={Math.min(.2,span * .012)} shadow-bias={-0.0006}>
+        <directionalLight ref={key} position={[-span * 1.42, span * 1.16, span * (jacket ? .74 : 1.13)]} intensity={config.fabric === "twill" ? 2.88 : jacket ? 2.08 : 2.38} color="#fffaf2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={Math.min(.2,span * .012)} shadow-bias={-0.0006}>
           <orthographicCamera attach="shadow-camera" args={[-span, span, span, -span, 0.1, span * 5]} />
         </directionalLight>
-        <directionalLight position={[span * 1.4, span * 0.83, -span * 0.74]} intensity={config.fabric === "twill" ? 1.42 : 1.03} color="#f7f8ff" />
+        <directionalLight position={[span * 1.4, span * 0.83, -span * 0.74]} intensity={config.fabric === "twill" ? 1.42 : jacket ? 1.54 : 1.03} color="#f7f8ff" />
       </group></group>
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={256} frames={1} environmentIntensity={jacket ? .54 : 1}>
         <color attach="background" args={["#686665"]} />
         <Lightformer form="rect" intensity={1.65} color="#fffaf3" position={[-4, 3.5, 5]} scale={[6, 5, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={0.76} color="#ffffff" position={[5, 1, 4]} scale={[3, 6, 1]} target={[0, 0, 0]} />
@@ -354,7 +355,7 @@ function Scene(props: GarmentStageProps & { zoomRef: React.RefObject<MoveCamera>
     <>
       <Garment {...props} parts={parts} controls={controls} />
       <Rig config={props.config} box={parts.box} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} spin={props.spin} expanded={props.expanded} onDetail={props.onDetail} />
-      <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={props.config.hang ? 0.2 : 0.48} scale={Math.max(s.x, s.z) * 1.7} blur={props.config.hang ? 4 : 2.1} far={props.config.hang ? s.y * 0.5 : s.y * 0.7} resolution={512} color="#2a221a" />
+      {!props.config.backdropShadow && <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={props.config.hang ? 0.2 : 0.48} scale={Math.max(s.x, s.z) * 1.7} blur={props.config.hang ? 4 : 2.1} far={props.config.hang ? s.y * 0.5 : s.y * 0.7} resolution={512} color="#2a221a" />}
     </>
   );
 }
@@ -412,6 +413,13 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
       u.uMeta.value.forEach(m => { m.z = 0; }); u.uGuide.value = 0;
       mesh.material.color.set(hex);
       gl.setDrawingBufferSize(out.width, out.height, 1); gl.render(scene, lens);
+      if (!view && config.backdropShadow) {
+        const offset = Math.min(out.width, out.height) * .009;
+        x.shadowColor = "rgba(37,26,19,.24)";
+        x.shadowBlur = offset * 2;
+        x.shadowOffsetX = offset * .6;
+        x.shadowOffsetY = offset;
+      }
       x.drawImage(gl.domElement, 0, 0);
       if (gl.getContext().isContextLost()) throw Error("Reload the 3D preview.");
     } finally {
@@ -443,8 +451,9 @@ export default function GarmentStage(props: GarmentStageProps) {
   const zoomRef = useRef<MoveCamera>(() => {});
   const lost = useRef(props.onError); lost.current = props.onError;
   return (
-    <div className={`stage3d${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
-      <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear([fabricUrl(props.config.fabric),props.config.detail.url]); lost.current?.(); }}><Canvas flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+    <div className={`stage3d${props.config.backdropShadow ? " has-backdrop" : ""}${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
+      <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear([fabricUrl(props.config),props.config.detail.url]); lost.current?.(); }}><Canvas
+        flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });
           // The page offers a 3D retry if the device cannot compile the cloth.
