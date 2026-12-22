@@ -132,7 +132,7 @@ def panel(x,y,side,depth_override=None):
         d -= .059*crimp(a,y,(5.12,9.93),1.42,2.19,.28)
         d += .042*sin(x*4.31+.3*sin(2*x+.75*y))*bell((a-1.62)/.95)*bell((y-4.7)/5)
     d += .024*sin(4.6*x+1.5*sin(.8*y+x))*bell((a-7.4)/1.8)*bell((y-20.5)/4)
-    return side*(z+d)
+    return side*(z+d*smooth(0,.055,fall+1-rise))
 
 
 # Refit over the actual folds. Include the entire cross-section, including
@@ -160,6 +160,10 @@ for side in (1,-1):
     u,v = grid(135,157)
     for station in (waist,chest):
         v[np.argmin(abs(v[:,0]*28-station))] = station/28
+    # Tighten the last rows around the shoulder roll so the front and back
+    # meet tangentially under the dropped sleeve, even in profile.
+    extra = 1 - np.array([.045,.14,.30,.55,.80,1.5,2.5,3.5,4.5])/134
+    u,v = np.meshgrid(u[0],np.sort(np.r_[v[:,0],extra]))
     ux = sin((u-.5)*pi)
     hi = top(ux*9.375,side)
     for j in range(7):
@@ -171,6 +175,10 @@ for side in (1,-1):
     # Turn up under the collar without an overlapping rectangular facing.
     if side == 1:
         y += (.64+.46*abs(x))*smooth(2.65,.93,abs(x))*smooth(21.34,22.75,y)
+    else:
+        # Keep the turned neck edge behind the stand at each shoulder.
+        turnback = smooth(2.15,2.63,abs(x))*smooth(3.44,2.75,abs(x))
+        z -= .49*turnback*smooth(25.84,26.63,y)
     pos = vec(x,y,z)
     # Across-panel tape lengths. Vertical print inches count down from
     # HPS on the smooth drape. Preserve the existing centre-back reversal.
@@ -229,6 +237,7 @@ for side in (-1,1):
     z = (tube+pull)*np.sign(t)*abs(t)**.79 + (-.35+.39*sin((h+1)*.22)+.078*side)*smooth(26.5,22,y)
     # Let the sleeve cap finish underneath the shoulder seam.
     y -= .51*smooth(24.02,26.52,y)
+    y += .135*bell((abs(x)-8.49)/.98)*bell(z/.64)*smooth(24.4,25.2,y)
     y += .025*sin(3*theta+h*1.14)*bell((h-2)/3)
     x += .028*side*sin(h*.86+3*theta+.2*side)*smooth(24.3,20.5,y)
     ao = 1-.47*smooth(.1,-1,cos(theta))*smooth(-.6,3,h)*smooth(27,20,h)
@@ -279,8 +288,8 @@ for side in (-1,1):
     turn_edge(pos,inside,64,uv,.65)
     # Set the stand into the neckline beneath the fold.
     u,v = grid(24,93)
-    base = path([[.05,22.52,2.90],[1.31,23.0,2.63],[2.60,24.10,2.41],
-                 [3.12,25.54,1.48],[2.97,26.42,-.55],[2.69,26.23,-1.44],
+    base = path([[.05,22.52,2.59],[1.31,23.0,2.08],[2.60,24.10,2.10],
+                 [3.12,25.54,1.48],[2.73,26.42,-.55],[2.48,26.23,-1.44],
                  [1.64,26.36,-1.92],[0,26.34,-1.99]],u)
     stand = (fold[:1]+(base-fold[:1])*v[...,None])*[side,1,1]
     patch(stand,64,.57-.17*smooth(.4,.97,v),vec(uv[:1,:,0]+0*v,3*v),flip=side<0)
