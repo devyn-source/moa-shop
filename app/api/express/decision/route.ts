@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@clerk/nextjs/server";
 import { postExpressDecision } from "@/lib/express-account";
+import { prepareIfReady } from "@/lib/handoff";
 
 // The signed-in customer approves a piece or requests a change. Their email
 // comes from the session, never from the request body.
@@ -17,6 +18,8 @@ export async function POST(request: Request) {
   try {
     const r = await postExpressDecision({ number: b.number, email, name, skuId: b.skuId, round: b.round!, decision: b.decision, comment: b.comment });
     if (!r.ok) return NextResponse.json({ error: r.error || "Could not save your decision" }, { status: r.status >= 400 && r.status < 600 ? r.status : 502 });
+    // The decision is saved. A handoff that cannot prepare itself waits for staff.
+    if (b.decision === "approved") await prepareIfReady(b.number).catch((error) => console.error("[handoff]", error));
     return NextResponse.json({ ok: true });
   } catch { return NextResponse.json({ error: "Could not reach your order. Please try again." }, { status: 503 }); }
 }

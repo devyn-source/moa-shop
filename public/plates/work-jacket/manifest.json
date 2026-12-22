@@ -5,16 +5,16 @@
   "front": {
    "w": 2400,
    "h": 3000,
-   "hpsY": 639.1,
+   "hpsY": 633.1,
    "cfX": 1196.0,
-   "pxPerIn": 65.646
+   "pxPerIn": 59.866
   },
   "back": {
    "w": 2400,
    "h": 3000,
-   "hpsY": 627.1,
+   "hpsY": 623.7,
    "cfX": 1197.5,
-   "pxPerIn": 66.53
+   "pxPerIn": 63.183
   }
  },
  "base": "light",

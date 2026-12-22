@@ -17,6 +17,10 @@ export type BomRow = {
   color: string;
   pantoneTcx: string;
   supplier: string;
+  group?: "fabric" | "trim";
+  weight?: string; // as printed, e.g. "12 OZ"
+  size?: string;
+  qty?: string;
   _assumed: boolean;
 };
 
@@ -34,6 +38,7 @@ export type ConstructionRow = {
   stitch: string;
   spi: number | null;
   seamClass: string;
+  at?: { view: "front" | "back"; xIn: number; yIn: number }; // callout point: inches right of centre (as seen), below HPS
   _assumed: boolean;
 };
 
@@ -51,6 +56,7 @@ export type GarmentPassport = {
   styleNumber: string;
   styleName: string;
   category: string;
+  fibreContent?: string[]; // care label lines
   bom: BomRow[];
   sizeChart: { baseSize: string; poms: SizeChartPom[] };
   construction: ConstructionRow[];
@@ -68,8 +74,8 @@ export function getProductSpec(slug: string): GarmentPassport | null {
   return SPECS[slug] ?? null;
 }
 
-export function allProductSpecs(): GarmentPassport[] {
-  return Object.values(SPECS);
+export function allProductSpecs(): { slug: string; spec: GarmentPassport }[] {
+  return Object.entries(SPECS).map(([slug, spec]) => ({ slug, spec }));
 }
 
 // How many fields a human still needs to verify (the _assumed flags + open questions).

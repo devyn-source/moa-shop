@@ -2,6 +2,9 @@
 
 import { createPortal } from "react-dom";
 
+import nextDynamic from "next/dynamic";
+import { studioStyle } from "@/lib/studio3d";
+import type { StageHandle } from "./studio3d/GarmentStage";
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -139,6 +142,8 @@ export type BundleMode = {
   onUse: (cfg: BundleItemConfig) => void;
   onCancel?: () => void;
 };
+
+const GarmentStage = nextDynamic(() => import("./studio3d/GarmentStage"), { ssr: false });
 
 export function PdpConfigurator({
   product,
@@ -386,7 +391,12 @@ export function PdpConfigurator({
   // Always correct to the colour's target value (even an exact plate's photo can sit off-target).
   const plateTint = variant?.colorHex ?? null;
   const [plateView, setPlateView] = useState<PlateView>("front");
-  const [spin, setSpin] = useState(false);
+  // The 3D stage sits on top of the photo mockups, which stay mounted underneath:
+  // they decide what is printable and make the images saved with the order.
+  const studio = studioStyle(product.slug);
+  const [previewMode, setPreviewMode] = useState<"3d" | "photo">(studio ? "3d" : "photo");
+  const [studioReady, setStudioReady] = useState(false);
+  const studioRef = useRef<StageHandle>(null);
   const [plateP, setPlateP] = useState<PlatePlacement[]>([]);
   const frontHandle = useRef<PlateHandle>(null), backHandle = useRef<PlateHandle>(null);
   const [plateStatuses, setPlateStatuses] = useState<Record<string, { key: string; status: PlateStatus }>>({});
@@ -407,11 +417,12 @@ export function PdpConfigurator({
       pixelHeight: previous?.pixelHeight ?? artMeta?.height, isVector: previous?.isVector ?? artIsVector,
       id: pr.id, piece, widthIn: pr.widthIn, belowHpsIn: pr.belowHpsIn, fromCfIn: pr.fromCfIn,
     }]);
-    setPlateActive(pr.id); setPlateView(pr.view); setSpin(false);
+    setPlateActive(pr.id); setPlateView(pr.view);
   };
   const plateList = plateP.map((q) => ({ ...q, method: plateMethod }));
   const availableViews = (["front", "back"] as const).filter((v) => plate?.manifest.kind === "2d" ? plate.manifest.views?.[v] : plate?.manifest.hpsUv?.[v]);
   const renderKey = JSON.stringify([variantId, plateList, plate?.manifest.v]);
+  const studioOn = Boolean(studio) && plateOn && previewMode === "3d";
   const previewReady = !plateOn || availableViews.every((v) => plateStatuses[v]?.key === renderKey && plateStatuses[v]?.status === "ready");
   const failedView = availableViews.find((v) => plateStatuses[v]?.key === renderKey && plateStatuses[v]?.status === "error");
   const plateBlocked = plateOn && plateP.some((q) => plateChecks[q.id] && !plateChecks[q.id].ok);
@@ -806,7 +817,7 @@ export function PdpConfigurator({
       await new Promise((r) => setTimeout(r, 60));
       let dataUrl: string;
       if (plateOn) {
-        const handle = plateView === "front" ? frontHandle.current : backHandle.current;
+        const handle = studioOn && studioReady ? studioRef.current : plateView === "front" ? frontHandle.current : backHandle.current;
         if (!handle) throw new Error("Preview is still loading.");
         const blob = await handle.exportPng();
         const url = URL.createObjectURL(blob);
@@ -1089,11 +1100,17 @@ export function PdpConfigurator({
     <section className="pdpx">
       <div className="pdpx-stage">
         <div className="pdpx-stage-toolbar">
-          <span aria-hidden />
+          {studio && plateOn ? (
+            <div className="pdpx-view-pills" role="group" aria-label="Preview type">
+              {(["3d", "photo"] as const).map((m) => (
+                <button key={m} type="button" aria-pressed={previewMode === m} className={`pdpx-pill${previewMode === m ? " is-on" : ""}`} onClick={() => setPreviewMode(m)}>{m === "3d" ? "3D" : "Flat"}</button>
+              ))}
+            </div>
+          ) : <span aria-hidden />}
           {plateOn ? (
             <div className="pdpx-view-pills" role="tablist" aria-label="Garment view">
               {(["front", "back"] as const).filter((v) => (plate!.manifest.kind === "2d" ? plate!.manifest.views?.[v] : plate!.manifest.hpsUv?.[v])).map((v) => (
-                <button key={v} type="button" role="tab" aria-selected={!spin && plateView === v} className={`pdpx-pill${!spin && plateView === v ? " is-on" : ""}`} onClick={() => { setSpin(false); setPlateView(v); }}>
+                <button key={v} type="button" role="tab" aria-selected={plateView === v} className={`pdpx-pill${plateView === v ? " is-on" : ""}`} onClick={() => setPlateView(v)}>
                   {v === "front" ? "Front" : "Back"}
                 </button>
               ))}
@@ -1138,8 +1155,26 @@ export function PdpConfigurator({
           onPointerMove={is3d || plateOn ? undefined : onStagePointerMove}
           onPointerLeave={is3d || plateOn ? undefined : onStagePointerLeave}
         >
-          {plateOn && !spin ? (
-            <div className="pdpx-canvas-plate">
+          {plateOn ? (
+            <>
+            {studioOn ? (
+              <div className={`pdpx-studio${studioReady ? " is-ready" : ""}`}>
+                <GarmentStage
+                  config={studio!} hex={variant?.colorHex || "#C9C4B8"} heather={/heather/i.test(variant?.colorLabel ?? "")}
+                  placements={plateList} view={plateView} editable={step === "placement"} selectedId={activeP?.id}
+                  badIds={plateList.filter((q) => plateChecks[q.id] && !plateChecks[q.id].ok).map((q) => q.id)}
+                  onChange={(next) => setPlateP((all) => all.map((q) => next.find((n) => n.id === q.id) ?? q))}
+                  onSelect={setPlateActive} onFacing={(v) => { if (availableViews.includes(v)) setPlateView(v); }}
+                  onReady={() => setStudioReady(true)} onError={() => { setPreviewMode("photo"); setStudioReady(false); }}
+                  handleRef={studioRef} label={`${product.displayName}, ${variant?.colorLabel}`}
+                />
+                <div className="pdpx-zoom" role="group" aria-label="Zoom">
+                  <button type="button" onClick={() => studioRef.current?.zoom(0.72)} aria-label="Zoom in"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M7 2v10M2 7h10" stroke="currentColor" strokeWidth="1.5" /></svg></button>
+                  <button type="button" onClick={() => studioRef.current?.zoom(1.4)} aria-label="Zoom out"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M2 7h10" stroke="currentColor" strokeWidth="1.5" /></svg></button>
+                </div>
+              </div>
+            ) : null}
+            <div className="pdpx-canvas-plate" aria-hidden={(studioOn && studioReady) || undefined} inert={studioOn && studioReady}>
               {availableViews.map((v) => (
                 <div key={v} className={`pdpx-plate-view${plateView === v ? " is-visible" : ""}`} aria-hidden={plateView !== v} inert={plateView !== v}>
                   <PlateComposite
@@ -1155,6 +1190,7 @@ export function PdpConfigurator({
                 </div>
               ))}
             </div>
+            </>
           ) : placing3d && artworkUrl && modelUrl && !plateOn ? (
             <div className="pdpx-canvas-3d">
               <Garment3DDecoratorClient url={modelUrl} artUrl={artworkUrl} hex={variant?.colorHex || "#C9C4B8"} zones={zones.front} backZones={zones.back} artPxWidth={artMeta?.width} model3d={calibration?.model3d} method={decoSelected.map((d) => d.label).join(" + ") || undefined} initialPlacements={place3d} preset={preset} hideZoneChips={presets.length > 0} onChange={setPlace3d} />
@@ -1237,7 +1273,9 @@ export function PdpConfigurator({
 
         {failedView ? <p className="pdpx-save-error" role="alert">The {failedView} preview needs to reload. <button type="button" className="pdpx-active-remove" onClick={() => setPlateView(failedView)}>Open {failedView}</button></p> : null}
         <p className="pdpx-shotnote">
-          {is3d
+          {studioOn
+            ? `${variant?.colorLabel} · ${step === "placement" && plateList.length ? "drag the artwork to move it, drag the garment to turn it" : "drag to turn"}`
+            : is3d
             ? `3D preview, ${variant?.colorLabel} · drag to rotate, scroll to zoom`
             : `Live preview, ${variant?.colorLabel}${placement ? ` · ${placement.label}` : ""}`}
         </p>
@@ -1503,7 +1541,7 @@ export function PdpConfigurator({
                                   </p>
                                 </div>
                               ) : null}
-                              <p className="pdpx-place-hint">{plateOn ? "One print per area. Drag the artwork on the photo to fine tune it." : "Drag the artwork on the garment to fine tune it. Save a placement to add another one."}</p>
+                              <p className="pdpx-place-hint">{plateOn ? "One print per area. Drag the artwork on the garment to fine tune it." : "Drag the artwork on the garment to fine tune it. Save a placement to add another one."}</p>
                               {artNote ? <p className="pdpx-art-note">{artNote}</p> : null}
                             </div>
                           ) : (

@@ -113,6 +113,12 @@ Factory grading specs (xlsx) → parsed into `product_zones.measurements` (POMs 
 
 ---
 
+## 3D stage, tech packs and factory routing (Dec 2026)
+- 3D: `components/studio3d/`, config `lib/studio3d.ts` (bump `V` whenever a model or texture changes; files are cached for a year). Models are in inches at size M, fitted to the catalogue mockups. They are built outside this repo in `~/projects/moa-express-render/studio3d` (`./one.sh <style>`). Any 3D failure falls back to the flat mockup.
+- Art inches come from `lib/plates.generated.json` (scale measured shoulder to hem). The 3D, the flat mockup and the tech pack all read the same numbers.
+- Tech packs: `lib/techpack/`, drawn on request at `/api/admin/tech-pack?order=<shop order id>` or `?style=<slug>`. Specs come from `scripts/launch-specs.mjs` until someone edits them at `/admin/specs`. A pack reads DRAFT until its spec is locked.
+- Routing: `lib/factory-routing.ts` only suggests. `lib/handoff.ts` prepares the internal handoff after the last proof approval, and only when every spec is locked. Neither sends anything to a factory.
+
 ## Brand — match MOA OS exactly (do not approximate)
 
 Source of truth: `~/moa-os` (`src/app/globals.css`, `sidebar.tsx`, `stat-card.tsx`, `page-header.tsx`). Local assets in `public/brand/`.

@@ -7,14 +7,14 @@
    "h": 3000,
    "hpsY": 944.0,
    "cfX": 1199.5,
-   "pxPerIn": 55.704
+   "pxPerIn": 56.238
   },
   "back": {
    "w": 2400,
    "h": 3000,
    "hpsY": 841.0,
    "cfX": 1199.5,
-   "pxPerIn": 59.556
+   "pxPerIn": 60.752
   }
  },
  "base": "light",

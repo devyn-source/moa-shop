@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ user: vi.fn(), post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ user: vi.fn(), post: vi.fn(), prepare: vi.fn() }));
 vi.mock("@clerk/nextjs/server", () => ({ currentUser: mocks.user }));
 vi.mock("@/lib/express-account", () => ({ postExpressDecision: mocks.post }));
+vi.mock("@/lib/handoff", () => ({ prepareIfReady: mocks.prepare }));
 import { POST } from "@/app/api/express/decision/route";
 const body = { number: "EXP-QA", skuId: "tee", round: 2, decision: "approved" };
 const submit = (value: unknown = body) => POST(new Request("https://shop.test/api/express/decision", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(value) }));
@@ -9,11 +10,20 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.user.mockResolvedValue({ primaryEmailAddress: { emailAddress: "owner@example.com", verification: { status: "verified" } }, firstName: "Order", lastName: "Owner" });
   mocks.post.mockResolvedValue({ ok: true, status: 200 });
+  mocks.prepare.mockResolvedValue(true);
 });
 describe("customer production-proof decisions", () => {
   it("binds approval to the displayed round and the signed-in owner", async () => {
     expect((await submit({ ...body, email: "someone-else@example.com", name: "Imposter" })).status).toBe(200);
     expect(mocks.post).toHaveBeenCalledWith({ ...body, email: "owner@example.com", name: "Order Owner", comment: undefined });
+  });
+  it("tries the factory handoff after an approval, and keeps the approval if that fails", async () => {
+    mocks.prepare.mockRejectedValue(new Error("down"));
+    expect((await submit()).status).toBe(200);
+    expect(mocks.prepare).toHaveBeenCalledWith("EXP-QA");
+    mocks.prepare.mockClear();
+    await submit({ ...body, decision: "changes", comment: "Move it up" });
+    expect(mocks.prepare).not.toHaveBeenCalled();
   });
   it("requires sign-in before forwarding any decision", async () => {
     mocks.user.mockResolvedValue(null);

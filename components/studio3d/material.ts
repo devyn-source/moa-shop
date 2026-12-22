@@ -1,0 +1,173 @@
+// Cloth, ink, thread and rubber in one material. Artwork is laid on in print
+// coordinates (inches from centre front, inches below the shoulder, measured along
+// the fabric), so it bends with every fold and keeps its real size.
+import * as THREE from "three";
+import type { Studio3DStyle } from "@/lib/studio3d";
+
+export const MAX_ART = 2; // one print per area: front and back
+const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); t.needsUpdate = true; return t; };
+
+export type GarmentUniforms = ReturnType<typeof garmentUniforms>;
+export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
+  return {
+    uFabric: { value: fabric }, uTile: { value: s.tileIn }, uRelief: { value: s.relief }, uHeather: { value: 0 },
+    uTrimMask: { value: blank() as THREE.Texture }, uTrimColor: { value: new THREE.Color() }, uTrimOn: { value: 0 }, // corduroy collar
+    uArt: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] }, uMask: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] },
+    uRect: { value: Array.from({ length: MAX_ART }, () => new THREE.Vector4(0, 0, 1, 1)) }, // centre u, top v, width, height (in)
+    uMeta: { value: Array.from({ length: MAX_ART }, () => new THREE.Vector4(0, 0, 0, 0)) }, // side (0 off, 1 front, 2 back), method, selected (1 ok, 2 bad), rotation
+    uGuide: { value: 0 }, // centre line while dragging: 1 front, 2 back
+  };
+}
+
+const VERT_HEAD = /* glsl */ `
+attribute vec4 aData; varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
+`;
+const VERT_BODY = /* glsl */ `
+vData = aData; vPrint = uv; vObj = position; vObjN = normal;
+`;
+
+const FRAG_HEAD = /* glsl */ `
+varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
+uniform sampler2D uFabric, uTrimMask; uniform vec3 uTrimColor; uniform float uTile, uRelief, uHeather, uGuide, uTrimOn;
+uniform sampler2D uArt[${MAX_ART}]; uniform sampler2D uMask[${MAX_ART}];
+uniform vec4 uRect[${MAX_ART}]; uniform vec4 uMeta[${MAX_ART}];
+float gHeight; float gInk; float gRough; float gClothMix; vec3 gWeave;
+
+float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float vnoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+vec2 artUv(int i, vec4 r, vec4 m) {
+  vec2 q = vec2(vPrint.x - r.x, vPrint.y - (r.y + r.w * .5));
+  float c = cos(m.w), s = sin(m.w); q = mat2(c, -s, s, c) * q;
+  return vec2(q.x / r.z + .5, .5 - q.y / r.w); // v up
+}
+float sideOf(float side) { return side < .5 ? 0. : side < 1.5 ? smoothstep(.5, .6, vData.b) : smoothstep(.5, .6, vData.a); }
+float inside(vec2 p) { return step(0., p.x) * step(p.x, 1.) * step(0., p.y) * step(p.y, 1.); }
+// Bump from a height field, in the surface's own frame.
+vec3 bump(vec3 pos, vec3 n, vec2 dH, float face) {
+  vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, n), r2 = cross(n, sx); float det = dot(sx, r1) * face;
+  return normalize(abs(det) * n - sign(det) * (dH.x * r1 + dH.y * r2));
+}
+// One thread layer: satin rows on a slant with staggered ends.
+float threads(vec2 q, out float tone) {
+  const float D = 42.; float a = .62; q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
+  float row = floor(q.y * D); float f = fract(q.y * D) - .5; float seg = fract(q.x * 5.5 + mod(row, 4.) * .27);
+  tone = h31(vec3(row, floor(q.x * 5.5 + mod(row, 4.) * .27), 3.)) - .5;
+  float fade = 1. - smoothstep(.35, .9, fwidth(q.y * D));
+  return sqrt(max(0., 1. - 4. * f * f)) * (.72 + .28 * smoothstep(0., .08, seg) * smoothstep(1., .92, seg)) * fade + .6 * (1. - fade);
+}
+`;
+
+// Runs where three would read the base colour.
+const FRAG_COLOR = /* glsl */ `
+{
+  vec3 bw = pow(abs(normalize(vObjN)), vec3(5.)); bw /= bw.x + bw.y + bw.z;
+  vec4 tx = texture2D(uFabric, vObj.zy / uTile), ty = texture2D(uFabric, vObj.xz / uTile), tz = texture2D(uFabric, vObj.xy / uTile);
+  vec4 cloth = tx * bw.x + ty * bw.y + tz * bw.z;
+  vec3 sgn = sign(vObjN);
+  gWeave = vec3(0., tx.y - .5, (tx.x - .5)) * bw.x + vec3(ty.x - .5, 0., ty.y - .5) * bw.y + vec3(tz.x - .5, tz.y - .5, 0.) * bw.z;
+  float slub = vnoise(vObj * vec3(1.6, 3.4, 1.6)) * .6 + vnoise(vObj * vec3(7., 11., 7.)) * .4 - .5; // yarn irregularity you see from a step back
+  float tone = 1. + (cloth.a - .5) * .22 + (cloth.b - .5) * .20 + slub * .07;
+
+  // rib trims: vertical 2x2 grooves
+  float rib = smoothstep(.45, .55, vData.g);
+  float rc = (bw.x > bw.z ? vObj.z : vObj.x) * 6.; float rf = 1. - smoothstep(.25, .7, fwidth(rc));
+  float groove = pow(abs(sin(rc * 3.14159)), .55);
+  tone *= mix(1., mix(.93, .74 + .30 * groove, rf), rib);
+
+  // heather: light and dark fibres twisted together
+  vec3 fq = vec3(vObj.x + vObj.y * .10, vObj.y, vObj.z);
+  float fib = vnoise(fq * vec3(24., 5., 24.)) * .40 + vnoise(fq * vec3(52., 13., 52.) + 7.) * .35 + vnoise(fq * vec3(8., 2.6, 8.) + 3.) * .25;
+  vec3 dyed = diffuseColor.rgb;
+  // corduroy: vertical wales, eight to the inch
+  float tw = vObj.x > -8. && vObj.x < 8. && vObj.y > 20.5 ? (vObj.z > 0. ? texture2D(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.)).r : texture2D(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.)).g) : 0.;
+  float cord = smoothstep(.35, .65, tw) * uTrimOn; float wc = (bw.x > .6 ? vObj.z : vObj.x) * 8.; float wf = 1. - smoothstep(.3, .8, fwidth(wc)); float wale = pow(abs(sin(wc * 3.14159)), .5);
+  dyed = mix(dyed, uTrimColor * mix(.92, .62 + .42 * wale, wf), cord);
+  vec3 base = dyed * tone;
+  base *= mix(1., mix(.62, 1.20, smoothstep(.30, .66, fib)), uHeather);
+
+  gHeight = groove * .035 * rib * rf + wale * .022 * cord * wf; gInk = 0.; gRough = roughness; gClothMix = 1.;
+  float ring = 0.; vec3 ringCol = vec3(.69, .28, .19);
+  // The outline skips cloth where the print coordinates jump (seams and folds).
+#define LAYER(I) { vec4 r = uRect[I], m = uMeta[I]; float on = sideOf(m.x); vec2 p = artUv(I, r, m); \\
+    vec4 mk = texture2D(uMask[I], p); vec3 art = texture2D(uArt[I], p).rgb; float in01 = inside(p) * on; float a = mk.r * in01; float soft = mk.g * in01; \\
+    if (m.x > .5) { \\
+      float lift = 0., rough = .78, keep = .5; vec3 c = art; \\
+      if (m.y < .5) { c *= 1. + (cloth.b - .5) * .13 + slub * .03; lift = .004 * a; } \\
+      else if (m.y < 1.5) { float tn; float th = threads(p * r.zw, tn); c *= (.80 + .27 * th) * (1. + tn * .10); lift = a * (.020 + .012 * th) + soft * .030; rough = .46; keep = 0.; } \\
+      else { lift = smoothstep(.0, .95, soft) * .075; rough = .40; keep = 0.; } \\
+      float shade = (m.y < .5 ? 0. : .42) * clamp(soft * 1.6 - a, 0., 1.); base *= 1. - shade; \\
+      base = mix(base, c, a * (m.y < .5 ? .965 : 1.)); gInk = max(gInk, a); gHeight += lift; gRough = mix(gRough, rough, a); gClothMix = min(gClothMix, mix(1., keep, a)); \\
+      if (m.z > .5) { vec2 d = min(p, 1. - p) * r.zw; vec2 px = vec2(length(vec2(dFdx(vPrint.x), dFdy(vPrint.x))), length(vec2(dFdx(vPrint.y), dFdy(vPrint.y)))); \\
+        float px1 = max(px.x, px.y); vec2 e = abs(min(p, 1. - p) * r.zw) / px1; vec2 o = max(-min(p, 1. - p) * r.zw, 0.) / px1; \\
+        float edge = max(step(e.x, 1.1) * step(o.y, 1.1), step(e.y, 1.1) * step(o.x, 1.1)); \\
+        float hs = clamp(.2 * min(r.z, r.w) / px1, 2.6, 5.5); float cor = step(max(e.x, e.y), hs); float corIn = step(max(e.x, e.y), hs - 1.5); \\
+        on *= step(px1, 2.5 * max(length(dFdx(vObj)), length(dFdy(vObj)))) * step(max(o.x, o.y) * px1, .8); \\
+        ring = max(ring, max(edge, cor) * on); if (m.z > 1.5) ringCol = vec3(.72, .06, .04); if (corIn * on > .5) ringCol = vec3(1.); } \\
+    } }
+  LAYER(0)
+  LAYER(1)
+  if (uGuide > .5) { float w = fwidth(vPrint.x); float line = (1. - smoothstep(.6, 1.3, abs(vPrint.x) / w)) * step(.5, fract(vPrint.y * 1.6)) * sideOf(uGuide) * step(abs(vObj.x), 1.5) * step(w, 2.5 * max(length(dFdx(vObj)), length(dFdy(vObj)))); ring = max(ring, line * .85); }
+
+  float ao = vData.r; ao = mix(.10, 1., pow(ao, .85));
+  diffuseColor.rgb = base * mix(ao, 1., .12 * gInk);
+  gOutline = vec4(ringCol, ring);
+}
+`;
+
+export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle) {
+  const m = new THREE.MeshPhysicalMaterial({ color: "#cccccc", roughness: s.roughness, metalness: 0, side: THREE.DoubleSide, sheen: s.sheen, sheenRoughness: 0.55, specularIntensity: s.fabric === "nylon" ? 0.7 : 0.35 });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${VERT_HEAD}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_BODY}`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", `#include <common>\n${FRAG_HEAD}\nvec4 gOutline;`)
+      .replace("#include <map_fragment>", FRAG_COLOR)
+      // Which side of the cloth we see comes from its shading normal, not the winding:
+      // folded slivers in a draped mesh would otherwise light up as inside-out nicks.
+      .replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "dot(normalize(vNormal), normalize(vViewPosition)) < -.22 ? - 1.0 : 1.0"))
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gRough;")
+      .replace("#include <normal_fragment_maps>", /* glsl */ `
+        float near1 = 1. - smoothstep(.25, 1.1, fwidth(vObj.x + vObj.y + vObj.z) / uTile * 6.);
+        normal = normalize(normal + (mat3(viewMatrix) * gWeave) * uRelief * gClothMix * mix(.35, 1.6, near1));
+        normal = bump(-vViewPosition, normal, vec2(dFdx(gHeight), dFdy(gHeight)), faceDirection);`)
+      .replace("#include <opaque_fragment>", `outgoingLight = mix(outgoingLight, gOutline.rgb, gOutline.a);\n#include <opaque_fragment>`);
+  };
+  return m;
+}
+
+// Artwork -> an opaque colour map (edges bled outward so no dark fringe shows) and a
+// mask: R = coverage, G = the same coverage softened, which gives thread and rubber
+// their rounded edges.
+export function artTextures(img: HTMLImageElement, anisotropy: number): { color: THREE.Texture; mask: THREE.Texture; aspect: number } {
+  const W0 = img.naturalWidth || 1024, H0 = img.naturalHeight || 1024, k = Math.min(1, 2048 / Math.max(W0, H0)), pad = 0;
+  const w = Math.max(2, Math.round(W0 * k)), h = Math.max(2, Math.round(H0 * k));
+  const mk = (a: number, b: number) => { const c = document.createElement("canvas"); c.width = a; c.height = b; return c; };
+  const src = mk(w, h); const sc = src.getContext("2d", { willReadFrequently: true })!; sc.imageSmoothingQuality = "high"; sc.drawImage(img, pad, pad, w, h);
+  const col = mk(w, h), cc = col.getContext("2d")!; cc.imageSmoothingQuality = "high";
+  for (const d of [128, 48, 16, 6, 2]) {
+    const s = mk(Math.max(1, Math.round(w / d)), Math.max(1, Math.round(h / d))); const x = s.getContext("2d")!; x.imageSmoothingQuality = "high"; x.drawImage(src, 0, 0, s.width, s.height);
+    for (let i = 0; i < 6; i++) cc.drawImage(s, 0, 0, w, h);
+  }
+  cc.drawImage(src, 0, 0);
+  // flatten to opaque without dimming the bled colour
+  const cd = cc.getImageData(0, 0, w, h); for (let i = 3; i < cd.data.length; i += 4) cd.data[i] = 255; cc.putImageData(cd, 0, 0);
+  const mw = Math.min(w, 1024), mh = Math.max(2, Math.round((mw * h) / w)); const m = mk(mw, mh), mc = m.getContext("2d", { willReadFrequently: true })!; mc.imageSmoothingQuality = "high"; mc.drawImage(src, 0, 0, mw, mh);
+  const id = mc.getImageData(0, 0, mw, mh), A = new Float32Array(mw * mh); for (let i = 0; i < A.length; i++) A[i] = id.data[i * 4 + 3] / 255;
+  const R = Math.max(1, Math.round(mw * 0.007)); let a = A, b = new Float32Array(A.length);
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < mh; y++) { let sum = 0; for (let x = -R; x <= R; x++) sum += a[y * mw + Math.min(mw - 1, Math.max(0, x))]; for (let x = 0; x < mw; x++) { b[y * mw + x] = sum / (2 * R + 1); sum += a[y * mw + Math.min(mw - 1, x + R + 1)] - a[y * mw + Math.max(0, x - R)]; } }
+    const c = new Float32Array(A.length);
+    for (let x = 0; x < mw; x++) { let sum = 0; for (let y = -R; y <= R; y++) sum += b[Math.min(mh - 1, Math.max(0, y)) * mw + x]; for (let y = 0; y < mh; y++) { c[y * mw + x] = sum / (2 * R + 1); sum += b[Math.min(mh - 1, y + R + 1) * mw + x] - b[Math.max(0, y - R) * mw + x]; } }
+    a = c; b = new Float32Array(A.length);
+  }
+  const out = new Uint8Array(mw * mh * 4);
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const i = y * mw + x, o = ((mh - 1 - y) * mw + x) * 4; out[o] = Math.round(A[i] * 255); out[o + 1] = Math.round(a[i] * 255); out[o + 3] = 255; }
+  const color = new THREE.CanvasTexture(col); color.colorSpace = THREE.SRGBColorSpace;
+  const mask = new THREE.DataTexture(out, mw, mh, THREE.RGBAFormat); mask.magFilter = THREE.LinearFilter; mask.needsUpdate = true;
+  for (const t of [color, mask]) { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = anisotropy; }
+  return { color, mask, aspect: W0 / H0 };
+}

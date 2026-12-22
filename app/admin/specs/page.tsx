@@ -29,7 +29,8 @@ export default async function SpecsPage() {
               </div>
               <div className="ol-foot">
                 <span className="ol-meta">{assumed} to confirm · {questions} open question{questions === 1 ? "" : "s"}</span>
-                <Link href={`/admin/specs/${slug}`} className="ol-track">Edit →</Link>
+                <a href={`/api/admin/tech-pack?style=${slug}`} target="_blank" rel="noreferrer" className="ol-track">Example tech pack</a>
+                <Link href={`/admin/specs/${slug}`} className="ol-track">Edit</Link>
               </div>
             </div>
           );

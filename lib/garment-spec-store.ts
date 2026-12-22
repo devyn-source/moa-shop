@@ -4,7 +4,7 @@
 // for SKUs that haven't been stored yet. The vendor tech pack must only ever read
 // a row whose status is "approved" (set in stone) — see isPassportLocked.
 import { getSupabase } from "./supabase";
-import { getProductSpec as seedSpec, type GarmentPassport } from "./garment-spec";
+import { allProductSpecs, getProductSpec as seedSpec, type GarmentPassport } from "./garment-spec";
 
 export type SpecStatus = "draft" | "reviewed" | "approved";
 
@@ -17,8 +17,13 @@ export async function getCatalogSpec(slug: string): Promise<GarmentPassport | nu
     .eq("product_slug", slug)
     .maybeSingle();
   if (error) throw new Error(`Failed to load spec ${slug}: ${error.message}`);
+  // A stored draft older than the committed spec has been superseded. Anything a
+  // person has reviewed or approved always wins.
+  const seed = seedSpec(slug);
+  const stored = data?.spec as GarmentPassport | undefined;
+  if (stored && data?.status === "draft" && seed?._generatedAt && (stored._generatedAt ?? "") < seed._generatedAt) return seed;
   if (data?.spec) return { ...(data.spec as GarmentPassport), _status: data.status as SpecStatus };
-  return seedSpec(slug);
+  return seed;
 }
 
 export async function saveCatalogSpec(slug: string, spec: GarmentPassport, status: SpecStatus): Promise<void> {
@@ -45,5 +50,10 @@ export async function listCatalogSpecs(): Promise<{ slug: string; spec: GarmentP
     .select("product_slug,spec,status")
     .order("product_slug");
   if (error) throw new Error(`Failed to list specs: ${error.message}`);
-  return (data ?? []).map((r) => ({ slug: r.product_slug, spec: r.spec as GarmentPassport, status: r.status as SpecStatus }));
+  const stored = (data ?? []).map((r) => {
+    const spec = r.spec as GarmentPassport, seed = seedSpec(r.product_slug), status = r.status as SpecStatus;
+    return { slug: r.product_slug as string, spec: status === "draft" && seed?._generatedAt && (spec._generatedAt ?? "") < seed._generatedAt ? seed : spec, status };
+  });
+  const have = new Set(stored.map((s) => s.slug)); // styles nobody has edited yet still show
+  return [...stored, ...allProductSpecs().filter((s) => !have.has(s.slug)).map((s) => ({ ...s, status: "draft" as SpecStatus }))];
 }

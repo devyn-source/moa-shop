@@ -1,0 +1,324 @@
+"use client";
+
+// The 3D stage: the garment at true size, turned by dragging, with the artwork on
+// the cloth. In placement mode the artwork itself can be dragged and resized; it
+// reports inches, the same numbers the photo mockup and the factory sheet use.
+import { Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { ContactShadows, Environment, Lightformer, OrbitControls, useGLTF, useTexture } from "@react-three/drei";
+import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
+import * as THREE from "three";
+import type { PlatePlacement, PlateView } from "@/lib/plates";
+import { fabricUrl, type Studio3DStyle } from "@/lib/studio3d";
+import { trimShade } from "@/lib/trim-shade";
+import { artTextures, garmentUniforms, makeGarmentMaterial, MAX_ART } from "./material";
+
+export type StageHandle = { exportPng: () => Promise<Blob>; zoom: (factor: number) => void };
+export type GarmentStageProps = {
+  config: Studio3DStyle;
+  hex: string;
+  heather?: boolean;
+  placements: PlatePlacement[];
+  view: PlateView;
+  editable?: boolean;
+  selectedId?: string | null;
+  badIds?: string[];
+  onChange?: (next: PlatePlacement[]) => void;
+  onSelect?: (id: string) => void;
+  onFacing?: (view: PlateView) => void; // the shopper turned the garment to its other side
+  onReady?: () => void;
+  onError?: () => void;
+  handleRef?: Ref<StageHandle>;
+  label?: string;
+};
+
+const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
+const FOV = 22;
+const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const round8 = (n: number) => Math.round(n * 8) / 8;
+
+type Parts = { cloth: THREE.BufferGeometry; metal: THREE.BufferGeometry | null; box: THREE.Box3 };
+
+// Compressed model -> plain buffers in inches, with print coordinates in `uv`.
+function useParts(url: string): Parts {
+  const { scene } = useGLTF(url, false, true);
+  return useMemo(() => {
+    scene.updateMatrixWorld(true);
+    let cloth: THREE.BufferGeometry | null = null, metal: THREE.BufferGeometry | null = null;
+    scene.traverse((o) => {
+      const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
+      const src = mesh.geometry, g = new THREE.BufferGeometry(), n = src.attributes.position.count;
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), data = new Float32Array(n * 4);
+      const v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
+      const P = src.attributes.position, N = src.attributes.normal, U = src.attributes.uv, C = src.attributes.color;
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(P, i).applyMatrix4(mesh.matrixWorld).toArray(pos, i * 3);
+        v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray(nor, i * 3);
+        uv[i * 2] = (U.getX(i) - 0.5) * 64; uv[i * 2 + 1] = (U.getY(i) - 0.5) * 64;
+        data[i * 4] = C.getX(i); data[i * 4 + 1] = C.getY(i); data[i * 4 + 2] = C.getZ(i); data[i * 4 + 3] = C.getW(i);
+      }
+      g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+      g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aData", new THREE.BufferAttribute(data, 4));
+      g.setIndex(src.index ? new THREE.BufferAttribute(new Uint32Array(src.index.array), 1) : null);
+      if ((mesh.material as THREE.Material).name === "metal") metal = g; else cloth = g;
+    });
+    const c = cloth! as THREE.BufferGeometry; c.computeBoundingBox();
+    c.boundsTree = new MeshBVH(c);
+    return { cloth: c, metal, box: c.boundingBox!.clone() };
+  }, [scene]);
+}
+
+type Drag = { id: string; mode: "move" | "size"; du: number; dv: number };
+
+function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enabled: boolean } | null>; parts: Parts }) {
+  const { config, hex, heather, placements, editable, selectedId, badIds, onChange, onSelect, onReady, parts, controls } = props;
+  const { gl, camera, invalidate, raycaster } = useThree();
+  const fabric = useTexture(fabricUrl(config.fabric));
+  const uniforms = useMemo(() => {
+    fabric.wrapS = fabric.wrapT = THREE.RepeatWrapping; fabric.colorSpace = THREE.NoColorSpace; fabric.anisotropy = 8; fabric.needsUpdate = true;
+    return garmentUniforms(fabric, config);
+  }, [fabric, config]);
+  const material = useMemo(() => makeGarmentMaterial(uniforms, config), [uniforms, config]);
+  useEffect(() => () => material.dispose(), [material]);
+  const mesh = useRef<THREE.Mesh>(null);
+  useEffect(() => {
+    if (!config.trimMask) return;
+    const t = new THREE.TextureLoader().load(config.trimMask, () => { uniforms.uTrimMask.value = t; uniforms.uTrimOn.value = 1; invalidate(); });
+    return () => { uniforms.uTrimOn.value = 0; t.dispose(); };
+  }, [config.trimMask, uniforms, invalidate]);
+
+  // Colour change: a short dye fade rather than a hard cut.
+  const target = useMemo(() => new THREE.Color(hex), [hex]);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current || still()) { material.color.copy(target); first.current = false; }
+    const lum = 0.2126 * target.r + 0.7152 * target.g + 0.0722 * target.b;
+    material.sheenColor.copy(target).lerp(new THREE.Color("#ffffff"), 0.18).multiplyScalar(lum < 0.06 ? 0.5 : 0.35);
+    uniforms.uHeather.value = heather ? 1 : 0;
+    uniforms.uTrimColor.value.set(trimShade(hex));
+    invalidate();
+  }, [target, hex, heather, material, uniforms, invalidate]);
+  useFrame((_, dt) => {
+    const c = material.color; if (c.equals(target)) return;
+    c.lerp(target, 1 - Math.exp(-Math.min(dt, 0.05) * 11));
+    if (Math.abs(c.r - target.r) + Math.abs(c.g - target.g) + Math.abs(c.b - target.b) < 0.002) c.copy(target);
+    invalidate();
+  });
+
+  // Artwork textures, kept by URL.
+  const arts = useRef(new Map<string, ReturnType<typeof artTextures>>());
+  const [loaded, setLoaded] = useState(0);
+  const urls = placements.map((p) => p.artUrl).join("|");
+  useEffect(() => {
+    let dead = false;
+    const want = new Set(urls ? urls.split("|") : []);
+    arts.current.forEach((t, u) => { if (!want.has(u)) { t.color.dispose(); t.mask.dispose(); arts.current.delete(u); } });
+    want.forEach((u) => {
+      if (arts.current.has(u)) return;
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => { if (dead) return; try { arts.current.set(u, artTextures(img, Math.min(8, gl.capabilities.getMaxAnisotropy()))); setLoaded((n) => n + 1); } catch { /* unreadable image: the photo view reports it */ } };
+      img.src = u;
+    });
+    return () => { dead = true; };
+  }, [urls, gl]);
+  useEffect(() => { const m = arts.current; return () => { m.forEach((t) => { t.color.dispose(); t.mask.dispose(); }); m.clear(); }; }, []);
+
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const rectOf = useCallback((p: PlatePlacement) => {
+    const a = arts.current.get(p.artUrl); if (!a) return null;
+    return { u: (p.piece === 2 ? -1 : 1) * p.fromCfIn, v: p.belowHpsIn, w: p.widthIn, h: p.widthIn / a.aspect, side: p.piece === 2 ? 2 : 1 };
+  }, []);
+  useEffect(() => {
+    for (let i = 0; i < MAX_ART; i++) {
+      const p = placements[i], r = p && rectOf(p), m = uniforms.uMeta.value[i];
+      if (!p || !r) { m.set(0, 0, 0, 0); continue; }
+      const a = arts.current.get(p.artUrl)!;
+      uniforms.uArt.value[i] = a.color; uniforms.uMask.value[i] = a.mask;
+      uniforms.uRect.value[i].set(r.u, r.v, r.w, r.h);
+      const bad = badIds?.includes(p.id);
+      m.set(r.side, METHOD[p.method ?? "screen_print"] ?? 0, bad ? 2 : editable && p.id === selectedId ? 1 : 0, ((p.rotDeg ?? 0) * Math.PI) / 180);
+    }
+    const d = drag && placements.find((p) => p.id === drag.id);
+    uniforms.uGuide.value = d ? (d.piece === 2 ? 2 : 1) : 0;
+    invalidate();
+  }, [placements, loaded, badIds, editable, selectedId, drag, uniforms, rectOf, invalidate]);
+
+  // What is under the pointer: the artwork, one of its corners, or plain cloth.
+  const pick = useCallback((uv: THREE.Vector2, side: number, tol: number): Drag | null => {
+    for (let i = placements.length - 1; i >= 0; i--) {
+      const p = placements[i], r = rectOf(p); if (!r || r.side !== side) continue;
+      const dx = Math.abs(uv.x - r.u) - r.w / 2, dy = Math.max(r.v - uv.y, uv.y - r.v - r.h);
+      if (p.id === selectedId && Math.abs(dx) < tol && Math.abs(dy) < tol) return { id: p.id, mode: "size", du: 0, dv: 0 };
+      if (dx <= 0 && dy <= 0) return { id: p.id, mode: "move", du: uv.x - r.u, dv: uv.y - r.v };
+    }
+    return null;
+  }, [placements, rectOf, selectedId]);
+  const sideAt = (e: { face?: THREE.Face | null }) => {
+    const d = parts.cloth.attributes.aData; const f = e.face; if (!f) return 0;
+    return d.getZ(f.a) > 0.5 ? 1 : d.getW(f.a) > 0.5 ? 2 : 0;
+  };
+  const inchPerPx = () => { const cam = camera as THREE.PerspectiveCamera; return (2 * cam.position.length() * Math.tan((FOV * Math.PI) / 360)) / gl.domElement.clientHeight; };
+
+  const live = useRef({ placements, onChange }); live.current = { placements, onChange };
+  useEffect(() => {
+    if (!drag) return;
+    const el = gl.domElement, p2 = new THREE.Vector2();
+    const move = (e: PointerEvent) => {
+      const b = el.getBoundingClientRect(); p2.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
+      raycaster.setFromCamera(p2, camera); const hit = mesh.current && raycaster.intersectObject(mesh.current, false)[0]; if (!hit?.uv) return;
+      const now = live.current.placements.find((p) => p.id === drag.id); if (!now || sideAt(hit) !== (now.piece === 2 ? 2 : 1)) return;
+      const sign = now.piece === 2 ? -1 : 1;
+      const next = drag.mode === "size"
+        ? { ...now, widthIn: Math.min(14, Math.max(0.5, round8(2 * Math.abs(hit.uv.x - sign * now.fromCfIn)))) }
+        : (() => { const u = (hit.uv!.x - drag.du) * sign; return { ...now, fromCfIn: Math.abs(u) < 0.3 ? 0 : round8(u), belowHpsIn: Math.max(0, round8(hit.uv!.y - drag.dv)) }; })();
+      if (next.widthIn !== now.widthIn || next.fromCfIn !== now.fromCfIn || next.belowHpsIn !== now.belowHpsIn) live.current.onChange?.(live.current.placements.map((p) => (p.id === now.id ? next : p)));
+    };
+    const up = () => { setDrag(null); if (controls.current) controls.current.enabled = true; el.style.cursor = ""; };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+    return () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drag, gl, camera, raycaster]);
+
+  const onDown = (e: ThreeEvent<PointerEvent>) => {
+    if (!editable || !onChange || !e.uv) return;
+    const d = pick(e.uv, sideAt(e), inchPerPx() * (e.pointerType === "touch" ? 22 : 11)); if (!d) return;
+    e.stopPropagation(); if (controls.current) controls.current.enabled = false;
+    onSelect?.(d.id); setDrag(d); gl.domElement.style.cursor = d.mode === "size" ? "nwse-resize" : "grabbing";
+  };
+  const onHover = (e: ThreeEvent<PointerEvent>) => {
+    if (drag || !e.uv) return;
+    const d = editable ? pick(e.uv, sideAt(e), inchPerPx() * 11) : null;
+    gl.domElement.style.cursor = d ? (d.mode === "size" ? "nwse-resize" : "move") : "";
+  };
+
+  const told = useRef(false);
+  useFrame(() => { if (!told.current) { told.current = true; onReady?.(); } });
+
+  return (
+    <group>
+      <mesh ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} castShadow receiveShadow onPointerDown={onDown} onPointerMove={onHover} onPointerOut={() => { if (!drag) gl.domElement.style.cursor = ""; }} />
+      {parts.metal ? <mesh geometry={parts.metal} castShadow><meshStandardMaterial color="#a9a6a0" metalness={1} roughness={0.34} side={THREE.DoubleSide} /></mesh> : null}
+    </group>
+  );
+}
+
+// Light rig and camera. The rig turns with the camera, so the garment reads as
+// turning on a stand under fixed studio light and the back is lit like the front.
+function Rig({ config, box, view, controls, onFacing, zoomRef }: { config: Studio3DStyle; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<(f: number) => void> }) {
+  const { camera, size, scene, invalidate, gl } = useThree();
+  const key = useRef<THREE.DirectionalLight>(null), rig = useRef<THREE.Group>(null);
+  const { centre, dist } = useMemo(() => {
+    const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((FOV * Math.PI) / 360), aspect = size.width / Math.max(1, size.height);
+    const m = config.hang ? 1.16 : 1.3;
+    return { centre: c, dist: Math.max((s.y * m) / 2 / t, (Math.max(s.x, s.z * 0.62) * m) / 2 / (t * aspect)) + s.z / 2 };
+  }, [box, size.width, size.height, config.hang]);
+  const polar = ((config.polar ?? 87) * Math.PI) / 180;
+  const anim = useRef<{ az: number; pol: number; d: number } | null>(null);
+  const facing = useRef<PlateView>(view), booted = useRef(false);
+  const sph = useMemo(() => new THREE.Spherical(), []), off = useMemo(() => new THREE.Vector3(), []);
+  const put = (r: number, pol: number, az: number) => { off.setFromSphericalCoords(r, pol, az); camera.position.copy(centre).add(off); camera.lookAt(centre); };
+
+  useEffect(() => {
+    const az = view === "back" ? Math.PI : 0;
+    if (!booted.current) { booted.current = true; facing.current = view; put(dist, polar, az - (still() ? 0 : 0.75)); anim.current = { az, pol: polar, d: dist }; invalidate(); return; }
+    if (facing.current !== view) { facing.current = view; anim.current = { az, pol: polar, d: dist }; invalidate(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+  useEffect(() => { if (booted.current) { off.copy(camera.position).sub(centre); sph.setFromVector3(off); put(dist, sph.phi, sph.theta); controls.current?.update(); invalidate(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dist]);
+  useImperativeHandle(zoomRef, () => (f: number) => { off.copy(camera.position).sub(centre); sph.setFromVector3(off); anim.current = { az: sph.theta, pol: sph.phi, d: Math.min(dist * 1.15, Math.max(dist * 0.22, sph.radius * f)) }; invalidate(); });
+
+  useFrame((_, dt) => {
+    off.copy(camera.position).sub(centre); sph.setFromVector3(off);
+    const a = anim.current;
+    if (a) {
+      const k = still() ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 5.2);
+      let da = a.az - sph.theta; da = Math.atan2(Math.sin(da), Math.cos(da));
+      put(sph.radius + (a.d - sph.radius) * k, sph.phi + (a.pol - sph.phi) * k, sph.theta + da * k);
+      if (Math.abs(da) < 0.002 && Math.abs(a.d - sph.radius) < 0.05 && Math.abs(a.pol - sph.phi) < 0.002) anim.current = null;
+      controls.current?.update(); invalidate(); off.copy(camera.position).sub(centre); sph.setFromVector3(off);
+    }
+    scene.environmentRotation.set(0, sph.theta, 0);
+    if (rig.current) rig.current.rotation.y = sph.theta;
+  });
+
+  // The page keeps scrolling over the stage; pinch (or ctrl + wheel) zooms.
+  useEffect(() => {
+    const el = gl.domElement.parentElement; if (!el) return;
+    const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); };
+    el.addEventListener("wheel", wheel, { capture: true, passive: true }); return () => el.removeEventListener("wheel", wheel, { capture: true });
+  }, [gl]);
+
+  const span = box.getSize(new THREE.Vector3()).length() * 0.6;
+  return (
+    <>
+      <group position={centre}><group ref={rig}>
+        <directionalLight ref={key} position={[-span * 0.75, span * 1.15, span * 1.35]} intensity={1.25} color="#fffaf2" castShadow shadow-mapSize={[2048, 2048]} shadow-radius={7} shadow-normalBias={0.2} shadow-bias={-0.0006}>
+          <orthographicCamera attach="shadow-camera" args={[-span, span, span, -span, 0.1, span * 5]} />
+        </directionalLight>
+        <directionalLight position={[span * 1.4, span * 0.5, -span * 0.9]} intensity={0.35} color="#f3f1ff" />
+      </group></group>
+      <Environment resolution={256} frames={1}>
+        <color attach="background" args={["#8d8a86"]} />
+        <Lightformer form="rect" intensity={2.1} color="#fffaf3" position={[-4, 3.5, 5]} scale={[6, 5, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.0} color="#ffffff" position={[5, 1, 4]} scale={[3, 6, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2.6} color="#ffffff" position={[6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={2.0} color="#ffffff" position={[-6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.4} color="#ffffff" position={[0, 7, 0]} scale={[8, 8, 1]} target={[0, 0, 0]} />
+      </Environment>
+      <OrbitControls ref={controls} target={centre} enablePan={false} enableDamping dampingFactor={0.07} rotateSpeed={0.75} minDistance={dist * 0.22} maxDistance={dist * 1.15}
+        minPolarAngle={Math.PI * 0.26} maxPolarAngle={Math.PI * 0.62}
+        onStart={() => { anim.current = null; }}
+        onEnd={() => { off.copy(camera.position).sub(centre); sph.setFromVector3(off); const v: PlateView = Math.abs(sph.theta) > Math.PI / 2 ? "back" : "front"; if (v !== facing.current) { facing.current = v; onFacing?.(v); } }} />
+    </>
+  );
+}
+
+function Scene(props: GarmentStageProps & { zoomRef: React.RefObject<(f: number) => void> }) {
+  const parts = useParts(props.config.model);
+  const controls = useRef<any>(null);
+  const s = parts.box.getSize(new THREE.Vector3());
+  return (
+    <>
+      <Garment {...props} parts={parts} controls={controls} />
+      <Rig config={props.config} box={parts.box} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} />
+      <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={props.config.hang ? 0.3 : 0.55} scale={Math.max(s.x, s.z) * 1.7} blur={props.config.hang ? 2.6 : 1.7} far={props.config.hang ? s.y * 0.5 : s.y * 0.7} resolution={512} color="#2a221a" />
+    </>
+  );
+}
+
+function Capture({ handleRef, zoomRef }: { handleRef?: Ref<StageHandle>; zoomRef: React.RefObject<(f: number) => void> }) {
+  const { gl, scene, camera, invalidate } = useThree();
+  useImperativeHandle(handleRef, () => ({
+    zoom: (f) => zoomRef.current?.(f),
+    // A clean 2x frame on the stage's own backdrop.
+    async exportPng() {
+      const before = gl.getPixelRatio(); gl.setPixelRatio(Math.max(2, before)); gl.render(scene, camera);
+      const c = gl.domElement, out = document.createElement("canvas"); out.width = c.width; out.height = c.height;
+      const x = out.getContext("2d")!, g = x.createRadialGradient(c.width / 2, c.height * 0.35, 0, c.width / 2, c.height * 0.35, c.height * 0.8);
+      g.addColorStop(0, "#f8f5ee"); g.addColorStop(0.6, "#ece6dc"); g.addColorStop(1, "#e2dad0"); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); x.drawImage(c, 0, 0);
+      gl.setPixelRatio(before); invalidate();
+      return new Promise<Blob>((ok, no) => out.toBlob((b) => (b ? ok(b) : no(new Error("Could not export the image."))), "image/png"));
+    },
+  }), [gl, scene, camera, invalidate, zoomRef]);
+  return null;
+}
+
+export default function GarmentStage(props: GarmentStageProps) {
+  const zoomRef = useRef<(f: number) => void>(() => {});
+  const lost = useRef(props.onError); lost.current = props.onError;
+  return (
+    <div className={`stage3d${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
+      <Canvas flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+        onCreated={({ gl }) => {
+          gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });
+          // A device that cannot compile the cloth gets the flat mockup, never an empty stage.
+          gl.debug.onShaderError = (g, program, vs, fs) => { console.error("[studio3d]", g.getShaderInfoLog(fs) || g.getShaderInfoLog(vs) || g.getProgramInfoLog(program)); lost.current?.(); };
+        }}>
+        <Suspense fallback={null}><Scene {...props} zoomRef={zoomRef} /></Suspense>
+        <Capture handleRef={props.handleRef} zoomRef={zoomRef} />
+      </Canvas>
+    </div>
+  );
+}

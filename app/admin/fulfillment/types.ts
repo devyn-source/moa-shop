@@ -6,6 +6,7 @@ export type StaffOrder = {
   number: string; mode: string; status: string; projectId: string | null; paid: boolean; approved: boolean; cancelled: boolean; proofDueAt: string | null;
   lines: { sku_id: string | null; ref: string; title: string; qty: number; summary?: string }[];
   specs: Record<string, string>;
+  routing?: Record<string, { factory: string; why: string; ready: boolean; toConfirm: number }>; // by line ref, added by the shop
   rounds: { round: number; sent_at: string; closed_at: string | null; items: ProofItem[] }[];
   fulfillment: null | { version: number; stage: Stage; hold: string | null; expectedShipDate?: string; qcEvidence?: string; deliveredAt?: string;
     tracking?: { carrier: string; number: string; url: string };

@@ -3,45 +3,60 @@
     "styleNumber": "TEE101",
     "styleName": "Heavyweight Tee",
     "category": "tee",
+    "fibreContent": [
+      "100% COTTON"
+    ],
     "bom": [
       {
-        "component": "Shell fabric",
-        "spec": "260gsm single jersey, compact cotton jersey",
-        "composition": "compact cotton jersey",
+        "group": "fabric",
+        "component": "BODY + SLEEVES",
+        "spec": "COMPACT COTTON JERSEY, PRE-SHRUNK",
+        "composition": "100% COTTON",
+        "weight": "260 GSM",
         "weightGsm": 260,
-        "color": "Bone",
-        "pantoneTcx": "12-0105 TCX",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
-      },
-      {
-        "component": "Neck rib",
-        "spec": "1\u00d71 rib, self or matching",
-        "composition": "compact cotton jersey",
-        "weightGsm": null,
-        "color": "",
+        "color": "GARMENT COLOUR",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
+        "_assumed": false
+      },
+      {
+        "group": "fabric",
+        "component": "COLLAR",
+        "spec": "1 X 1 RIB, SELF COLOUR",
+        "composition": "100% COTTON",
+        "weight": "TBC",
+        "weightGsm": null,
+        "color": "GARMENT COLOUR",
+        "pantoneTcx": "",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Neck tape",
-        "spec": "3/8\" twill tape, back-neck",
+        "group": "trim",
+        "component": "NECK TAPE",
+        "spec": "BACK NECK TAPE",
         "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "3/8 IN",
+        "qty": "1",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Thread",
-        "spec": "Spun polyester, Tkt 120 (seams) / Tkt 80 (topstitch)",
-        "composition": "100% polyester",
+        "group": "trim",
+        "component": "SEWING THREAD",
+        "spec": "SPUN POLYESTER",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "TBC",
+        "qty": "AS NEEDED",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       }
     ],
@@ -64,7 +79,7 @@
         },
         {
           "code": "B",
-          "name": "CHEST-1\" FM ARMHOLE",
+          "name": "CHEST, 1 IN BELOW ARMHOLE",
           "tolerance": 0.5,
           "bySize": {
             "L": 25,
@@ -206,112 +221,146 @@
     },
     "construction": [
       {
-        "area": "Sleeves",
-        "detail": "Set-in",
-        "stitch": "Overlock 504",
+        "area": "COLLAR",
+        "detail": "1 IN RIB COLLAR, BACK NECK TAPE",
+        "stitch": "301",
         "spi": 12,
-        "seamClass": "EFc",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 0,
+          "yIn": 4
+        },
         "_assumed": true
       },
       {
-        "area": "Bottom + sleeve hem",
-        "detail": "1\" turn, double-needle coverstitch",
-        "stitch": "Coverstitch 406",
+        "area": "SHOULDER",
+        "detail": "DROPPED SHOULDER",
+        "stitch": "504",
         "spi": 12,
-        "seamClass": "EFb",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 8.6,
+          "yIn": 2.4
+        },
         "_assumed": true
       },
       {
-        "area": "Collar",
-        "detail": "3/4\" rib, single-needle set + back-neck tape",
-        "stitch": "Lockstitch 301",
+        "area": "SLEEVE HEM",
+        "detail": "DOUBLE NEEDLE HEM",
+        "stitch": "406",
         "spi": 12,
-        "seamClass": "LSa",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -14.6,
+          "yIn": 11.5
+        },
         "_assumed": true
       },
       {
-        "area": "Side seams",
-        "detail": "Side-seamed",
-        "stitch": "Overlock 504",
+        "area": "SIDE SEAM",
+        "detail": "SIDE SEAMED BODY",
+        "stitch": "504",
         "spi": 12,
-        "seamClass": "SSa",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 9.3,
+          "yIn": 18
+        },
+        "_assumed": true
+      },
+      {
+        "area": "BOTTOM HEM",
+        "detail": "DOUBLE NEEDLE HEM",
+        "stitch": "406",
+        "spi": 12,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -5,
+          "yIn": 28.4
+        },
         "_assumed": true
       }
     ],
     "labelsPackaging": {
-      "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
-      "sizeLabel": "Woven size tab, center-back neck below main label",
-      "hangTag": "MOA hangtag, looped at neck (per order)",
-      "fold": "Standard flat fold",
-      "polybag": "Individual recyclable polybag with suffocation warning",
+      "mainLabel": "Woven damask, 2 x 1 in with 1/4 in end folds, centre back neck inside",
+      "careLabel": "Printed satin, 3 x 1.5 in centre fold, 6 in flat, wearer's left side seam inside",
+      "sizeLabel": "Prints on the care label, one per size",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
       "_assumed": true
     },
     "flatsNeeded": [
       "front",
       "back"
     ],
-    "openQuestions": [
-      "Confirm shell mill + exact weight/yield",
-      "Confirm thread brand + ticket",
-      "Supply + approve technical flats (front/back)"
-    ],
-    "_generatedAt": "2026-06-09",
+    "openQuestions": [],
+    "_generatedAt": "2026-12-21",
     "_status": "draft"
   },
   "heavyweight-hoodie": {
     "styleNumber": "HDY101",
     "styleName": "Heavyweight Hoodie",
     "category": "hoodie",
+    "fibreContent": [
+      "100% COTTON"
+    ],
     "bom": [
       {
-        "component": "Shell fabric",
-        "spec": "420gsm brushed-back fleece, cotton/poly fleece",
-        "composition": "cotton/poly fleece",
-        "weightGsm": 420,
-        "color": "Jet Black",
-        "pantoneTcx": "19-0303 TCX",
-        "supplier": "Confirm w/ factory",
+        "group": "fabric",
+        "component": "BODY, SLEEVES, HOOD, POCKET",
+        "spec": "COTTON FLEECE",
+        "composition": "100% COTTON",
+        "weight": "480 GSM",
+        "weightGsm": 480,
+        "color": "GARMENT COLOUR",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": false
+      },
+      {
+        "group": "fabric",
+        "component": "CUFFS + HEM",
+        "spec": "RIB, SELF COLOUR",
+        "composition": "TBC",
+        "weight": "TBC",
+        "weightGsm": null,
+        "color": "GARMENT COLOUR",
+        "pantoneTcx": "",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Rib",
-        "spec": "2\u00d72 rib, cuffs + hem",
-        "composition": "cotton/poly fleece",
+        "group": "trim",
+        "component": "NECK TAPE",
+        "spec": "BACK NECK TAPE",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "3/8 IN",
+        "qty": "1",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Drawcord",
-        "spec": "Round/flat cord + tipped eyelets",
-        "composition": "100% cotton/poly",
+        "group": "trim",
+        "component": "SEWING THREAD",
+        "spec": "SPUN POLYESTER",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "TBC",
+        "qty": "AS NEEDED",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
-      },
-      {
-        "component": "Eyelets",
-        "spec": "Metal, matte, 2\u00d7 at hood",
-        "composition": "Metal",
-        "weightGsm": null,
-        "color": "",
-        "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
-      },
-      {
-        "component": "Thread",
-        "spec": "Spun polyester, Tkt 120 (seams) / Tkt 80 (topstitch)",
-        "composition": "100% polyester",
-        "weightGsm": null,
-        "color": "",
-        "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       }
     ],
@@ -348,7 +397,7 @@
         },
         {
           "code": "C",
-          "name": "SHOUDLER SLOPE",
+          "name": "SHOULDER SLOPE",
           "tolerance": 0.25,
           "bySize": {
             "L": 2.25,
@@ -376,7 +425,7 @@
         },
         {
           "code": "E",
-          "name": "CHEST-1\" FROM AMRHOLE",
+          "name": "CHEST, 1 IN BELOW ARMHOLE",
           "tolerance": 0.5,
           "bySize": {
             "L": 25,
@@ -558,7 +607,7 @@
         },
         {
           "code": "R",
-          "name": "HOODIE WIDTH",
+          "name": "HOOD WIDTH",
           "tolerance": 0.5,
           "bySize": {
             "L": 12.5,
@@ -600,7 +649,7 @@
         },
         {
           "code": "U",
-          "name": "POCKE SIDE LENGTH",
+          "name": "POCKET SIDE LENGTH",
           "tolerance": 0.5,
           "bySize": {
             "L": 3,
@@ -630,60 +679,86 @@
     },
     "construction": [
       {
-        "area": "Sleeves",
-        "detail": "Set-in",
-        "stitch": "Overlock 504 + coverstitch",
-        "spi": 12,
-        "seamClass": "EFc",
-        "_assumed": true
-      },
-      {
-        "area": "Hood",
-        "detail": "2- or 3-panel, topstitched, drawcord through eyelets",
-        "stitch": "Lockstitch 301",
+        "area": "HOOD",
+        "detail": "CROSSOVER FRONT, SELF LINED, NO DRAWCORD, NO EYELETS",
+        "stitch": "301",
         "spi": 10,
-        "seamClass": "LSc",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 1.5,
+          "yIn": -2
+        },
         "_assumed": true
       },
       {
-        "area": "Pocket",
-        "detail": "Kangaroo pouch, bartacked openings",
-        "stitch": "Lockstitch + bartack",
-        "spi": 10,
-        "seamClass": "LSa",
-        "_assumed": true
-      },
-      {
-        "area": "Cuffs + hem",
-        "detail": "2\u00d72 rib set",
-        "stitch": "Overlock + coverstitch",
+        "area": "SHOULDER",
+        "detail": "DROPPED SHOULDER",
+        "stitch": "504 + 406",
         "spi": 12,
-        "seamClass": "EFb",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -10,
+          "yIn": 4
+        },
         "_assumed": true
+      },
+      {
+        "area": "POCKET",
+        "detail": "KANGAROO POCKET, DOUBLE NEEDLE TOPSTITCH, BARTACKED OPENINGS",
+        "stitch": "301 + BARTACK",
+        "spi": 10,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 6.2,
+          "yIn": 17
+        },
+        "_assumed": true
+      },
+      {
+        "area": "CUFF",
+        "detail": "RIB CUFF, 2 1/4 IN",
+        "stitch": "504 + 406",
+        "spi": 12,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -15.6,
+          "yIn": 25.6
+        },
+        "_assumed": false
+      },
+      {
+        "area": "HEM",
+        "detail": "RIB HEM, 2 1/4 IN",
+        "stitch": "504 + 406",
+        "spi": 12,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 5,
+          "yIn": 24.2
+        },
+        "_assumed": false
       }
     ],
     "labelsPackaging": {
-      "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
-      "sizeLabel": "Woven size tab, center-back neck below main label",
-      "hangTag": "MOA hangtag, looped at neck (per order)",
-      "fold": "Standard flat fold",
-      "polybag": "Individual recyclable polybag with suffocation warning",
+      "mainLabel": "Woven damask, 2 x 1 in with 1/4 in end folds, centre back neck inside",
+      "careLabel": "Printed satin, 3 x 1.5 in centre fold, 6 in flat, wearer's left side seam inside",
+      "sizeLabel": "Prints on the care label, one per size",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
       "_assumed": true
     },
     "flatsNeeded": [
       "front",
-      "back",
-      "hood detail"
+      "back"
     ],
-    "openQuestions": [
-      "Confirm shell mill + exact weight/yield",
-      "Confirm thread brand + ticket",
-      "Supply + approve technical flats (front/back)",
-      "Confirm drawcord + eyelet finish/supplier",
-      "Lined vs unlined hood?"
-    ],
-    "_generatedAt": "2026-06-09",
+    "openQuestions": [],
+    "_generatedAt": "2026-12-21",
     "_status": "draft"
   },
   "knit-sweater": {
@@ -703,7 +778,7 @@
       },
       {
         "component": "Rib trims",
-        "spec": "2\u00d71 rib \u2014 collar, cuffs, hem",
+        "spec": "2×1 rib — collar, cuffs, hem",
         "composition": "100% cotton knit",
         "weightGsm": null,
         "color": "",
@@ -915,7 +990,7 @@
         "detail": "12gg (confirm)",
         "stitch": "Flat-knit",
         "spi": null,
-        "seamClass": "\u2014",
+        "seamClass": "—",
         "_assumed": true
       },
       {
@@ -928,10 +1003,10 @@
       },
       {
         "area": "Collar",
-        "detail": "Crew, 2\u00d71 rib, set + linked",
+        "detail": "Crew, 2×1 rib, set + linked",
         "stitch": "Linking",
         "spi": null,
-        "seamClass": "\u2014",
+        "seamClass": "—",
         "_assumed": true
       },
       {
@@ -945,7 +1020,7 @@
     ],
     "labelsPackaging": {
       "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
+      "careLabel": "Printed satin care label, sewn into left side seam — fiber content + care symbols + RN",
       "sizeLabel": "Woven size tab, center-back neck below main label",
       "hangTag": "MOA hangtag, looped at neck (per order)",
       "fold": "Standard flat fold",
@@ -960,7 +1035,7 @@
       "Confirm shell mill + exact weight/yield",
       "Confirm thread brand + ticket",
       "Supply + approve technical flats (front/back)",
-      "CONFIRM knit gauge (gg) + yarn count \u2014 not derivable from a photo",
+      "CONFIRM knit gauge (gg) + yarn count — not derivable from a photo",
       "Fully-fashioned vs cut-and-sew?"
     ],
     "_generatedAt": "2026-06-09",
@@ -1455,7 +1530,7 @@
         "detail": "Bartacked at pocket + placket",
         "stitch": "Bartack",
         "spi": null,
-        "seamClass": "\u2014",
+        "seamClass": "—",
         "_assumed": true
       },
       {
@@ -1469,7 +1544,7 @@
     ],
     "labelsPackaging": {
       "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
+      "careLabel": "Printed satin care label, sewn into left side seam — fiber content + care symbols + RN",
       "sizeLabel": "Woven size tab, center-back neck below main label",
       "hangTag": "MOA hangtag, looped at neck (per order)",
       "fold": "Standard flat fold",
@@ -1494,55 +1569,89 @@
     "styleNumber": "TKJ101",
     "styleName": "Nylon Track Jacket",
     "category": "outerwear",
+    "fibreContent": [
+      "SHELL: 100% NYLON",
+      "LINING: 100% POLYESTER"
+    ],
     "bom": [
       {
-        "component": "Shell fabric",
-        "spec": "Nylon shell, recycled nylon shell",
-        "composition": "recycled nylon shell",
+        "group": "fabric",
+        "component": "SHELL",
+        "spec": "NYLON TASLAN, 4 PLY",
+        "composition": "100% NYLON",
+        "weight": "TBC",
         "weightGsm": null,
-        "color": "Jet Black",
-        "pantoneTcx": "19-0303 TCX",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
-      },
-      {
-        "component": "Lining",
-        "spec": "Taffeta or mesh",
-        "composition": "Nylon/poly",
-        "weightGsm": null,
-        "color": "",
+        "color": "GARMENT COLOUR",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
+        "supplier": "TBC",
+        "_assumed": false
       },
       {
-        "component": "Closure",
-        "spec": "CF zipper or snaps",
-        "composition": "Metal/poly",
+        "group": "fabric",
+        "component": "LINING",
+        "spec": "POLY MESH",
+        "composition": "100% POLYESTER",
+        "weight": "TBC",
         "weightGsm": null,
-        "color": "",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
+        "supplier": "TBC",
+        "_assumed": false
       },
       {
-        "component": "Hem",
-        "spec": "Elastic or drawcord",
+        "group": "trim",
+        "component": "FRONT ZIPPER",
+        "spec": "FULL LENGTH ZIPPER, METAL PULL",
         "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "TBC",
+        "qty": "1",
+        "color": "SILVER",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Thread",
-        "spec": "Spun polyester, Tkt 120 (seams) / Tkt 80 (topstitch)",
-        "composition": "100% polyester",
+        "group": "trim",
+        "component": "HEM + CUFF ELASTIC",
+        "spec": "WOVEN ELASTIC",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "1 IN CUFF, 1 1/4 IN HEM",
+        "qty": "3",
+        "color": "WHITE",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "HEM DRAWCORD",
+        "spec": "ELASTIC CORD WITH TOGGLE",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "2",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "SEWING THREAD",
+        "spec": "SPUN POLYESTER",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "AS NEEDED",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
         "_assumed": true
       }
     ],
@@ -1551,7 +1660,7 @@
       "poms": [
         {
           "code": "A",
-          "name": "CHEST-1\" UNDER ARMHOLE",
+          "name": "CHEST, 1 IN BELOW ARMHOLE",
           "tolerance": 0.5,
           "bySize": {
             "L": 28.5,
@@ -1596,7 +1705,7 @@
         },
         {
           "code": "D",
-          "name": "FRONT ACROSS -7\" FM HPS",
+          "name": "FRONT ACROSS, 7 IN BELOW HPS",
           "tolerance": 0.25,
           "bySize": {
             "L": 21.25,
@@ -1611,7 +1720,7 @@
         },
         {
           "code": "E",
-          "name": "BACK ACROSS -7\" FM HPS",
+          "name": "BACK ACROSS, 7 IN BELOW HPS",
           "tolerance": 0.25,
           "bySize": {
             "L": 22.25,
@@ -1656,7 +1765,7 @@
         },
         {
           "code": "H",
-          "name": "HEM FOLED HEIGHT",
+          "name": "HEM FOLDED HEIGHT",
           "tolerance": 0.25,
           "bySize": {
             "L": 1.25,
@@ -1686,7 +1795,7 @@
         },
         {
           "code": "J",
-          "name": "SLEEVE LENGTH-FROM CB",
+          "name": "SLEEVE LENGTH, FROM CB",
           "tolerance": 0.5,
           "bySize": {
             "L": 33.625,
@@ -1806,7 +1915,7 @@
         },
         {
           "code": "R",
-          "name": "SHOULDER FORWAR",
+          "name": "SHOULDER FORWARD",
           "tolerance": 0.25,
           "bySize": {
             "L": 0.625,
@@ -1853,114 +1962,199 @@
     },
     "construction": [
       {
-        "area": "Seams",
-        "detail": "Bagged-out / serged",
-        "stitch": "Overlock 504 + topstitch",
+        "area": "COLLAR",
+        "detail": "3 IN STAND COLLAR",
+        "stitch": "301",
         "spi": 10,
-        "seamClass": "SSa",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 2.4,
+          "yIn": -1
+        },
+        "_assumed": false
+      },
+      {
+        "area": "FRONT",
+        "detail": "FULL LENGTH ZIPPER TO TOP OF COLLAR",
+        "stitch": "301",
+        "spi": 10,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 0,
+          "yIn": 13
+        },
         "_assumed": true
       },
       {
-        "area": "Closure",
-        "detail": "CF zipper set with topstitch (or snap placket)",
-        "stitch": "Lockstitch 301",
-        "spi": 10,
-        "seamClass": "LSc",
-        "_assumed": true
-      },
-      {
-        "area": "Stress points",
-        "detail": "Bartacked at pocket + placket",
-        "stitch": "Bartack",
+        "area": "HEM DRAWCORD",
+        "detail": "ELASTIC CORD AND TOGGLE AT EACH SIDE",
+        "stitch": "",
         "spi": null,
-        "seamClass": "\u2014",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -7.4,
+          "yIn": 26.4
+        },
         "_assumed": true
       },
       {
-        "area": "Cuffs",
-        "detail": "Elastic, rib, or adjustable",
-        "stitch": "Lockstitch",
+        "area": "BACK YOKE",
+        "detail": "BACK YOKE SEAM",
+        "stitch": "301",
         "spi": 10,
-        "seamClass": "EFb",
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": 5,
+          "yIn": 5
+        },
         "_assumed": true
+      },
+      {
+        "area": "SLEEVE",
+        "detail": "ONE SEAM DOWN BACK OF SLEEVE",
+        "stitch": "504 + 301",
+        "spi": 10,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": -10.6,
+          "yIn": 15
+        },
+        "_assumed": true
+      },
+      {
+        "area": "CUFF",
+        "detail": "1 IN ELASTIC CUFF",
+        "stitch": "301",
+        "spi": 10,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": 12.2,
+          "yIn": 28
+        },
+        "_assumed": false
+      },
+      {
+        "area": "HEM",
+        "detail": "1 1/4 IN ELASTIC HEM",
+        "stitch": "301",
+        "spi": 10,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": -4,
+          "yIn": 24
+        },
+        "_assumed": false
       }
     ],
     "labelsPackaging": {
-      "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
-      "sizeLabel": "Woven size tab, center-back neck below main label",
-      "hangTag": "MOA hangtag, looped at neck (per order)",
-      "fold": "Standard flat fold",
-      "polybag": "Individual recyclable polybag with suffocation warning",
+      "mainLabel": "Woven damask, 2 x 1 in with 1/4 in end folds, centre back neck inside",
+      "careLabel": "Printed satin, 3 x 1.5 in centre fold, 6 in flat, wearer's left side seam inside",
+      "sizeLabel": "Prints on the care label, one per size",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
       "_assumed": true
     },
     "flatsNeeded": [
       "front",
       "back"
     ],
-    "openQuestions": [
-      "Confirm shell mill + exact weight/yield",
-      "Confirm thread brand + ticket",
-      "Supply + approve technical flats (front/back)",
-      "Confirm zipper/snap brand + finish",
-      "Lining type (taffeta vs mesh) + fill?"
-    ],
-    "_generatedAt": "2026-06-09",
+    "openQuestions": [],
+    "_generatedAt": "2026-12-21",
     "_status": "draft"
   },
   "work-jacket": {
     "styleNumber": "JKT101",
     "styleName": "Canvas Work Jacket",
     "category": "outerwear",
+    "fibreContent": [
+      "SHELL: 100% COTTON",
+      "LINING: 100% ACETATE"
+    ],
     "bom": [
       {
-        "component": "Shell fabric",
-        "spec": "Cotton canvas, 12oz cotton canvas",
-        "composition": "12oz cotton canvas",
+        "group": "fabric",
+        "component": "SHELL",
+        "spec": "COTTON CANVAS",
+        "composition": "100% COTTON",
+        "weight": "12 OZ",
         "weightGsm": null,
-        "color": "Walnut",
-        "pantoneTcx": "18-1112 TCX",
-        "supplier": "Confirm w/ factory",
+        "color": "GARMENT COLOUR",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": false
+      },
+      {
+        "group": "fabric",
+        "component": "LINING",
+        "spec": "ACETATE LINING",
+        "composition": "100% ACETATE",
+        "weight": "TBC",
+        "weightGsm": null,
+        "color": "TBC",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": false
+      },
+      {
+        "group": "fabric",
+        "component": "COLLAR",
+        "spec": "8 WALE CORDUROY, ONE SHADE FROM SHELL",
+        "composition": "100% COTTON",
+        "weight": "TBC",
+        "weightGsm": null,
+        "color": "TONAL",
+        "pantoneTcx": "",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Collar",
-        "spec": "Corduroy contrast collar",
-        "composition": "Cotton corduroy",
+        "group": "trim",
+        "component": "FRONT ZIPPER",
+        "spec": "TWO WAY METAL ZIPPER",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "TBC",
+        "qty": "1",
+        "color": "ANTIQUE BRASS",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Closure",
-        "spec": "Metal snaps/buttons",
-        "composition": "Metal",
+        "group": "trim",
+        "component": "CUFF BUTTON",
+        "spec": "METAL SHANK BUTTON",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "TBC",
+        "qty": "2",
+        "color": "ANTIQUE BRASS",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Pockets",
-        "spec": "Patch pockets",
-        "composition": "12oz cotton canvas",
+        "group": "trim",
+        "component": "SEWING THREAD",
+        "spec": "SPUN POLYESTER",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "TBC",
+        "qty": "AS NEEDED",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
-      },
-      {
-        "component": "Thread",
-        "spec": "Spun polyester, Tkt 120 (seams) / Tkt 80 (topstitch)",
-        "composition": "100% polyester",
-        "weightGsm": null,
-        "color": "",
-        "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       }
     ],
@@ -1969,7 +2163,7 @@
       "poms": [
         {
           "code": "A",
-          "name": "shoulder width",
+          "name": "SHOULDER WIDTH",
           "tolerance": 0.5,
           "bySize": {
             "L": 19.25,
@@ -1982,7 +2176,7 @@
         },
         {
           "code": "B",
-          "name": "ACROSS FRONT-7\" DOWN FM HPS",
+          "name": "ACROSS FRONT, 7 IN BELOW HPS",
           "tolerance": 0.25,
           "bySize": {
             "L": 17.5,
@@ -1995,7 +2189,7 @@
         },
         {
           "code": "C",
-          "name": "ACROSS BACK-7\" DOWN FM HPS",
+          "name": "ACROSS BACK, 7 IN BELOW HPS",
           "tolerance": 0.25,
           "bySize": {
             "L": 18.5,
@@ -2008,7 +2202,7 @@
         },
         {
           "code": "D",
-          "name": "CHEST-1\" DOWN FM ARMHOLE",
+          "name": "CHEST, 1 IN BELOW ARMHOLE",
           "tolerance": 0.5,
           "bySize": {
             "L": 50,
@@ -2021,7 +2215,7 @@
         },
         {
           "code": "E",
-          "name": "WAIST-7\" DOWN FM ARMHOLE",
+          "name": "WAIST, 7 IN BELOW ARMHOLE",
           "tolerance": 0.5,
           "bySize": {
             "L": 48,
@@ -2047,7 +2241,7 @@
         },
         {
           "code": "G",
-          "name": "FRONT BODY LENGTH-HPS",
+          "name": "FRONT BODY LENGTH, FROM HPS",
           "tolerance": 0.5,
           "bySize": {
             "L": 27.75,
@@ -2086,7 +2280,7 @@
         },
         {
           "code": "J",
-          "name": "BICEP-1\" FM ARMHOLE",
+          "name": "BICEP, 1 IN BELOW ARMHOLE",
           "tolerance": 0.25,
           "bySize": {
             "L": 19.5,
@@ -2125,7 +2319,7 @@
         },
         {
           "code": "M",
-          "name": "SLEEVE OPENING-CLOSE",
+          "name": "SLEEVE OPENING, CLOSED",
           "tolerance": 0.5,
           "bySize": {
             "L": 12.25,
@@ -2216,7 +2410,7 @@
         },
         {
           "code": "T",
-          "name": "BOTTOM PKT LENGTH",
+          "name": "BOTTOM POCKET LENGTH",
           "tolerance": 0.5,
           "bySize": {
             "L": 7.25,
@@ -2229,7 +2423,7 @@
         },
         {
           "code": "U",
-          "name": "PKT POSITION TO BOTTOM HEM",
+          "name": "POCKET POSITION TO BOTTOM HEM",
           "tolerance": 0.5,
           "bySize": {
             "L": 3.375,
@@ -2242,7 +2436,7 @@
         },
         {
           "code": "V",
-          "name": "PKT TOP TO SIDE SEAM",
+          "name": "POCKET TOP TO SIDE SEAM",
           "tolerance": 0.25,
           "bySize": {
             "L": 6.5,
@@ -2255,7 +2449,7 @@
         },
         {
           "code": "W",
-          "name": "PKT BOTTOM TO SIDE SEAM",
+          "name": "POCKET BOTTOM TO SIDE SEAM",
           "tolerance": 0.5,
           "bySize": {
             "L": 2.25,
@@ -2283,59 +2477,99 @@
     },
     "construction": [
       {
-        "area": "Seams",
-        "detail": "Felled or double-topstitched",
-        "stitch": "Lockstitch 301",
-        "spi": 8,
-        "seamClass": "LSc",
-        "_assumed": true
-      },
-      {
-        "area": "Front placket",
-        "detail": "Snap/button placket",
-        "stitch": "Lockstitch + bartack",
-        "spi": 8,
-        "seamClass": "LSc",
-        "_assumed": true
-      },
-      {
-        "area": "Pockets",
-        "detail": "Patch, bartacked corners",
-        "stitch": "Lockstitch + bartack",
-        "spi": 8,
-        "seamClass": "LSa",
-        "_assumed": true
-      },
-      {
-        "area": "Collar",
-        "detail": "Corduroy, topstitched",
-        "stitch": "Lockstitch 301",
+        "area": "COLLAR",
+        "detail": "CORDUROY COLLAR, TOPSTITCHED EDGE",
+        "stitch": "301",
         "spi": 10,
-        "seamClass": "LSa",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 3,
+          "yIn": 2.6
+        },
         "_assumed": true
+      },
+      {
+        "area": "FRONT",
+        "detail": "FULL LENGTH TWO WAY ZIPPER",
+        "stitch": "301",
+        "spi": 8,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 0,
+          "yIn": 14
+        },
+        "_assumed": true
+      },
+      {
+        "area": "POCKETS",
+        "detail": "SLANTED WELT HAND POCKETS, BARTACKED",
+        "stitch": "301 + BARTACK",
+        "spi": 8,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -5,
+          "yIn": 18
+        },
+        "_assumed": true
+      },
+      {
+        "area": "BACK YOKE",
+        "detail": "BACK YOKE SEAM, TOPSTITCHED",
+        "stitch": "301",
+        "spi": 8,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": 5,
+          "yIn": 5.4
+        },
+        "_assumed": true
+      },
+      {
+        "area": "CUFF",
+        "detail": "3 IN CUFF WITH ONE BUTTON",
+        "stitch": "301",
+        "spi": 8,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": 14.4,
+          "yIn": 26.6
+        },
+        "_assumed": false
+      },
+      {
+        "area": "HEM",
+        "detail": "2 1/4 IN HEM BAND",
+        "stitch": "301",
+        "spi": 8,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": -4,
+          "yIn": 25.4
+        },
+        "_assumed": false
       }
     ],
     "labelsPackaging": {
-      "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
-      "sizeLabel": "Woven size tab, center-back neck below main label",
-      "hangTag": "MOA hangtag, looped at neck (per order)",
-      "fold": "Standard flat fold",
-      "polybag": "Individual recyclable polybag with suffocation warning",
+      "mainLabel": "Woven damask, 2 x 1 in with 1/4 in end folds, centre back neck inside, on lining",
+      "careLabel": "Printed satin, 3 x 1.5 in centre fold, 6 in flat, wearer's left side seam inside",
+      "sizeLabel": "Prints on the care label, one per size",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
       "_assumed": true
     },
     "flatsNeeded": [
       "front",
       "back"
     ],
-    "openQuestions": [
-      "Confirm shell mill + exact weight/yield",
-      "Confirm thread brand + ticket",
-      "Supply + approve technical flats (front/back)",
-      "Confirm snap/button finish + supplier",
-      "Lined vs unlined body?"
-    ],
-    "_generatedAt": "2026-06-09",
+    "openQuestions": [],
+    "_generatedAt": "2026-12-21",
     "_status": "draft"
   },
   "wide-leg-sweatpant": {
@@ -2365,7 +2599,7 @@
       },
       {
         "component": "Cuff/hem",
-        "spec": "2\u00d72 rib or open hem",
+        "spec": "2×2 rib or open hem",
         "composition": "brushed fleece",
         "weightGsm": null,
         "color": "",
@@ -2604,7 +2838,7 @@
       },
       {
         "area": "Hem",
-        "detail": "2\u00d72 rib cuff or 1.5\" open hem",
+        "detail": "2×2 rib cuff or 1.5\" open hem",
         "stitch": "Coverstitch 406",
         "spi": 12,
         "seamClass": "EFb",
@@ -2621,7 +2855,7 @@
     ],
     "labelsPackaging": {
       "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
+      "careLabel": "Printed satin care label, sewn into left side seam — fiber content + care symbols + RN",
       "sizeLabel": "Woven size tab, center-back neck below main label",
       "hangTag": "MOA hangtag, looped at neck (per order)",
       "fold": "Standard flat fold",
@@ -2927,7 +3161,7 @@
         "detail": "Channel quilt, even fill distribution",
         "stitch": "Lockstitch 301",
         "spi": 12,
-        "seamClass": "\u2014",
+        "seamClass": "—",
         "_assumed": true
       },
       {
@@ -2949,7 +3183,7 @@
     ],
     "labelsPackaging": {
       "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
+      "careLabel": "Printed satin care label, sewn into left side seam — fiber content + care symbols + RN",
       "sizeLabel": "Woven size tab, center-back neck below main label",
       "hangTag": "MOA hangtag, looped at neck (per order)",
       "fold": "Standard flat fold",
@@ -2965,7 +3199,7 @@
       "Confirm shell mill + exact weight/yield",
       "Confirm thread brand + ticket",
       "Supply + approve technical flats (front/back)",
-      "CONFIRM fill: down fill-power + grams per panel, OR synthetic weight \u2014 production-critical, not derivable",
+      "CONFIRM fill: down fill-power + grams per panel, OR synthetic weight — production-critical, not derivable",
       "Baffle construction: box vs sewn-through?"
     ],
     "_generatedAt": "2026-06-09",
@@ -2975,45 +3209,60 @@
     "styleNumber": "TEE102",
     "styleName": "Vintage Cut Tee",
     "category": "tee",
+    "fibreContent": [
+      "100% COTTON"
+    ],
     "bom": [
       {
-        "component": "Shell fabric",
-        "spec": "260gsm single jersey, compact cotton jersey",
-        "composition": "compact cotton jersey",
+        "group": "fabric",
+        "component": "BODY + SLEEVES",
+        "spec": "COMPACT COTTON JERSEY",
+        "composition": "100% COTTON",
+        "weight": "260 GSM",
         "weightGsm": 260,
-        "color": "",
+        "color": "GARMENT COLOUR",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
-        "_assumed": true
+        "supplier": "TBC",
+        "_assumed": false
       },
       {
-        "component": "Neck rib",
-        "spec": "1\u00d71 rib, self or matching",
-        "composition": "compact cotton jersey",
+        "group": "fabric",
+        "component": "COLLAR",
+        "spec": "1 X 1 RIB, SELF COLOUR",
+        "composition": "100% COTTON",
+        "weight": "TBC",
         "weightGsm": null,
-        "color": "",
+        "color": "GARMENT COLOUR",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Neck tape",
-        "spec": "3/8\" twill tape, back-neck",
+        "group": "trim",
+        "component": "NECK TAPE",
+        "spec": "BACK NECK TAPE",
         "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "3/8 IN",
+        "qty": "1",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       },
       {
-        "component": "Thread",
-        "spec": "Spun polyester, Tkt 120 (seams) / Tkt 80 (topstitch)",
-        "composition": "100% polyester",
+        "group": "trim",
+        "component": "SEWING THREAD",
+        "spec": "SPUN POLYESTER",
+        "composition": "",
+        "weight": "",
         "weightGsm": null,
-        "color": "",
+        "size": "TBC",
+        "qty": "AS NEEDED",
+        "color": "DTM",
         "pantoneTcx": "",
-        "supplier": "Confirm w/ factory",
+        "supplier": "TBC",
         "_assumed": true
       }
     ],
@@ -3025,7 +3274,7 @@
           "name": "BODY LENGTH",
           "tolerance": 0.5,
           "bySize": {
-            "S": 26.0,
+            "S": 26,
             "M": 26.75,
             "L": 27.5,
             "XL": 28.375,
@@ -3036,14 +3285,14 @@
         },
         {
           "code": "B",
-          "name": "CHEST-1\" FM ARMHOLE",
+          "name": "CHEST, 1 IN BELOW ARMHOLE",
           "tolerance": 0.5,
           "bySize": {
-            "S": 24.0,
-            "M": 25.0,
-            "L": 26.0,
-            "XL": 27.0,
-            "XXL": 28.0,
+            "S": 24,
+            "M": 25,
+            "L": 26,
+            "XL": 27,
+            "XXL": 28,
             "3XL": 28.875
           },
           "_assumed": false
@@ -3126,7 +3375,7 @@
             "S": 7.875,
             "M": 8.25,
             "L": 8.625,
-            "XL": 9.0,
+            "XL": 9,
             "XXL": 9.5,
             "3XL": 9.875
           },
@@ -3151,7 +3400,7 @@
           "name": "FRONT NECK DROP",
           "tolerance": 0.25,
           "bySize": {
-            "S": 4.0,
+            "S": 4,
             "M": 4.125,
             "L": 4.25,
             "XL": 4.375,
@@ -3165,12 +3414,12 @@
           "name": "COLLAR HEIGHT",
           "tolerance": 0.25,
           "bySize": {
-            "S": 1.0,
-            "M": 1.0,
-            "L": 1.0,
-            "XL": 1.0,
-            "XXL": 1.0,
-            "3XL": 1.0
+            "S": 1,
+            "M": 1,
+            "L": 1,
+            "XL": 1,
+            "XXL": 1,
+            "3XL": 1
           },
           "_assumed": false
         }
@@ -3178,45 +3427,510 @@
     },
     "construction": [
       {
-        "area": "Sleeves",
-        "detail": "Set-in",
-        "stitch": "Overlock 504",
+        "area": "COLLAR",
+        "detail": "1 IN RIB COLLAR, BACK NECK TAPE",
+        "stitch": "301",
         "spi": 12,
-        "seamClass": "EFc",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 0,
+          "yIn": 4
+        },
         "_assumed": true
       },
       {
-        "area": "Bottom + sleeve hem",
-        "detail": "1\" turn, double-needle coverstitch",
-        "stitch": "Coverstitch 406",
+        "area": "SHOULDER",
+        "detail": "DROPPED SHOULDER",
+        "stitch": "504",
         "spi": 12,
-        "seamClass": "EFb",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 8.6,
+          "yIn": 2.4
+        },
         "_assumed": true
       },
       {
-        "area": "Collar",
-        "detail": "3/4\" rib, single-needle set + back-neck tape",
-        "stitch": "Lockstitch 301",
+        "area": "SLEEVE HEM",
+        "detail": "DOUBLE NEEDLE HEM",
+        "stitch": "406",
         "spi": 12,
-        "seamClass": "LSa",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -13.6,
+          "yIn": 10.6
+        },
         "_assumed": true
       },
       {
-        "area": "Side seams",
-        "detail": "Side-seamed",
-        "stitch": "Overlock 504",
+        "area": "SIDE SEAM",
+        "detail": "SIDE SEAMED BODY",
+        "stitch": "504",
         "spi": 12,
-        "seamClass": "SSa",
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 9.3,
+          "yIn": 18
+        },
+        "_assumed": true
+      },
+      {
+        "area": "BOTTOM HEM",
+        "detail": "DOUBLE NEEDLE HEM",
+        "stitch": "406",
+        "spi": 12,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -5,
+          "yIn": 26.2
+        },
         "_assumed": true
       }
     ],
     "labelsPackaging": {
-      "mainLabel": "Woven damask main label, sewn at center-back neck (or per-order custom neck label)",
-      "careLabel": "Printed satin care label, sewn into left side seam \u2014 fiber content + care symbols + RN",
-      "sizeLabel": "Woven size tab, center-back neck below main label",
-      "hangTag": "MOA hangtag, looped at neck (per order)",
-      "fold": "Standard flat fold",
-      "polybag": "Individual recyclable polybag with suffocation warning",
+      "mainLabel": "Woven damask, 2 x 1 in with 1/4 in end folds, centre back neck inside",
+      "careLabel": "Printed satin, 3 x 1.5 in centre fold, 6 in flat, wearer's left side seam inside",
+      "sizeLabel": "Prints on the care label, one per size",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
+      "_assumed": true
+    },
+    "flatsNeeded": [
+      "front",
+      "back"
+    ],
+    "openQuestions": [],
+    "_generatedAt": "2026-12-21",
+    "_status": "draft"
+  },
+  "dad-hat": {
+    "styleNumber": "CAP101",
+    "styleName": "Twill Dad Hat",
+    "category": "headwear",
+    "fibreContent": [
+      "100% COTTON"
+    ],
+    "bom": [
+      {
+        "group": "fabric",
+        "component": "CROWN + BRIM",
+        "spec": "COTTON TWILL",
+        "composition": "100% COTTON",
+        "weight": "TBC",
+        "weightGsm": null,
+        "color": "GARMENT COLOUR",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": false
+      },
+      {
+        "group": "trim",
+        "component": "SWEATBAND",
+        "spec": "COTTON TWILL",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "1",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "EYELETS",
+        "spec": "EMBROIDERED EYELET",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "6",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "TOP BUTTON",
+        "spec": "SELF FABRIC COVERED",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "1",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "BACK STRAP",
+        "spec": "SELF FABRIC, METAL SLIDE BUCKLE",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "1",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "BRIM INSERT",
+        "spec": "PE BOARD, CURVED",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "1",
+        "color": "NATURAL",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "SEWING THREAD",
+        "spec": "SPUN POLYESTER",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "AS NEEDED",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      }
+    ],
+    "sizeChart": {
+      "baseSize": "ONE",
+      "poms": []
+    },
+    "construction": [
+      {
+        "area": "CROWN",
+        "detail": "SIX PANELS, UNSTRUCTURED",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 1.4,
+          "yIn": 1.4
+        },
+        "_assumed": false
+      },
+      {
+        "area": "EYELETS",
+        "detail": "SIX EMBROIDERED EYELETS",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -1.25,
+          "yIn": 0.84
+        },
+        "_assumed": true
+      },
+      {
+        "area": "BRIM",
+        "detail": "PRE-CURVED BRIM, FOUR ROWS OF TOPSTITCH",
+        "stitch": "301",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 1.8,
+          "yIn": 5.2
+        },
+        "_assumed": true
+      },
+      {
+        "area": "BACK",
+        "detail": "ADJUSTABLE STRAP, ONE SIZE",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -3.1,
+          "yIn": 3.4
+        },
+        "_assumed": false
+      }
+    ],
+    "labelsPackaging": {
+      "mainLabel": "",
+      "careLabel": "Printed satin, 1 x 2 in folded, 4.5 in flat, inside back seam",
+      "sizeLabel": "",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
+      "_assumed": true
+    },
+    "flatsNeeded": [
+      "front"
+    ],
+    "openQuestions": [
+      "Crown height, circumference and strap adjustment range",
+      "Print scale uses a 6.5 in front view height, needs a sample measurement"
+    ],
+    "_generatedAt": "2026-12-21",
+    "_status": "draft"
+  },
+  "rib-knit-beanie": {
+    "styleNumber": "BNI101",
+    "styleName": "Rib Knit Beanie",
+    "category": "headwear",
+    "fibreContent": [
+      "100% COTTON"
+    ],
+    "bom": [
+      {
+        "group": "fabric",
+        "component": "BODY + CUFF",
+        "spec": "RIB KNIT, COTTON YARN",
+        "composition": "100% COTTON",
+        "weight": "TBC",
+        "weightGsm": null,
+        "color": "GARMENT COLOUR",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": false
+      }
+    ],
+    "sizeChart": {
+      "baseSize": "ONE",
+      "poms": []
+    },
+    "construction": [
+      {
+        "area": "CROWN",
+        "detail": "GATHERED CROWN SEAM",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 0.1,
+          "yIn": 0.6
+        },
+        "_assumed": true
+      },
+      {
+        "area": "BODY",
+        "detail": "RIB KNIT BODY",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -3,
+          "yIn": 3.6
+        },
+        "_assumed": false
+      },
+      {
+        "area": "CUFF",
+        "detail": "FOLDED RIB CUFF",
+        "stitch": "",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 3.2,
+          "yIn": 7.6
+        },
+        "_assumed": false
+      }
+    ],
+    "labelsPackaging": {
+      "mainLabel": "",
+      "careLabel": "Printed satin, 1 x 2 in folded, 4.5 in flat, inside back seam",
+      "sizeLabel": "",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
+      "_assumed": true
+    },
+    "flatsNeeded": [
+      "front"
+    ],
+    "openQuestions": [
+      "Gauge, relaxed width, flat height, cuff height and stretch",
+      "Print scale uses a 9 in flat height, needs a sample measurement"
+    ],
+    "_generatedAt": "2026-12-21",
+    "_status": "draft"
+  },
+  "standard-tote": {
+    "styleNumber": "TOT101",
+    "styleName": "Standard Tote",
+    "category": "bag",
+    "fibreContent": [
+      "100% COTTON"
+    ],
+    "bom": [
+      {
+        "group": "fabric",
+        "component": "BODY + BASE",
+        "spec": "COTTON CANVAS",
+        "composition": "100% COTTON",
+        "weight": "14 OZ",
+        "weightGsm": null,
+        "color": "GARMENT COLOUR",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": false
+      },
+      {
+        "group": "trim",
+        "component": "HANDLES",
+        "spec": "WEBBING, RUNS TO THE BASE",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "2",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      },
+      {
+        "group": "trim",
+        "component": "SEWING THREAD",
+        "spec": "SPUN POLYESTER",
+        "composition": "",
+        "weight": "",
+        "weightGsm": null,
+        "size": "TBC",
+        "qty": "AS NEEDED",
+        "color": "DTM",
+        "pantoneTcx": "",
+        "supplier": "TBC",
+        "_assumed": true
+      }
+    ],
+    "sizeChart": {
+      "baseSize": "ONE",
+      "poms": [
+        {
+          "code": "A",
+          "name": "BODY WIDTH",
+          "tolerance": 0.5,
+          "bySize": {
+            "ONE": 15
+          },
+          "_assumed": false
+        },
+        {
+          "code": "B",
+          "name": "BODY HEIGHT",
+          "tolerance": 0.5,
+          "bySize": {
+            "ONE": 16.5
+          },
+          "_assumed": false
+        },
+        {
+          "code": "C",
+          "name": "GUSSET DEPTH",
+          "tolerance": 0.5,
+          "bySize": {
+            "ONE": 4.75
+          },
+          "_assumed": false
+        }
+      ]
+    },
+    "construction": [
+      {
+        "area": "HANDLES",
+        "detail": "WEBBING HANDLES, STITCHED DOWN TO THE BASE",
+        "stitch": "301",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 2.9,
+          "yIn": -6
+        },
+        "_assumed": true
+      },
+      {
+        "area": "TOP EDGE",
+        "detail": "TURNED AND TOPSTITCHED TOP HEM",
+        "stitch": "301",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": -5.6,
+          "yIn": 0.3
+        },
+        "_assumed": true
+      },
+      {
+        "area": "POCKET",
+        "detail": "FRONT POCKET BETWEEN THE HANDLES",
+        "stitch": "301",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "front",
+          "xIn": 0,
+          "yIn": 4.4
+        },
+        "_assumed": true
+      },
+      {
+        "area": "BASE",
+        "detail": "CANVAS BASE PANEL",
+        "stitch": "301",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": 4,
+          "yIn": 15.6
+        },
+        "_assumed": true
+      },
+      {
+        "area": "SEAMS",
+        "detail": "REINFORCED SIDE SEAMS",
+        "stitch": "301",
+        "spi": null,
+        "seamClass": "",
+        "at": {
+          "view": "back",
+          "xIn": -8.6,
+          "yIn": 8
+        },
+        "_assumed": true
+      }
+    ],
+    "labelsPackaging": {
+      "mainLabel": "",
+      "careLabel": "Printed satin, 1 x 2 in folded, 4.5 in flat, inside side seam",
+      "sizeLabel": "",
+      "hangTag": "2.5 x 5 in, 1.5 mm rigid board",
+      "fold": "Flat fold",
+      "polybag": "One unit per bag, size sticker on bag",
       "_assumed": true
     },
     "flatsNeeded": [
@@ -3224,12 +3938,11 @@
       "back"
     ],
     "openQuestions": [
-      "Pattern: Devyn sourcing (graded spec on file, S to 3XL)",
-      "Confirm shell mill + exact weight/yield",
-      "Confirm thread brand + ticket",
-      "Supply + approve technical flats (front/back)"
+      "Handle width and drop",
+      "Pocket depth",
+      "Mockup body measures wider than the 38 cm spec"
     ],
-    "_generatedAt": "2026-09-30",
+    "_generatedAt": "2026-12-21",
     "_status": "draft"
   }
 }

@@ -9377,3 +9377,16 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) {
   .account-entry *, .account-entry *::before, .account-entry *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* 3D stage: vertical swipes scroll the page, sideways swipes turn the garment. */
+.stage3d { position: absolute; inset: 0; cursor: grab; }
+.stage3d:active { cursor: grabbing; }
+.stage3d canvas { touch-action: pan-y !important; }
+.stage3d.is-editing canvas { touch-action: none !important; }
+
+/* 3D stage over the photo mockup: the photo shows until the model is ready. */
+.pdpx-studio { position: absolute; inset: 0; z-index: 2; opacity: 0; transition: opacity 420ms ease; }
+.pdpx-studio.is-ready { opacity: 1; background: radial-gradient(120% 70% at 50% 35%, #f8f5ee 0%, #ece6dc 60%, #e2dad0 100%); }
+.pdpx-zoom { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+.pdpx-zoom button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: var(--color-charcoal); cursor: pointer; }
+.pdpx-zoom button:focus-visible { outline: 2px solid var(--color-terracotta); outline-offset: 2px; }

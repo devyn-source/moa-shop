@@ -1,0 +1,98 @@
+// Turns a paid order line (or a sample for a style) into its MOA tech pack.
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
+import type { ArtworkPlacement, CatalogProduct, ShopOrder } from "../types";
+import { getCatalogSpec } from "../garment-spec-store";
+import { isPassportLocked, reviewBurden } from "../garment-spec";
+import { getProductById, getProductBySlug } from "../store";
+import { routeFactory } from "../factory-routing";
+import { presetsFor } from "../presets";
+import { drawTechPack, type PackGraphic } from "./pdf";
+import { plateFor, renderMockup, type MockArt } from "./mockup";
+
+export type TechPack = { pdf: Uint8Array; fileName: string; locked: boolean; toConfirm: number };
+const STORAGE = new URL(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "https://invalid.local").origin;
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+const MAX = 25 * 1024 * 1024;
+
+// Only files in our own storage are fetched: an order can never point this at another host.
+async function load(url?: string): Promise<Buffer | null> {
+  if (!url) return null;
+  const u = new URL(url);
+  if (u.origin !== STORAGE || !u.pathname.startsWith("/storage/v1/object/")) return null;
+  const r = await fetch(u, { signal: AbortSignal.timeout(20000), redirect: "error" });
+  if (!r.ok) throw new Error(`Artwork file could not be read (${r.status})`);
+  const b = Buffer.from(await r.arrayBuffer());
+  if (b.length > MAX) throw new Error("Artwork file is too large");
+  return b;
+}
+async function asFile(b: Buffer | null): Promise<PackGraphic["file"]> {
+  if (!b) return null;
+  if (b.toString("ascii", 0, 5) === "%PDF-") return { bytes: b, type: "pdf" };
+  const { format, orientation } = await sharp(b).metadata();
+  if (format === "jpeg" && (orientation ?? 1) === 1) return { bytes: b, type: "jpg" };
+  if (format === "png") return { bytes: b, type: "png" };
+  return { bytes: await sharp(b).rotate().png().toBuffer(), type: "png" };
+}
+
+// Pale artwork: its visible pixels average close to white.
+async function isLight(b: Buffer | null): Promise<boolean> {
+  if (!b) return false;
+  const { data } = await sharp(b).resize(120, 120, { fit: "inside" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let sum = 0, n = 0;
+  for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 128) { sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]; n++; }
+  return n > 0 && n < data.length / 4 * 0.98 && sum / n > 200;
+}
+
+type Side = { placement: ArtworkPlacement; original: Buffer | null; preview: Buffer | null };
+async function pack(product: CatalogProduct, o: { variantId: string; fabricOptionId?: string; number: string; brand: string; quantity: number; date: string }, sides: Side[]): Promise<TechPack> {
+  const spec = await getCatalogSpec(product.slug), plate = plateFor(product.slug);
+  if (!spec || !plate) throw new Error("This style has no specification yet");
+  const variant = product.variants.find((v) => v.id === o.variantId) ?? product.variants[0];
+  const fabric = product.fabricOptions?.find((f) => f.id === o.fabricOptionId) ?? product.fabricOptions?.[0] ?? null;
+  const graphics: PackGraphic[] = [], arts: Record<"front" | "back", MockArt[]> = { front: [], back: [] };
+  for (const { placement: p, original, preview } of sides) {
+    const s = p.spec3d; if (!s) throw new Error(`${p.zoneLabel || "A placement"} has no saved measurements`);
+    const file = await asFile(original), raster = preview ?? (file && file.type !== "pdf" ? file.bytes : null);
+    graphics.push({ name: p.zoneLabel || p.zoneId, view: p.view, method: p.method || "TBC", colours: p.pantones?.length ? p.pantones.map((x) => x.code).join(", ") : "As artwork file", fileName: p.artworkFileName || "artwork", widthIn: s.widthIn, heightIn: s.heightIn, belowHpsIn: s.belowHpsIn, fromCenterIn: s.fromCenterIn, rotDeg: p.art?.r, file, light: await isLight(raster) });
+    if (raster) arts[p.view].push({ image: raster, widthIn: s.widthIn, heightIn: s.heightIn, belowHpsIn: s.belowHpsIn, fromCenterIn: s.fromCenterIn, rotDeg: p.art?.r });
+  }
+  const heather = /heather/i.test(variant.colorLabel);
+  const draw = (v: "front" | "back", a: MockArt[]) => renderMockup(product.slug, v, variant.colorHex, heather, a);
+  const [front, back, blankFront, blankBack] = await Promise.all([draw("front", arts.front), draw("back", arts.back), draw("front", []), draw("back", [])]);
+  const locked = isPassportLocked(spec), burden = reviewBurden(spec), sizes = product.sizes ?? [];
+  // the chart lists only the sizes the shop sells
+  const sold = new Set(sizes), poms = spec.sizeChart.poms.map((q) => ({ ...q, bySize: Object.fromEntries(Object.entries(q.bySize).filter(([z]) => sold.has(z))) }));
+  const pdf = await drawTechPack({
+    spec: { ...spec, sizeChart: { ...spec.sizeChart, poms } }, sizeRange: sizes.length > 1 ? `${sizes[0]} - ${sizes[sizes.length - 1]}` : "ONE SIZE", date: o.date,
+    vendor: routeFactory(product.slug, o.quantity)?.factory.short ?? "TBC", projectNumber: o.number, brand: o.brand, stage: locked ? "BULK" : "DRAFT",
+    colour: { name: variant.colorLabel, tcx: variant.colorTcx ?? "", hex: variant.colorHex }, fabric,
+    mockups: { ...(front ? { front } : {}), ...(back ? { back } : {}) }, blanks: { ...(blankFront ? { front: blankFront } : {}), ...(blankBack ? { back: blankBack } : {}) }, graphics,
+  });
+  return { pdf, fileName: `MOA Tech Pack - ${spec.styleName} - ${o.number}.pdf`.replace(/[^\w .-]/g, ""), locked, toConfirm: burden.assumed + burden.questions };
+}
+
+export async function techPackForOrder(order: ShopOrder): Promise<TechPack> {
+  const product = await getProductById(order.productId);
+  if (!product) throw new Error("Style not found");
+  const list = order.artworkPlacements?.length ? order.artworkPlacements : order.artworkPlacement ? [order.artworkPlacement] : [];
+  const sides = await Promise.all(list.map(async (placement, i) => {
+    const [original, preview] = await Promise.all([load(placement.artworkFileUrl ?? (i === 0 ? order.artworkFileUrl : undefined)), load(placement.artworkPreviewUrl)]);
+    return { placement, original, preview };
+  }));
+  return pack(product, { variantId: order.variantId, fabricOptionId: order.fabricOptionId, number: order.orderNumber, brand: order.companyName, quantity: order.quantity, date: today() }, sides);
+}
+
+// A blank-order example of a style's pack, with the MOA logo in its standard placements.
+export async function sampleTechPack(slug: string, colour?: string): Promise<TechPack> {
+  const product = await getProductBySlug(slug);
+  if (!product) throw new Error("Style not found");
+  const logo = await readFile(path.join(process.cwd(), "public/brand/logos/moa-logo.png")), meta = await sharp(logo).metadata();
+  const presets = presetsFor(slug, product.category), picks = [presets.find((p) => p.view === "front"), presets.find((p) => p.view === "back" && p.widthIn >= 10)].filter((p) => p !== undefined);
+  const method = product.decorations[0]?.label ?? "Embroidery";
+  const sides = picks.map((p) => ({ original: logo, preview: logo, placement: { view: p.view, zoneId: p.zoneId, zoneLabel: p.label, box: { x: 0, y: 0, w: 1, h: 1 }, art: { ox: 0, oy: 0, sx: 1, sy: 1 }, method, artworkFileName: "moa-logo.png",
+    spec3d: { widthIn: p.widthIn, heightIn: (p.widthIn * meta.height!) / meta.width!, belowHpsIn: p.belowHpsIn, fromCenterIn: p.view === "front" ? p.fromCfIn : -p.fromCfIn, horizontal: "" } } as ArtworkPlacement }));
+  const variant = product.variants.find((v) => v.colorLabel === colour) ?? product.variants[0];
+  return pack(product, { variantId: variant.id, number: "SAMPLE", brand: "MOA", quantity: 50, date: today() }, sides);
+}
