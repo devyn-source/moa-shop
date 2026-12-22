@@ -105,7 +105,9 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
     if (product.slug === "work-jacket" && blank && cover) {
       const meta = await sharp(cover).metadata();
       if (meta.width === 1600 && meta.height === 2000) {
-        return { ...blank, jpg: await sharp(cover).resize(blank.w,blank.h).jpeg({quality:95}).toBuffer() };
+        // Both sides use the same registered crop on the cover. Keep the
+        // original proof pixels, since the PDF scales the image to the frame.
+        return { ...blank, jpg: cover };
       }
       blockers.push("Refresh the work jacket 3D proof / " + side);
     }
@@ -116,7 +118,11 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
   // the chart lists only the sizes the shop sells
   const sold = new Set(sizes), poms = spec.sizeChart.poms.map((q) => ({ ...q, bySize: Object.fromEntries(Object.entries(q.bySize).filter(([z]) => sold.has(z))) }));
   const pdf = await drawTechPack({
-    covers, wovenLabel:o.wovenLabel, sizeRun: o.sizes ? [o.quantity + " PCS", ...sizes.filter(k=>o.sizes![k]>0).map(k=>k+" "+o.sizes![k])].join("    /    ") : "SAMPLE",
+    covers: {
+      front: covers.front === front?.jpg ? undefined : covers.front,
+      back: covers.back === back?.jpg ? undefined : covers.back,
+    },
+    wovenLabel:o.wovenLabel, sizeRun: o.sizes ? [o.quantity + " PCS", ...sizes.filter(k=>o.sizes![k]>0).map(k=>k+" "+o.sizes![k])].join("    /    ") : "SAMPLE",
     spec: { ...spec, sizeChart: { ...spec.sizeChart, poms } }, sizeRange: sizes.length > 1 ? `${sizes[0]} - ${sizes[sizes.length - 1]}` : "ONE SIZE", date: o.date,
     vendor: routeFactory(product.slug, o.quantity)?.factory.short ?? "TBC", projectNumber: o.number, brand: o.brand, stage: locked ? "BULK" : "DRAFT",
     colour: { name: variant.colorLabel, tcx: variant.colorTcx ?? "", hex: variant.colorHex }, fabric,

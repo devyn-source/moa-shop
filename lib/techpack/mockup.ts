@@ -17,7 +17,10 @@ export async function renderMockup(slug: string, view: PlateView, hex: string, h
   const m = plateFor(slug), cal = m?.views?.[view];
   if (!m || !cal) return null;
   const dir = path.join(process.cwd(), "public/plates", slug), k = W / cal.w, H = Math.round(cal.h * k);
-  const px = await sharp(path.join(dir, `${view}.webp`)).resize(W, H).ensureAlpha().raw().toBuffer();
+  // A matching 3D capture already includes studio lighting, trim and metal.
+  // Only the neutral fallback needs dye applied to it.
+  const capture = m.studioBlanks?.[hex.toUpperCase()]?.[view];
+  const px = await sharp(path.join(dir, capture ?? `${view}.webp`)).resize(W, H).ensureAlpha().raw().toBuffer();
   const trim = m.trim?.[view] ? await sharp(path.join(dir, m.trim[view]!)).resize(W, H).removeAlpha().extractChannel(0).raw().toBuffer() : null;
   const L = new Float32Array(W * H), seen: number[] = [];
   let x0 = W, y0 = H, x1 = 0, y1 = 0;
@@ -48,7 +51,7 @@ export async function renderMockup(slug: string, view: PlateView, hex: string, h
     if (heather) { const n = Math.sin((i % W >> 1) * 12.9898 + ((i / W) | 0) * 78.233) * 43758.5453; rel *= 0.9 + 0.2 * (n - Math.floor(n)); }
     const t = trim ? trim[i] / 255 : 0, ia = ink ? ink[j + 3] / 255 : 0, shade = Math.pow(Math.min(1.6, L[i] / base), 1 / 2.2);
     for (let q = 0; q < 3; q++) {
-      const cloth = 255 * Math.pow(Math.min(1, (target[q] * (1 - t) + trimLin[q] * t) * rel), 1 / 2.2);
+      const cloth = capture ? px[j + q] : 255 * Math.pow(Math.min(1, (target[q] * (1 - t) + trimLin[q] * t) * rel), 1 / 2.2);
       const print = ia ? Math.min(255, ink![j + q] * (0.4 + 0.6 * shade)) : 0;
       out[o + q] = 255 * (1 - al) + (cloth * (1 - ia) + print * ia) * al;
     }

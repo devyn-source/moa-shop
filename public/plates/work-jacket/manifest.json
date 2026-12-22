@@ -24,5 +24,23 @@
  },
  "card": "card-7e34e00d0a.webp",
  "lead": "Walnut",
- "cardBack": "cardback-bfe5a1199b.webp"
+ "cardBack": "cardback-bfe5a1199b.webp",
+ "studioBlanks": {
+  "#776A5F": {
+   "front": "card-7e34e00d0a.webp",
+   "back": "cardback-bfe5a1199b.webp"
+  },
+  "#2D2C2F": {
+   "front": "studio-front-c72ec71d53.webp",
+   "back": "studio-back-b3cab826f7.webp"
+  },
+  "#CBC3B4": {
+   "front": "studio-front-758e42c9d7.webp",
+   "back": "studio-back-ee65c183d6.webp"
+  },
+  "#264E36": {
+   "front": "studio-front-1647566245.webp",
+   "back": "studio-back-6aa8d31654.webp"
+  }
+ }
 }
