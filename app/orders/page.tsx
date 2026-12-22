@@ -77,16 +77,26 @@ export default async function OrdersPage() {
         if (!express.size) return null;
         return (
           <section style={{ marginTop: 28, display: "grid", gap: 10 }}>
-            <p className="eyebrow">Proofs and invoices</p>
+            <p className="eyebrow">Proofs and tracking</p>
             {[...express.entries()].map(([n,x]) => {
-              const saved = orders.filter(o=>o.fulfillment?.catalogOrderId===n).map(o=>reorderFrom(o,productById.get(o.productId)));
-              return <div key={n} className="express-reorder">
-              <Link key={n} href={`/orders/express/${n}`} className="ol-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textDecoration: "none", color: "inherit" }}>
-                <span><strong>Order {n}</strong> · {x.lines} {x.lines === 1 ? "piece" : "pieces"} · {x.units.toLocaleString()} units</span>
-                <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>Review</span>
-              </Link>
-              {saved.every(s=>s!==null) ? <ReorderBundleButton compact label={x.lines===1?"Reorder":"Reorder all styles"} lines={saved} /> : null}
-              </div>;
+              const lines = orders.filter(o=>o.fulfillment?.catalogOrderId===n);
+              const saved = lines.map(o=>reorderFrom(o,productById.get(o.productId)));
+              return <article key={n} className="ol-card">
+                <div className="express-reorder">
+                  <Link href={`/orders/express/${encodeURIComponent(n)}`}>
+                    <strong>{n}</strong>
+                    <p>{x.lines} {x.lines===1 ? "style" : "styles"} · {x.units.toLocaleString()} units · {currency(x.total)}</p>
+                  </Link>
+                  <Link className="ol-track" href={`/orders/express/${encodeURIComponent(n)}`}>View order</Link>
+                  {saved.every(s=>s!==null) ? <ReorderBundleButton compact label={x.lines===1?"Reorder":"Reorder all styles"} lines={saved} /> : null}
+                </div>
+                <details className="express-lines"><summary>{x.lines===1 ? "Style details" : "View or reorder individual styles"}</summary>
+                  {lines.map((o,i)=><div key={o.id} className="express-reorder">
+                    <span>{nameById.get(o.productId)} · {o.quantity} units · {currency(o.totalUsd)}</span>
+                    {x.lines>1 && saved[i] ? <ReorderButton compact item={saved[i]} /> : null}
+                  </div>)}
+                </details>
+              </article>;
             })}
           </section>
         );
@@ -99,7 +109,7 @@ export default async function OrdersPage() {
         </div>
       ) : (
         <div className="ol-list">
-          {groupOrders(orders).map((row) => {
+          {groupOrders(orders.filter(o=>!(o.fulfillment?.mode==="express" && o.fulfillment.catalogOrderId))).map((row) => {
             if (row.type === "bundle") {
               const total = row.orders.reduce((s, o) => s + (o.totalUsd ?? 0), 0);
               const status = bundleStatus(row.orders);
