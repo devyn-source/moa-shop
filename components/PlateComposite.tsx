@@ -145,7 +145,7 @@ void main() {
 }`;
 
 export type PlateStatus = "loading" | "ready" | "error";
-export type PlateHandle = { exportPng: () => Promise<Blob> };
+export type PlateHandle = { exportPng: () => Promise<Blob>; exportWebp: (width: number) => Promise<Blob> };
 
 type Loaded = { buffer: WebGLBuffer; shaders: WebGLShader[]; gl: WebGL2RenderingContext; prog: WebGLProgram; tex: Record<string, WebGLTexture>; uv: DecodedMap; pieces: DecodedMap; size: [number, number]; baseLum: number; img: [number, number]; cal2d?: import("@/lib/plates").Plate2DView };
 
@@ -449,6 +449,20 @@ export default function PlateComposite({ base, colour, view, manifest, placement
       try {
         return await new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not export the image.")), "image/png"));
       } finally { draw(); }
+    },
+    // The saved mockup. Encoded in one go: toBlob waits for idle time, which took seconds here.
+    async exportWebp(width) {
+      const c = ctx.current, canvas = canvasRef.current;
+      if (!c || !canvas || status !== "ready") throw new Error("The preview is not ready. Please try again.");
+      const out = document.createElement("canvas");
+      draw(c.img[0]);
+      try {
+        out.width = width; out.height = Math.round((width * canvas.height) / canvas.width);
+        const x = out.getContext("2d")!; x.imageSmoothingQuality = "high"; x.drawImage(canvas, 0, 0, out.width, out.height);
+      } finally { draw(); }
+      const [head, data] = out.toDataURL("image/webp", 0.95).split(","); // Safari answers with PNG, and the type says so
+      const bytes = Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0));
+      return new Blob([bytes], { type: head.slice(5, head.indexOf(";")) });
     },
   }));
 

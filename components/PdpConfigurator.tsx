@@ -862,11 +862,7 @@ export function PdpConfigurator({
           if (mockupUrls[v]) continue;
           const handle = v === "front" ? frontHandle.current : backHandle.current;
           if (!handle) throw new Error("The preview is not ready. Please try again.");
-          const png = await handle.exportPng();
-          const bitmap = await createImageBitmap(png);
-          const canvas = document.createElement("canvas"); canvas.width = 1600; canvas.height = Math.round(1600 * bitmap.height / bitmap.width);
-          canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height); bitmap.close();
-          const image = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => b ? resolve(b) : reject(new Error("Could not save the preview.")), "image/webp", 0.95));
+          const image = await handle.exportWebp(1600);
           const form = new FormData(); form.append("view", v); form.append("file", image, `${v}.webp`);
           const response = await fetch("/api/upload-mockup", { method: "POST", body: form, signal: AbortSignal.timeout(30000) });
           const data = await response.json().catch(() => ({}));
