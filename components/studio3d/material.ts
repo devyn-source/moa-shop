@@ -83,7 +83,7 @@ const FRAG_COLOR = /* glsl */ `
   float fib = vnoise(fq * vec3(24., 5., 24.)) * .40 + vnoise(fq * vec3(52., 13., 52.) + 7.) * .35 + vnoise(fq * vec3(8., 2.6, 8.) + 3.) * .25;
   vec3 dyed = diffuseColor.rgb;
   // corduroy: vertical wales, eight to the inch
-  float tw = vObj.x > -8. && vObj.x < 8. && vObj.y > 20.5 ? (vObj.z > 0. ? texture2D(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.)).r : texture2D(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.)).g) : 0.;
+  float tw = vObj.x > -8. && vObj.x < 8. && vObj.y > 20.5 ? (vObj.z > 0. ? textureLod(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.), 0.).r : textureLod(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.), 0.).g) : 0.;
   float cord = smoothstep(.35, .65, tw) * uTrimOn; float wc = (bw.x > .6 ? vObj.z : vObj.x) * 8.; float wf = 1. - smoothstep(.3, .8, fwidth(wc)); float wale = pow(abs(sin(wc * 3.14159)), .5);
   dyed = mix(dyed, uTrimColor * mix(.92, .62 + .42 * wale, wf), cord);
   vec3 base = dyed * tone;
