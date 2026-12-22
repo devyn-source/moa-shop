@@ -19,7 +19,7 @@ export async function routingFor(lines: StaffOrder["lines"]): Promise<NonNullabl
       const route = product && routeFactory(product.slug, line.qty), spec = product && (await getCatalogSpec(product.slug));
       if (!route || !spec) return null;
       const { assumed, questions } = reviewBurden(spec);
-      return [line.ref, { factory: route.factory.name, why: route.why, ready: isPassportLocked(spec), toConfirm: assumed + questions }] as const;
+      return [line.ref, { factory: route.factory.name, why: route.why, artCount: order?.artworkPlacements?.length, ready: isPassportLocked(spec), toConfirm: assumed + questions }] as const;
     } catch { return null; } // routing is a suggestion; the order still opens without it
   }));
   return Object.fromEntries(rows.filter((r) => r !== null));

@@ -11,11 +11,12 @@ export type PackGraphic = {
   name: string; view: "front" | "back"; method: string; colours: string; fileName: string;
   widthIn: number; heightIn: number; belowHpsIn: number; fromCenterIn: number; rotDeg?: number;
   file: { bytes: Buffer; type: "pdf" | "png" | "jpg" } | null;
-  light?: boolean; // pale artwork is shown on the garment colour so it can be seen
+  vector?: boolean; light?: boolean; // pale artwork is shown on the garment colour so it can be seen
 };
 export type PackInput = {
   spec: GarmentPassport; sizeRange: string; date: string; vendor: string; projectNumber: string; brand: string; stage: string;
   colour: { name: string; tcx: string; hex: string }; fabric: { composition?: string; liner?: string; weight?: string } | null;
+  sizeRun?: string; wovenLabel?: boolean; covers?: Partial<Record<"front" | "back", Buffer>>;
   mockups: Partial<Record<"front" | "back", Mockup>>; blanks: Partial<Record<"front" | "back", Mockup>>; graphics: PackGraphic[];
 };
 
@@ -24,17 +25,19 @@ const INK = hex("#000000"), RUST = hex("#B04731"), CREAM = hex("#EEEAE3"), RED =
 const IN = 72;
 // fractions of an inch as a pattern room writes them
 export function inches(v: number): string {
+  if (!Number.isFinite(v)) return "PENDING";
+  if (v < 0 || !Number.isInteger(v * 8)) return String(v);
   const e = Math.round(v * 8), w = Math.floor(Math.abs(e) / 8), n = Math.abs(e) % 8;
   const fr = ["", "1/8", "1/4", "3/8", "1/2", "5/8", "3/4", "7/8"][n];
   return [w || !fr ? String(w) : "", fr].filter(Boolean).join(" ");
 }
 // "100% cotton twill" -> "100% COTTON": labels and content cells state fibre only
 const fibres = (s: string) => (s.match(/\d+% [a-z]+/gi) ?? [s]).join(", ").toUpperCase();
-const dec = (v: number) => String(Math.round(v * 100) / 100);
+const dec = (v: number) => String(Math.round(v * 1000) / 1000);
 const upper = (s: string) => s.toUpperCase().replace(/[\u2013\u2014]/g, "-").replace(/[^\x20-\x7E\u00C0-\u00FF]/g, "");
 
 export async function drawTechPack(d: PackInput): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
+  const pdf = await PDFDocument.create({ updateMetadata:false });
   pdf.registerFontkit(fontkit);
   const dir = path.join(process.cwd(), "public/brand/fonts");
   const [R, B] = await Promise.all(["Regular", "SemiBold"].map(async (w) => pdf.embedFont(await readFile(path.join(dir, `Archivo_Expanded-${w}.ttf`)), { subset: true, features: { liga: false } })));
@@ -103,13 +106,22 @@ export async function drawTechPack(d: PackInput): Promise<Uint8Array> {
   };
   const datum = d.spec.category === "headwear" || d.spec.category === "bag" ? "TOP EDGE" : "HPS";
   const colourLine = `${d.colour.name}${d.colour.tcx ? ` ${d.colour.tcx}` : ""}`;
-  const across = (q: PackGraphic) => { const o = Math.abs(q.fromCenterIn) < 0.06, c = q.view === "back" ? "CB" : "CF"; const left = (q.view === "front") === q.fromCenterIn > 0; return o ? `CENTRED ON ${c}` : `CENTRE OF ART ${dec(Math.abs(q.fromCenterIn))} IN FROM ${c}, WEARER'S ${left ? "LEFT" : "RIGHT"}`; };
+  const across = (q: PackGraphic) => { const o = q.fromCenterIn === 0, c = q.view === "back" ? "CB" : "CF"; const left = (q.view === "front") === q.fromCenterIn > 0; return o ? `CENTRED ON ${c}` : `CENTRE OF ART ${dec(Math.abs(q.fromCenterIn))} IN FROM ${c}, WEARER'S ${left ? "LEFT" : "RIGHT"}`; };
 
   // 1. COVER
   {
     const g = page("COVER PAGE"), w = views.length === 1 ? 460 : 372;
-    views.forEach((v, i) => { const x = views.length === 1 ? 166 : 12 + i * 396; place(g, v, x + 8, 122, w - 16, 408); g.text(v.toUpperCase(), x, 546, 9, { f: B, w, al: "c" }); });
-    g.text(`COLOUR: ${upper(colourLine)}`, 8, 560, 8);
+    for (const [i,v] of views.entries()) {
+      const x = views.length === 1 ? 166 : 12 + i * 396;
+      const cover = d.covers?.[v];
+      if (cover) {
+        const img = await pdf.embedJpg(cover), k = Math.min((w-16)/img.width,408/img.height);
+        g.image(img, x+(w-img.width*k)/2, 122+(408-img.height*k)/2, img.width*k, img.height*k);
+      } else place(g, v, x + 8, 122, w - 16, 408);
+      g.text(v.toUpperCase(), x, 546, 9, { f: B, w, al: "c" });
+    }
+    g.text(`COLOUR: ${upper(colourLine)}`, 8, 560, 8,{w:305,one:true});
+    g.text(d.sizeRun ?? "SAMPLE", 325,560,8,{w:455,al:"r",one:true,f:B});
   }
 
   // 2. GRAPHIC DETAILS, one page per printed side
@@ -134,7 +146,7 @@ export async function drawTechPack(d: PackInput): Promise<Uint8Array> {
       g.arrow(x1 + 8, y0, x1 + 8, y1); label(`${dec(q.heightIn)} IN`, x1 + 13, (y0 + y1) / 2 - 4);
       const px = x0 + (x1 - x0) * 0.25;
       g.line(px - 26, hps, px + 26, hps, RED, 0.6); label(datum, px - 29, hps - 4, "r"); g.arrow(px, hps, px, y0); label(`${dec(q.belowHpsIn)} IN`, px - 4, (hps + y0) / 2 - 4, "r");
-      if (Math.abs(q.fromCenterIn) >= 0.06) {
+      if (q.fromCenterIn !== 0) {
         const ay = Math.min(y1 + 34, m.bottom - 12), ax = (x0 + x1) / 2;
         g.line(cf, ay - 7, cf, ay + 7, RED, 0.6); g.line(ax, y1 + 22, ax, ay + 4, RED, 0.5, [2, 2]); g.arrow(cf, ay, ax, ay); label(`${dec(Math.abs(q.fromCenterIn))} IN FROM ${v === "back" ? "CB" : "CF"}`, (cf + ax) / 2, ay + 5, "c");
       }
@@ -150,14 +162,14 @@ export async function drawTechPack(d: PackInput): Promise<Uint8Array> {
     if (q.light) { const n = d.colour.hex.replace("#", ""), ch = (i: number) => parseInt(n.slice(i, i + 2), 16) / 255; g.p.drawRectangle({ x: x - 14, y: H - y - h - 14, width: w + 28, height: h + 28, color: rgb(ch(0), ch(2), ch(4)) }); }
     if (q.file?.type === "pdf") {
       const src = await PDFDocument.load(q.file.bytes), first = src.getPage(0), [em]: PDFEmbeddedPage[] = [await pdf.embedPage(first, cropOf(first))];
-      g.p.drawPage(em, { x, y: H - y - h, width: w, height: h }); vector = true;
+      g.p.drawPage(em, { x, y: H - y - h, width: w, height: h }); vector = !!q.vector;
     } else if (q.file) {
       const im = q.file.type === "png" ? await pdf.embedPng(q.file.bytes) : await pdf.embedJpg(q.file.bytes); g.image(im, x, y, w, h);
     } else g.text("ARTWORK FILE NOT AVAILABLE", x, y + h / 2 - 5, 10, { f: B, w, al: "c" });
     for (const [cx, cy, sx, sy] of [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + h, -1, 1], [x + w, y + h, 1, 1]]) { const o = q.light ? 15 : 4; g.line(cx + sx * o, cy, cx + sx * (o + 9), cy, DIE, 0.5); g.line(cx, cy + sy * o, cx, cy + sy * (o + 9), DIE, 0.5); }
     g.arrow(x, y + h + 28, x + w, y + h + 28); g.text(`${dec(q.widthIn)} IN`, x, y + h + 33, 8, { f: B, c: RED, w, al: "c" });
     g.arrow(x + w + 28, y, x + w + 28, y + h); g.text(`${dec(q.heightIn)} IN`, x + w + 34, y + h / 2 - 4, 8, { f: B, c: RED });
-    g.text(`TECHNIQUE: ${upper(q.method)}     COLOUR: ${upper(q.colours)}     FILE: ${upper(q.fileName).slice(0, 60)}, ${vector ? "VECTOR" : "RASTER"}`, 8, H - 54, 7.5, { w: W - 16, one: true });
+    g.text(`TECHNIQUE: ${upper(q.method)}     COLOUR: ${upper(q.colours)}     FILE: ${upper(q.fileName).slice(0, 60)}, ${vector ? "VECTOR" : "PREVIEW ONLY"}`, 8, H - 54, 7.5, { w: W - 16, one: true });
   }
 
   // 4. CONSTRUCTION, called out on the mockup
@@ -183,7 +195,11 @@ export async function drawTechPack(d: PackInput): Promise<Uint8Array> {
 
   // 5. SIZE CHART, numbers only
   const poms = d.spec.sizeChart.poms;
-  if (poms.length) {
+  if (!poms.length) {
+    const g = page("SIZE CHART");
+    g.text("MEASUREMENTS PENDING / DO NOT CUT",30,140,13,{f:B,c:RUST});
+    g.text("CONFIRM THE FACTORY MEASUREMENTS AND TOLERANCES IN INCHES.",30,175,9);
+  } else {
     const g = page("SIZE CHART"), order = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "ONE"], sizes = order.filter((s) => poms.some((q) => q.bySize[s] !== undefined));
     const x = 30, nameW = 270, tolW = 66, cw = (732 - 34 - nameW - tolW) / sizes.length, rh = Math.min(20, 410 / (poms.length + 1)), y0 = 120;
     g.box(x, y0, 732, rh, { fill: RUST });
@@ -213,35 +229,20 @@ export async function drawTechPack(d: PackInput): Promise<Uint8Array> {
       return [r.component, lining && d.fabric?.liner ? v(d.fabric.liner.replace(/ liner$/i, "")) : v(r.spec), v(r.supplier), r === shell && /\d/.test(d.fabric?.weight ?? "") ? v(d.fabric!.weight!.replace(/(\d)\s*(oz|gsm)/i, "$1 $2")) : v(r.weight), comp ? fibres(comp) : lining && d.fabric?.liner && !d.fabric.liner.toUpperCase().includes(r.composition.split(" ").pop()!.slice(0, 4)) && !/mesh/i.test(d.fabric.liner) ? "TBC" : v(r.composition), colour(r.color)];
     }));
     table("TRIMS", ["DESCRIPTION", "SUPPLIER", "SIZE", "QTY", "COLOUR"], d.spec.bom.filter((r) => r.group === "trim").map((r) => [r.component, v(r.spec), v(r.supplier), v(r.size), v(r.qty), v(r.color)]));
-    const L = d.spec.labelsPackaging, cut = (s: string) => { const [a, ...b] = s.split(","); return [a, b.join(",").trim()]; };
-    const row = (n: string, s: string, how: string) => { const [a, b] = cut(s); const m = b.match(/^(.*?(?:in|folds|flat|board)(?:, [\d.]+ in flat)?)(?:, (.*))?$/i); return [n, v(a), "TBC", v(m?.[1] ?? b), v(m?.[2] ?? (n === "HANGTAG" ? "ATTACHED TO GARMENT" : "ONE PER UNIT")), how]; };
-    table("LABELS + PACKING", ["DESCRIPTION", "SUPPLIER", "SIZE", "PLACEMENT", "APPLICATION"], [
-      ...(L.mainLabel ? [row("MAIN LABEL", L.mainLabel, "SEWN")] : []), row("CARE LABEL", L.careLabel, "SEWN"),
-      ["HANGTAG", "RIGID BOARD, 1.5 MM", "TBC", "2.5 X 5 IN", "ONE PER UNIT", "TBC"], ["POLYBAG", v(L.polybag.split(",")[0]), "TBC", "TBC", "ONE PER UNIT", v(L.polybag.split(",")[1])]]);
   }
 
-  // 7. LABELS at 1:1
+  // Never infer country of origin, care instructions, label dies or suppliers.
   {
-    const g = page("LABELS"), mini = !d.spec.labelsPackaging.mainLabel, fibre = (d.spec.fibreContent ?? []).map(upper);
-    const content = d.fabric?.composition && fibre.length === 1 ? [fibres(d.fabric.composition)] : fibre;
-    const flat = (mini ? 4.5 : 6) * IN, tall = (mini ? 1 : 1.5) * IN, sa = 0.25 * IN, x = (792 - flat) / 2, y = mini ? 240 : 340; // drawn flat, on its side
-    g.text("ALL LABELS AT 1:1", 8, 118, 8, { f: B });
-    if (!mini) {
-      const mx = (792 - 2.5 * IN) / 2, my = 160; g.box(mx, my, 2.5 * IN, IN, { stroke: DIE, t: 0.6 }); for (const q of [0.25, 2.25]) g.line(mx + q * IN, my, mx + q * IN, my + IN, DIE, 0.5, [3, 2]);
-      g.text(upper(d.brand), mx + 0.35 * IN, my + 28, 14, { f: B, w: 1.8 * IN, al: "c", one: true });
-      g.arrow(mx + 0.25 * IN, my + IN + 14, mx + 2.25 * IN, my + IN + 14); g.text("2 IN FINISHED, 1/4 IN END FOLDS", mx, my + IN + 19, 7, { f: B, c: RED, w: 2.5 * IN, al: "c" });
-      g.arrow(mx - 12, my, mx - 12, my + IN); g.text("1 IN", mx - 40, my + 32, 7, { f: B, c: RED });
-      g.text("MAIN LABEL", mx, my - 22, 8, { f: B });
+    const g = page("LABELS + PACKING"), l = d.spec.labelsPackaging;
+    g.text(l._assumed ? "DRAFT / CONFIRM BEFORE PRODUCTION" : "LABELS AND PACKAGING", 30, 130, 12, { f:B, c:RUST });
+    const rows = [["MAIN LABEL", l.mainLabel],["SIZE LABEL", l.sizeLabel],["CARE LABEL", l.careLabel],
+      ["HANGTAG",l.hangTag],["FOLD",l.fold],["POLYBAG",l.polybag]];
+    if (d.wovenLabel) rows.push(["WOVEN LABEL", "ORDERED / CONFIRM ARTWORK AND PLACEMENT"]);
+    let y = 173;
+    for (const [name,value] of rows) {
+      g.text(name,30,y,9,{f:B});
+      y += Math.max(43,g.text(upper(value?.trim() || "PENDING CONFIRMATION"),195,y,9,{w:540})+12);
     }
-    g.box(x, y, flat, tall, { stroke: DIE, t: 0.6 }); g.line(x + flat / 2, y, x + flat / 2, y + tall, DIE, 0.5, [3, 2]);
-    for (const q of [sa, flat - sa]) g.line(x + q, y, x + q, y + tall, DIE, 0.5, [3, 2]);
-    g.text("CARE LABEL", x, y - 18, 8, { f: B });
-    const fs = mini ? 6 : 8, half = flat / 2 - sa - 14;
-    g.text([d.spec.sizeChart.baseSize === "ONE" ? "ONE SIZE" : `SIZE ${d.spec.sizeChart.baseSize}`, ...content, "MADE IN CHINA"].join("\n"), x + sa + 8, y + 12, fs, { f: B, w: half, lh: fs * 1.7 });
-    g.text("CARE INSTRUCTIONS: TBC", x + flat / 2 + 8, y + 12, fs, { w: half, lh: fs * 1.6 });
-    g.arrow(x, y + tall + 14, x + flat, y + tall + 14); g.text(`${dec(flat / IN)} IN FLAT, CENTRE FOLD, 1/4 IN SEAM ALLOWANCE EACH END`, x, y + tall + 19, 7, { f: B, c: RED, w: flat, al: "c" });
-    g.arrow(x - 12, y, x - 12, y + tall); g.text(`${dec(tall / IN)} IN`, x - 52, y + tall / 2 - 4, 7, { f: B, c: RED });
-    if (d.spec.sizeChart.baseSize !== "ONE") g.text("SIZE LINE PRINTS PER SIZE", x, y + tall + 34, 7);
   }
   return pdf.save();
 }

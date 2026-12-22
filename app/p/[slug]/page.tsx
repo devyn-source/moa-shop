@@ -7,6 +7,7 @@ import { BoxBuilder } from "@/components/BoxBuilder";
 import { currency } from "@/lib/pricing";
 import { getProductBySlug, getProducts } from "@/lib/store";
 import { getModelUrl } from "@/lib/pattern-files";
+import { studioStyle, fabricUrl } from "@/lib/studio3d";
 import { getPlate } from "@/lib/plates-server";
 import plateIndexJson from "@/lib/plates.generated.json";
 import type { PlateManifest } from "@/lib/plates";
@@ -123,11 +124,15 @@ export default async function ProductPage({
 
       {(() => {
         // Start the mockup download with the HTML, before any script runs.
-        const m = plateIndex[product.slug];
+        const m = plateIndex[product.slug], scene = studioStyle(product.slug);
+        if (scene) return <>
+          <link rel="preload" as="fetch" href={scene.model} crossOrigin="anonymous" fetchPriority="high" />
+          {[fabricUrl(scene.fabric),scene.detail.url,scene.trimMask].map(src=>src ? <link key={src} rel="preload" as="image" href={src} crossOrigin="anonymous" /> : null)}
+        </>;
         return m && m.views?.front ? <link rel="preload" as="image" href={`/plates/${product.slug}/front.webp${m.v ? `?v=${m.v}` : ""}`} fetchPriority="high" /> : null;
       })()}
       {await (async () => {
-        // Plate styles never need the 3D model: skip that storage lookup entirely.
+        // Studio models are deployed with the shop and need no storage lookup.
         const plate = await getPlate(product.slug, { preview: plates === "preview" });
         return <PdpConfigurator key={`${product.id}:${edit ?? "new"}`} cartLineId={edit} product={product} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} />;
       })()}

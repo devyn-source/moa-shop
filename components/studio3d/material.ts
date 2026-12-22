@@ -10,6 +10,7 @@ const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0
 export type GarmentUniforms = ReturnType<typeof garmentUniforms>;
 export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
   return {
+    uDrape: { value: s.hang ? (s.fabric === "nylon" ? 1.18 : s.fabric === "canvas" ? 0.91 : s.fabric === "fleece" ? 0.72 : 0.84) : 0 },
     uFabric: { value: fabric }, uTile: { value: s.tileIn }, uRelief: { value: s.relief }, uHeather: { value: 0 },
     uDetail: { value: blank() as THREE.Texture }, uBox: { value: new THREE.Vector4(1, 0, 1, 0) }, // sewing detail map: half width, bottom, top (in), on
     uTrimMask: { value: blank() as THREE.Texture }, uTrimColor: { value: new THREE.Color() }, uTrimOn: { value: 0 }, // corduroy collar
@@ -29,7 +30,7 @@ vData = aData; vPrint = uv; vObj = position; vObjN = normal;
 
 const FRAG_HEAD = /* glsl */ `
 varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
-uniform sampler2D uFabric, uTrimMask, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uTile, uRelief, uHeather, uGuide, uTrimOn;
+uniform sampler2D uFabric, uTrimMask, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uDrape, uTile, uRelief, uHeather, uGuide, uTrimOn;
 uniform sampler2D uArt[${MAX_ART}]; uniform sampler2D uMask[${MAX_ART}];
 uniform vec4 uRect[${MAX_ART}]; uniform vec4 uMeta[${MAX_ART}];
 float gHeight; float gInk; float gRough; float gClothMix; vec3 gWeave; vec3 gSew;
@@ -39,6 +40,28 @@ float vnoise(vec3 p) {
   vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
              mix(mix(h31(i + vec3(0,0,1)), h31(i + vec3(1,0,1)), f.x), mix(h31(i + vec3(0,1,1)), h31(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// Slope of a finite crease in cloth space. Use a soft raised lip and a
+// tighter trough with tapered ends. Neither the mesh nor the print UVs move.
+vec2 crease(vec2 p, vec2 origin, vec2 axis, vec2 size, float strength) {
+  vec2 d = p - origin, across = vec2(-axis.y, axis.x);
+  float x = dot(d,axis)/size.x;
+  float y = dot(d,across)/size.y + .42*x*x;
+  return across * (strength * y * exp(-x*x - y*y));
+}
+vec2 tension(vec3 p) {
+  float side = sign(p.x);
+  vec2 q = vec2(abs(p.x), p.y);
+  float bias = side * .35 + p.z * .055;
+  q.y += bias;
+  // A compressed elbow, pull from the armhole, and cloth gathering at the welt.
+  vec2 f = crease(q,vec2(12.8,8.6),vec2(.80,.6),vec2(2.7,.45),.62)
+         + crease(q,vec2(13.3,7.25),vec2(.95,.31),vec2(2.35,.51),-.32)
+         + crease(q,vec2(8.05,15.4),vec2(.78,-.63),vec2(3.17,.65),.37)
+         + crease(q,vec2(7.3,3.25),vec2(.93,.37),vec2(3.95,.56),.39)
+         + crease(q,vec2(6.4,2.3),vec2(.99,.14),vec2(3.1,.39),-.28)
+         + crease(q,vec2(4.8,12.75),vec2(.21,.978),vec2(7.7,1.16),.22);
+  return f * vec2(side,1.) * smoothstep(.25,2.,q.x);
 }
 vec2 artUv(int i, vec4 r, vec4 m) {
   vec2 q = vec2(vPrint.x - r.x, vPrint.y - (r.y + r.w * .5));
@@ -54,11 +77,11 @@ vec3 bump(vec3 pos, vec3 n, vec2 dH, float face) {
 }
 // One thread layer: satin rows on a slant with staggered ends.
 float threads(vec2 q, out float tone) {
-  const float D = 42.; float a = .62; q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
+  const float D = 42.; float a = .62 + .12*sin(q.x*3.5); q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
   float row = floor(q.y * D); float f = fract(q.y * D) - .5; float seg = fract(q.x * 5.5 + mod(row, 4.) * .27);
   tone = h31(vec3(row, floor(q.x * 5.5 + mod(row, 4.) * .27), 3.)) - .5;
   float fade = 1. - smoothstep(.35, .9, fwidth(q.y * D));
-  return sqrt(max(0., 1. - 4. * f * f)) * (.72 + .28 * smoothstep(0., .08, seg) * smoothstep(1., .92, seg)) * fade + .6 * (1. - fade);
+  return sqrt(max(0., 1. - 4. * f * f)) * (.72 + .28 * smoothstep(0., .08, seg) * (1. - smoothstep(.92, 1., seg))) * fade + .6 * (1. - fade);
 }
 `;
 
@@ -68,20 +91,26 @@ const FRAG_COLOR = /* glsl */ `
   vec3 bw = pow(abs(normalize(vObjN)), vec3(5.)); bw /= bw.x + bw.y + bw.z;
   vec4 tx = texture2D(uFabric, vObj.zy / uTile), ty = texture2D(uFabric, vObj.xz / uTile), tz = texture2D(uFabric, vObj.xy / uTile);
   vec4 cloth = tx * bw.x + ty * bw.y + tz * bw.z;
-  vec3 sgn = sign(vObjN);
+
   gWeave = vec3(0., tx.y - .5, (tx.x - .5)) * bw.x + vec3(ty.x - .5, 0., ty.y - .5) * bw.y + vec3(tz.x - .5, tz.y - .5, 0.) * bw.z;
   float slub = vnoise(vObj * vec3(1.6, 3.4, 1.6)) * .6 + vnoise(vObj * vec3(7., 11., 7.)) * .4 - .5; // yarn irregularity you see from a step back
-  float tone = 1. + (cloth.a - .5) * .22 + (cloth.b - .5) * .20 + slub * .07;
+  // Resolve individual yarns up close. At catalogue distance retain the
+  // lower-frequency dye and nap variation instead of aliasing the weave.
+  float footprint = max(length(dFdx(vObj)), length(dFdy(vObj)));
+  float yarn = vnoise(vObj * vec3(3.5, 31., 4.) + 14.) - .5;
+  float dry = (cloth.a - .5) * .41 + (cloth.b - .5) * .36;
+  float tone = 1. + dry + slub * .123 + yarn * .145 * (1. - smoothstep(.024,.105,footprint));
 
   // sewing: seams, thread, rib, zip tape and knit loops, traced in inches front and back
   vec2 dq = vec2((vObj.x + uBox.x) / (4. * uBox.x), (vObj.y - uBox.y) / (uBox.z - uBox.y));
   vec3 sew = textureGrad(uDetail, dq + vec2(vObjN.z < 0. ? .5 : 0., 0.), dFdx(dq), dFdy(dq)).rgb - .5;
   float sewOn = uBox.w * smoothstep(.08, .32, abs(normalize(vObjN).z));
-  gSew = vec3(sew.xy * 2. * sewOn, 0.); tone *= 1. + sew.z * 1.1 * sewOn;
+  gSew = vec3(sew.xy * 2.8 * sewOn, 0.); tone *= 1. + sew.z * 1.42 * sewOn;
+  if (uDrape > 0.) gSew.xy += tension(vObj) * uDrape * smoothstep(.17,.75,abs(vObjN.z));
 
   // heather: light and dark fibres twisted together
   vec3 fq = vec3(vObj.x + vObj.y * .10, vObj.y, vObj.z);
-  float fib = vnoise(fq * vec3(24., 5., 24.)) * .40 + vnoise(fq * vec3(52., 13., 52.) + 7.) * .35 + vnoise(fq * vec3(8., 2.6, 8.) + 3.) * .25;
+  float fib = .5; if (uHeather > .5) fib = vnoise(fq * vec3(24., 5., 24.)) * .40 + vnoise(fq * vec3(52., 13., 52.) + 7.) * .35 + vnoise(fq * vec3(8., 2.6, 8.) + 3.) * .25;
   vec3 dyed = diffuseColor.rgb;
   // corduroy: vertical wales, eight to the inch
   float tw = vObj.x > -8. && vObj.x < 8. && vObj.y > 20.5 ? (vObj.z > 0. ? textureLod(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.), 0.).r : textureLod(uTrimMask, vec2((vObj.x + 8.) / 16., (vObj.y - 20.5) / 10.), 0.).g) : 0.;
@@ -90,15 +119,15 @@ const FRAG_COLOR = /* glsl */ `
   vec3 base = dyed * tone;
   base *= mix(1., mix(.62, 1.20, smoothstep(.30, .66, fib)), uHeather);
 
-  gHeight = wale * .022 * cord * wf; gInk = 0.; gRough = roughness; gClothMix = 1.;
+  gHeight = wale * .022 * cord * wf; gInk = 0.; gRough = clamp(roughness + dry * .12 + slub * .08, .42, .99); gClothMix = 1.;
   float ring = 0.; vec3 ringCol = vec3(.69, .28, .19);
   // The outline skips cloth where the print coordinates jump (seams and folds).
 #define LAYER(I) { vec4 r = uRect[I], m = uMeta[I]; float on = sideOf(m.x); vec2 p = artUv(I, r, m); \\
     vec4 mk = texture2D(uMask[I], p); vec3 art = texture2D(uArt[I], p).rgb; float in01 = inside(p) * on; float a = mk.r * in01; float soft = mk.g * in01; \\
     if (m.x > .5) { \\
-      float lift = 0., rough = .78, keep = .5; vec3 c = art; \\
-      if (m.y < .5) { c *= 1. + (cloth.b - .5) * .13 + slub * .03; lift = .004 * a; } \\
-      else if (m.y < 1.5) { float tn; float th = threads(p * r.zw, tn); c *= (.80 + .27 * th) * (1. + tn * .10); lift = a * (.020 + .012 * th) + soft * .030; rough = .46; keep = 0.; } \\
+      float lift = 0., rough = .70, keep = .73; vec3 c = art; \\
+      if (m.y < .5) { c *= 1. + dry * .52 + slub * .06; lift = .003 * a; } \\
+      else if (m.y < 1.5) { float tn; float th = threads(p * r.zw, tn); c *= (.72 + .40 * th) * (1. + tn * .15); lift = a * (.020 + .012 * th) + soft * .030; rough = .38; keep = .12;; } \\
       else { lift = smoothstep(.0, .95, soft) * .075; rough = .40; keep = 0.; } \\
       float shade = (m.y < .5 ? 0. : .42) * clamp(soft * 1.6 - a, 0., 1.); base *= 1. - shade; \\
       base = mix(base, c, a * (m.y < .5 ? .965 : 1.)); gInk = max(gInk, a); gHeight += lift; gRough = mix(gRough, rough, a); gClothMix = min(gClothMix, mix(1., keep, a)); \\
@@ -113,7 +142,7 @@ const FRAG_COLOR = /* glsl */ `
   LAYER(1)
   if (uGuide > .5) { float w = fwidth(vPrint.x); float line = (1. - smoothstep(.6, 1.3, abs(vPrint.x) / w)) * step(.5, fract(vPrint.y * 1.6)) * sideOf(uGuide) * step(abs(vObj.x), 1.5) * step(w, 2.5 * max(length(dFdx(vObj)), length(dFdy(vObj)))); ring = max(ring, line * .85); }
 
-  float ao = vData.r; ao = mix(.10, 1., pow(ao, .85));
+  float ao = vData.r; ao = mix(.065, 1., pow(ao, 1.18));
   diffuseColor.rgb = base * mix(ao, 1., .12 * gInk);
   gOutline = vec4(ringCol, ring);
 }
@@ -121,6 +150,7 @@ const FRAG_COLOR = /* glsl */ `
 
 export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle) {
   const m = new THREE.MeshPhysicalMaterial({ color: "#cccccc", roughness: s.roughness, metalness: 0, side: THREE.DoubleSide, sheen: s.sheen, sheenRoughness: 0.55, specularIntensity: s.fabric === "nylon" ? 0.7 : 0.35 });
+  m.userData.cloth = uniforms;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${VERT_HEAD}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_BODY}`);
@@ -132,8 +162,8 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
       .replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing ? 1.0 : - 1.0", "dot(normalize(vNormal), normalize(vViewPosition)) < -.22 ? - 1.0 : 1.0"))
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = gRough;")
       .replace("#include <normal_fragment_maps>", /* glsl */ `
-        float near1 = 1. - smoothstep(.25, 1.1, fwidth(vObj.x + vObj.y + vObj.z) / uTile * 6.);
-        normal = normalize(normal + (mat3(viewMatrix) * gWeave) * uRelief * gClothMix * mix(.35, 1.6, near1));
+        float near1 = 1. - smoothstep(.09, .26, max(length(dFdx(vObj)),length(dFdy(vObj))) / uTile);
+        normal = normalize(normal + (mat3(viewMatrix) * gWeave) * uRelief * gClothMix * mix(.75, 2.1, near1));
         vec3 sewV = mat3(viewMatrix) * gSew; normal = normalize(normal - (sewV - normal * dot(sewV, normal)) * mix(.45, 1., gClothMix));
         normal = bump(-vViewPosition, normal, vec2(dFdx(gHeight), dFdy(gHeight)), faceDirection);`)
       .replace("#include <opaque_fragment>", `outgoingLight = mix(outgoingLight, gOutline.rgb, gOutline.a);\n#include <opaque_fragment>`);

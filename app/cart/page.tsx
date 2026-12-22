@@ -168,7 +168,7 @@ export default function CartPage() {
               <div className="price-total-big" style={{ marginTop: 14 }}>
                 <span className="from-label">Order total</span>
                 <span className="price-total-num">{currency(total)}</span>
-                <span className="price-total-sub">Before tax and paid at checkout</span>
+                <span className="price-total-sub">Before tax. Sign in at checkout to review proofs and track delivery.</span>
               </div>
               <Link href="/checkout" className="button button--lg button--full" style={{ marginTop: 12 }}>
                 Checkout

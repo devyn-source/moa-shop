@@ -15,6 +15,7 @@ export type PlateView = "front" | "back";
 export type Plate2DView = { w: number; h: number; hpsY: number; cfX: number; pxPerIn: number };
 export type PlateManifest = {
   kind?: "2d";
+  card?: string; lead?: string;
   v?: string; // content hash: cache-busting for long-lived CDN caching
   views?: Partial<Record<PlateView, Plate2DView>>;
   style: string;
@@ -34,6 +35,8 @@ export type PlatePlacement = {
   artUrl: string;
   fileUrl?: string;
   fileName?: string;
+  pantones?: import("./pantones").PmsColor[];
+  aspect?: number;
   pixelWidth?: number;
   pixelHeight?: number;
   isVector?: boolean;
@@ -168,7 +171,7 @@ export function mmToPx(cv: Coverage, u: number, v: number): [number, number] | n
   return null;
 }
 
-export type PrintCheck = { ok: boolean; reason?: string };
+export type PrintCheck = { ok: boolean; reason?: string; fitWidth?: number };
 
 // Is the whole art rectangle inside the printable area? If not, say which way and how far.
 export function checkPrintable(cv: Coverage, r: { u0: number; vTop: number; w: number; h: number }, clearanceIn: number): PrintCheck {

@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { isAdminRequest, clerkEmail, emailIsAdmin } from "@/lib/admin-auth";
 import { staffService } from "@/lib/express-staff";
-import { withRouting } from "@/lib/handoff";
+import { withRouting, routingFor } from "@/lib/handoff";
 
 export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
@@ -22,5 +22,21 @@ export async function POST(req: Request) {
   let body;
   try { body = JSON.parse(raw); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
   if (!body || !["proof", "fulfillment"].includes(body.kind) || typeof body.number !== "string" || !/^EXP-[A-Za-z0-9-]{1,75}$/.test(body.number)) return Response.json({ error: "Invalid staff action" }, { status: 400 });
+  if (body.kind === "fulfillment" && body.change?.action === "prepare") {
+    const current = await staffService(body.number);
+    if (!current.ok) return current;
+    const {order} = await current.json() as {order: import("@/app/admin/fulfillment/types").StaffOrder};
+    if (!order?.approved || !order.paid || order.cancelled || order.fulfillment || !order.lines.length || order.number !== body.number)
+      return Response.json({error:"Refresh the order and check payment and proof status."},{status:409});
+    const routes = await routingFor(order.lines);
+    const factories: Record<string,string> = {};
+    for (const line of order.lines) {
+      const route = routes[line.ref];
+      if (!line.sku_id || !route?.ready || body.change.factories?.[line.sku_id] !== route.factory)
+        return Response.json({error:"Confirm the specification and routing for every style first."},{status:409});
+      factories[line.sku_id] = route.factory;
+    }
+    body.change = {action:"prepare",factories};
+  }
   return withRouting(await staffService(undefined, body, actor));
 }

@@ -1,6 +1,7 @@
 // Turns a paid order line (or a sample for a style) into its MOA tech pack.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { scaleVector } from "./art";
 import sharp from "sharp";
 import type { ArtworkPlacement, CatalogProduct, ShopOrder } from "../types";
 import { getCatalogSpec } from "../garment-spec-store";
@@ -11,7 +12,8 @@ import { presetsFor } from "../presets";
 import { drawTechPack, type PackGraphic } from "./pdf";
 import { plateFor, renderMockup, type MockArt } from "./mockup";
 
-export type TechPack = { pdf: Uint8Array; fileName: string; locked: boolean; toConfirm: number };
+export type PackFile = { placement?: number; fileName: string; pdf: Uint8Array };
+export type TechPack = { artworks: PackFile[]; blockers: string[]; pdf: Uint8Array; fileName: string; locked: boolean; toConfirm: number };
 const STORAGE = new URL(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "https://invalid.local").origin;
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
 const MAX = 25 * 1024 * 1024;
@@ -46,31 +48,61 @@ async function isLight(b: Buffer | null): Promise<boolean> {
 }
 
 type Side = { placement: ArtworkPlacement; original: Buffer | null; preview: Buffer | null };
-async function pack(product: CatalogProduct, o: { variantId: string; fabricOptionId?: string; number: string; brand: string; quantity: number; date: string }, sides: Side[]): Promise<TechPack> {
+async function pack(product: CatalogProduct, o: { variantId: string; fabricOptionId?: string; number: string; brand: string; quantity: number; date: string; sizes?: Record<string,number>; wovenLabel?: boolean; mockupUrls?: ShopOrder["mockupUrls"] }, sides: Side[]): Promise<TechPack> {
   const spec = await getCatalogSpec(product.slug), plate = plateFor(product.slug);
   if (!spec || !plate) throw new Error("This style has no specification yet");
-  const variant = product.variants.find((v) => v.id === o.variantId) ?? product.variants[0];
-  const fabric = product.fabricOptions?.find((f) => f.id === o.fabricOptionId) ?? product.fabricOptions?.[0] ?? null;
+  const variant = product.variants.find(v => v.id === o.variantId);
+  if (!variant) throw Error("The ordered colour is unavailable");
+  const fabric = product.fabricOptions?.find(f => f.id === o.fabricOptionId) ?? null;
+  const blockers: string[] = [], artworks: PackFile[] = [];
+  if (!isPassportLocked(spec)) blockers.push("Style measurements, construction or materials need approval");
+  if (!variant.colorTcx || /TBC|TBD/.test(variant.colorTcx)) blockers.push("Confirm garment Pantone");
+  if (product.fabricOptions?.length && !fabric) blockers.push("Confirm fabric");
+  if (!sides.length) blockers.push("Missing artwork");
+  if (o.wovenLabel) blockers.push("Confirm woven label artwork and placement");
+  if (!routeFactory(product.slug,o.quantity)) blockers.push("Confirm factory");
+  const run = Object.entries(o.sizes ?? {}).filter(([,n])=>n>0);
+  if (run.reduce((n,[,v])=>n+v,0)!==o.quantity || run.some(([k,v])=>!Number.isInteger(v) || !product.sizes.includes(k) || spec.sizeChart.poms.some(p=>!Number.isFinite(p.bySize[k]))))
+    blockers.push("Confirm order size run and grading");
   const graphics: PackGraphic[] = [], arts: Record<"front" | "back", MockArt[]> = { front: [], back: [] };
   for (const { placement: p, original, preview } of sides) {
     const s = p.spec3d; if (!s) throw new Error(`${p.zoneLabel || "A placement"} has no saved measurements`);
     const file = await asFile(original), raster = preview ?? (file && file.type !== "pdf" ? file.bytes : null);
-    graphics.push({ name: p.zoneLabel || p.zoneId, view: p.view, method: p.method || "TBC", colours: p.pantones?.length ? p.pantones.map((x) => x.code).join(", ") : "As artwork file", fileName: p.artworkFileName || "artwork", widthIn: s.widthIn, heightIn: s.heightIn, belowHpsIn: s.belowHpsIn, fromCenterIn: s.fromCenterIn, rotDeg: p.art?.r, file, light: await isLight(raster) });
+    const label = p.zoneLabel || p.zoneId;
+    if (!p.pantones?.length) blockers.push(label + " needs Pantones");
+    if (!p.method || ![s.widthIn,s.heightIn,s.fromCenterIn,s.belowHpsIn].every(Number.isFinite)) blockers.push(label + " needs a measured placement");
+    let vector = false;
+    try {
+      if (!original || file?.type !== "pdf") throw Error("Supply outlined vector artwork");
+      const pdf = await scaleVector(original, s.widthIn, s.heightIn);
+      artworks.push({ placement:graphics.length, fileName: `${o.number}-${p.view}-${graphics.length+1}.pdf`, pdf });
+      vector = true;
+    } catch (error) {
+      blockers.push(label + " / " + (error instanceof Error ? error.message : "Check vector source"));
+    }
+    graphics.push({ vector, name: p.zoneLabel || p.zoneId, view: p.view, method: p.method || "TBC", colours: p.pantones?.length ? p.pantones.map((x) => x.code).join(", ") : "Confirm Pantones", fileName: p.artworkFileName || "artwork", widthIn: s.widthIn, heightIn: s.heightIn, belowHpsIn: s.belowHpsIn, fromCenterIn: s.fromCenterIn, rotDeg: p.art?.r, file: vector || file?.type !== "pdf" ? file : await asFile(preview), light: await isLight(raster) });
     if (raster) arts[p.view].push({ image: raster, widthIn: s.widthIn, heightIn: s.heightIn, belowHpsIn: s.belowHpsIn, fromCenterIn: s.fromCenterIn, rotDeg: p.art?.r });
   }
   const heather = /heather/i.test(variant.colorLabel);
   const draw = (v: "front" | "back", a: MockArt[]) => renderMockup(product.slug, v, variant.colorHex, heather, a);
   const [front, back, blankFront, blankBack] = await Promise.all([draw("front", arts.front), draw("back", arts.back), draw("front", []), draw("back", [])]);
-  const locked = isPassportLocked(spec), burden = reviewBurden(spec), sizes = product.sizes ?? [];
+  const covers: Partial<Record<"front" | "back", Buffer>> = {};
+  for (const side of ["front","back"] as const) {
+    const bytes = await load(o.mockupUrls?.[side]);
+    if (bytes) covers[side] = await sharp(bytes).flatten({background:"#ffffff"}).jpeg({quality:95}).toBuffer();
+    else if (arts[side].length) blockers.push("Missing reviewed 3D view / " + side);
+  }
+  const locked = !blockers.length, burden = reviewBurden(spec), sizes = product.sizes ?? [];
   // the chart lists only the sizes the shop sells
   const sold = new Set(sizes), poms = spec.sizeChart.poms.map((q) => ({ ...q, bySize: Object.fromEntries(Object.entries(q.bySize).filter(([z]) => sold.has(z))) }));
   const pdf = await drawTechPack({
+    covers, wovenLabel:o.wovenLabel, sizeRun: o.sizes ? [o.quantity + " PCS", ...sizes.filter(k=>o.sizes![k]>0).map(k=>k+" "+o.sizes![k])].join("    /    ") : "SAMPLE",
     spec: { ...spec, sizeChart: { ...spec.sizeChart, poms } }, sizeRange: sizes.length > 1 ? `${sizes[0]} - ${sizes[sizes.length - 1]}` : "ONE SIZE", date: o.date,
     vendor: routeFactory(product.slug, o.quantity)?.factory.short ?? "TBC", projectNumber: o.number, brand: o.brand, stage: locked ? "BULK" : "DRAFT",
     colour: { name: variant.colorLabel, tcx: variant.colorTcx ?? "", hex: variant.colorHex }, fabric,
     mockups: { ...(front ? { front } : {}), ...(back ? { back } : {}) }, blanks: { ...(blankFront ? { front: blankFront } : {}), ...(blankBack ? { back: blankBack } : {}) }, graphics,
   });
-  return { pdf, fileName: `MOA Tech Pack - ${spec.styleName} - ${o.number}.pdf`.replace(/[^\w .-]/g, ""), locked, toConfirm: burden.assumed + burden.questions };
+  return { artworks, blockers, pdf, fileName: `MOA Tech Pack - ${spec.styleName} - ${o.number}.pdf`.replace(/[^\w .-]/g, ""), locked, toConfirm: burden.assumed + burden.questions + blockers.length };
 }
 
 export async function techPackForOrder(order: ShopOrder): Promise<TechPack> {
@@ -81,7 +113,7 @@ export async function techPackForOrder(order: ShopOrder): Promise<TechPack> {
     const [original, preview] = await Promise.all([load(placement.artworkFileUrl ?? (i === 0 ? order.artworkFileUrl : undefined)), load(placement.artworkPreviewUrl)]);
     return { placement, original, preview };
   }));
-  return pack(product, { variantId: order.variantId, fabricOptionId: order.fabricOptionId, number: order.orderNumber, brand: order.companyName, quantity: order.quantity, date: today() }, sides);
+  return pack(product, { variantId: order.variantId, fabricOptionId: order.fabricOptionId, number: order.orderNumber, brand: order.companyName, quantity: order.quantity, sizes:order.sizeBreakdown, wovenLabel:order.wovenLabel, mockupUrls:order.mockupUrls, date: new Date(order.createdAt).toLocaleDateString("en-CA",{timeZone:"America/Los_Angeles"}) }, sides);
 }
 
 // A blank-order example of a style's pack, with the MOA logo in its standard placements.

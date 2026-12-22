@@ -427,3 +427,19 @@ body:has(.pdpx-bottombar) .ft { padding-bottom: calc(var(--bar) + 28px); }
 .pdpx-area-opt.is-on, .pdpx-area-opt:hover { outline: 0; border: 0; box-shadow: none; background: none; }
 .pdpx-bb-dot { flex: none; margin: 2px 8px 2px 2px; box-shadow: none; outline: 1.5px solid #fff; outline-offset: 0; overflow: visible; }
 .pdpx-bb-cell strong { overflow: visible; }
+.studio-retry { position:absolute; inset:0; display:grid; place-content:center; gap:18px; text-align:center; padding:24px; z-index:3; color:black; }
+.studio-retry button { background:black; color:white; padding:16px; font:inherit; text-transform:uppercase; }
+
+.express-reorder { display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+.express-reorder .ol-card { flex:1 1 300px; }
+.pdpx-bb-cta { white-space:normal; line-height:1.2; }
+
+.pdpx-pms { margin: 14px 0; font-size: 12px; font-weight: 600; }
+.pdpx-pms summary { cursor: pointer; padding: 10px 0; }
+.pdpx-pms > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+.pdpx-pms button { appearance: none; border: none; cursor: pointer; color: inherit; background: transparent; padding: 4px 2px; display: flex; align-items: center; gap: 5px; min-height: 44px; font: inherit; font-size: 11px; }
+.pdpx-pms button[aria-pressed=true] { color: var(--color-terracotta); }
+.pdpx-pms i { display: block; height: 19px; width: 19px; border-radius: 50%; }
+.studio-loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.studio-loading div { position: absolute; inset: 0; background: center/contain no-repeat; }
+.studio-loading span { position: absolute; bottom: 12%; background: #eeeae3; padding: 8px 12px; font-weight: 600; font-size: 11px; }

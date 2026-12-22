@@ -22,6 +22,10 @@ function pdf(pages = 1) {
 }
 
 describe("artwork preview preparation", () => {
+  it("rejects an invisible upload before storage", async () => {
+    const input = await sharp({create:{width:600,height:600,channels:4,background:"#0000"}}).png().toBuffer();
+    await expect(prepareArtworkPreview(input,"image/png")).rejects.toThrow("fully transparent");
+  });
   it("renders a PDF without discarding its transparent background", async () => {
     const preview = await prepareArtworkPreview(pdf(), "application/pdf");
     expect(preview.vector).toBe(true);

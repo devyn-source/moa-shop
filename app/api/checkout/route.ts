@@ -1,4 +1,6 @@
-import plateIndex from "@/lib/plates.generated.json";
+import { oncePerCart } from "@/lib/checkout-retry";
+import { validateArt } from "@/lib/checkout-art";
+import { getCheckoutCatalog } from "@/lib/store";
 import { checkoutContactSchema } from "@/lib/checkout-contact";
 import { validMockupUrls } from "@/lib/mockup-urls";
 import { NextResponse } from "next/server";
@@ -11,7 +13,7 @@ import { setOrderProof, updateOrderStatus } from "@/lib/store";
 import { calculateOrderPrice, getPriceTier, round2 } from "@/lib/pricing";
 import { isPromoWithinWindow, PR_BOX_PROMO } from "@/lib/promo";
 import { apiError } from "@/lib/errors";
-import { inLaunchScope } from "@/lib/launch";
+import { isLaunchSlug } from "@/lib/launch";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { currentCustomerEmail } from "@/lib/order-access";
 import { assertRehearsalCustomer } from "@/lib/express-payment-mode";
@@ -21,6 +23,7 @@ import type { DecorationMethod, OrderInput, ShopOrder } from "@/lib/types";
 export const runtime = "nodejs";
 
 type CartLine = {
+  reviewedCents?: number;
   mockupUrls?: OrderInput["mockupUrls"];
   productId: string;
   variantId: string;
@@ -58,7 +61,11 @@ type Body = {
   };
 };
 
+// Collapse overlap before the asynchronous coverage checks. The persisted order
+// key below is still authoritative across processes and browser retries.
+const inFlight = new Set<string>();
 export async function POST(request: Request) {
+  let active: string | undefined;
   try {
     if (expressCheckoutEnabled() && process.env.EXPRESS_CHECKOUT_PAUSED === "1") {
       return NextResponse.json({ error: "New orders are temporarily paused. Your cart is saved. Please try again later." }, { status: 503, headers: { "Retry-After": "900" } });
@@ -72,7 +79,7 @@ export async function POST(request: Request) {
     }
     if (items.length > 30) return NextResponse.json({ error: "Please check out with up to 30 items at a time." }, { status: 400 });
     // Artwork IP attestation — the customer must certify they hold the rights.
-    if (!ipAttested) {
+    if (ipAttested !== true) {
       return NextResponse.json({ error: "Please confirm you own or have the rights to use this artwork." }, { status: 400 });
     }
     const parsedContact = checkoutContactSchema.safeParse(rawContact);
@@ -85,26 +92,66 @@ export async function POST(request: Request) {
     if (contact.contactEmail !== email) return NextResponse.json({ error: "Use your signed-in account email so you can review your proof and manage this order." }, { status: 400 });
     assertRehearsalCustomer(email);
 
+    const requestKey = request.headers.get("idempotency-key");
+    if (requestKey && /^[a-f0-9-]{36}$/i.test(requestKey)) {
+      const ticket = email + "/" + requestKey;
+      if (inFlight.has(ticket)) return NextResponse.json({error:"This order is saving. Please wait a moment."},{status:409});
+      active = ticket; inFlight.add(active);
+    }
     // Confirm the paid-order receiver is ready before creating a checkout.
     const express = expressCheckoutEnabled();
     const stripe = express ? null : getStripe();
     if (express) await assertExpressPaymentReady();
 
-    // Express launch scope: only the production-ready styles (plus packaging
-    // add-ons) can be ordered, whatever an old cart still holds.
+    const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN || new URL(request.url).origin;
     if (express) {
-      if (!["United States", "USA", "US"].includes(contact.shipToAddress.country)) return NextResponse.json({ error: "Express delivery is currently available in the United States" }, { status: 400 });
+      if (!["United States","USA","US"].includes(contact.shipToAddress.country)) return NextResponse.json({error:"Delivery is available in the United States."},{status:400});
+      const catalog = await getCheckoutCatalog();
+      const lines: {product: import("@/lib/types").CatalogProduct;input:OrderInput}[] = [];
       for (const item of items) {
-        if (item.bundleId) return NextResponse.json({ error: "PR Box orders are not available in this launch" }, { status: 400 });
-        const product = await getProductById(item.productId);
-        if (product && product.slug in plateIndex && !item.bundleId && !item.mockupUrls) {
-          return NextResponse.json({ error: `Open ${product.displayName} from your cart and save its design before checking out.` }, { status: 400 });
+        const product = catalog.find(p=>p.id===item.productId && isLaunchSlug(p.slug));
+        if (!product || item.bundleId) return NextResponse.json({error:"This style is no longer available. Please check your cart."},{status:400});
+        try {
+          validateCheckoutSelection(product,item);
+          const placements = await validateArt(product,item);
+          const primary = placements[0];
+          const price = calculateOrderPrice(product,item.quantity,item.decorationIds as DecorationMethod[],{placementCount:placements.length,wovenLabel:item.wovenLabel,fabricOptionId:item.fabricOptionId});
+          if (!product.priceTiers.includes(price.tier) || item.quantity < price.tier.minQty || (price.tier.maxQty !== null && item.quantity > price.tier.maxQty) || !Number.isFinite(price.totalUsd) || price.totalUsd<=0 || (item.reviewedCents !== undefined && item.reviewedCents !== Math.round(price.totalUsd*100)))
+            return NextResponse.json({error:"Pricing changed. Open "+product.displayName+" in your cart and review the new total."},{status:409});
+          const notes = (item.artworkNotes || "").replace(/^  Art file: .*$/gm,"").trim();
+          if (notes.length>2000) throw new Error("Shorten the artwork notes to 2,000 characters.");
+          const input: OrderInput = { ...contact, productId: product.id, variantId: item.variantId, quantity:item.quantity,
+            decorationIds:item.decorationIds as DecorationMethod[], fabricOptionId:item.fabricOptionId, wovenLabel:item.wovenLabel,
+            sizeBreakdown:item.sizeBreakdown, artworkFileName:primary.artworkFileName!, artworkFileUrl:primary.artworkFileUrl,
+            artworkPlacement:primary, artworkPlacements:placements, artworkNotes:notes, mockupUrls:item.mockupUrls };
+          lines.push({product,input});
+        } catch (e) {
+          const message = e instanceof Error && !/[/\\]|TypeError|undefined|property|function/.test(e.message) ? e.message : "Open this design and check the artwork.";
+          return NextResponse.json({error:product.displayName + ". " + message},{status:400});
         }
-        if (!product || !inLaunchScope(product)) {
-          return NextResponse.json({ error: `${item.displayName || "One item"} is not available to order right now. Remove it from your cart to continue.` }, { status: 400 });
-        }
-        validateCheckoutSelection(product, item);
       }
+      const key = request.headers.get("idempotency-key");
+      if (!key || !/^[a-f0-9-]{36}$/i.test(key)) return NextResponse.json({error:"Refresh checkout and try again."},{status:400});
+      const payload = JSON.stringify([key, email, lines.map(l=>l.input)]);
+      return await oncePerCart(payload,email,lines.length,origin,async ids=>{
+        const orders: ShopOrder[] = [];
+        try {
+          for (const [i,line] of lines.entries()) orders.push(await createOrder(line.input,{id:ids[i],product:line.product,paid:false}));
+          // Bound concurrency so large carts do not hold thirty full-size images in memory.
+          for (let i=0;i<orders.length;i+=3) {
+            const batch = await Promise.allSettled(orders.slice(i,i+3).map(async order=>{
+              const url = await generateProof(order,origin);
+              if (!url) throw new Error("Proof unavailable");
+              await setOrderProof(order.id,url); order.proofUrl=url;
+            }));
+            if (batch.some(r=>r.status==="rejected")) throw new Error("Proof could not be stored");
+          }
+          return NextResponse.json({url:await beginExpressPayment(orders,origin)});
+        } catch {
+          await Promise.allSettled(orders.map(o=>updateOrderStatus(o.id,"cancelled","Checkout interrupted before payment.")));
+          return NextResponse.json({error:"Checkout could not start. Your cart is saved. Please retry.", resetAttempt:orders.length>0},{status:502});
+        }
+      });
     }
 
     for (const item of items) {
@@ -271,33 +318,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Nothing to check out" }, { status: 400 });
     }
 
-    const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN || new URL(request.url).origin;
-
-    if (express) {
-      // Render each line's mockup now so the customer sees it immediately and
-      // MOA reviews the exact image the customer reviewed on screen.
-      const proofOrigin = process.env.NEXT_PUBLIC_SITE_ORIGIN || origin;
-      for (const c of created) {
-        try {
-          const url = await generateProof(c.order, proofOrigin);
-          if (!url && c.order.mockupUrls) throw new Error("Could not store the proof");
-          if (url) { await setOrderProof(c.order.id, url); c.order.proofUrl = url; }
-        } catch (e) {
-          console.warn("[express] proof render failed", c.order.id, e);
-          if (c.order.mockupUrls) {
-            for (const entry of created) await updateOrderStatus(entry.order.id, "cancelled", "Mockup could not be saved; customer can retry").catch(() => null);
-            return NextResponse.json({ error: "Your mockup could not be attached to the order. Please try again." }, { status: 502 });
-          }
-        }
-      }
-      try {
-        return NextResponse.json({ url: await beginExpressPayment(created.map((c) => c.order), origin) });
-      } catch (error) {
-        for (const c of created) await updateOrderStatus(c.order.id, "cancelled", "Payment checkout could not start. No charge was made.").catch(() => null);
-        throw error;
-      }
-    }
-
     if (!stripe) throw new Error("Stripe is not configured");
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -326,5 +346,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ url: session.url });
   } catch (error) {
     return apiError(error, { fallback: "Checkout failed. Please try again.", status: 400 });
-  }
+  } finally { if (active) inFlight.delete(active); }
 }

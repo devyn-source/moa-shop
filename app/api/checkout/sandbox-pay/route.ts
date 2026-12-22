@@ -1,3 +1,4 @@
+import { publishSandboxProof } from "@/lib/sandbox-proof";
 import { NextResponse } from "next/server";
 import { completeExpressPayment, validSandboxToken, checkoutTotalCents } from "@/lib/express-payment";
 import { getCheckoutOrders } from "@/lib/store";
@@ -11,7 +12,8 @@ export async function POST(request: Request) {
   try {
     const orders = await getCheckoutOrders(checkoutId);
     if (!orders.length || orders.some((o) => o.status === "cancelled")) return NextResponse.json({ error: "Checkout is no longer available. Your cart is saved." }, { status: 409 });
-    await completeExpressPayment(checkoutId, { method: "sandbox", id: `sandbox_${checkoutId}`, amountUsd: checkoutTotalCents(orders) / 100, paidAt: new Date().toISOString() });
+    const number = await completeExpressPayment(checkoutId, { method: "sandbox", id: `sandbox_${checkoutId}`, amountUsd: checkoutTotalCents(orders) / 100, paidAt: new Date().toISOString() });
+    await publishSandboxProof(number, orders).catch(() => console.warn("[express] Paid, proof waiting for staff review", number));
     return NextResponse.json({ url: `/checkout/success?checkout=${encodeURIComponent(checkoutId)}&token=${encodeURIComponent(token)}` });
   } catch (error) {
     console.error("[express] sandbox payment handoff", error instanceof Error ? error.message : "unknown");

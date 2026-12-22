@@ -93,5 +93,15 @@ export function reviewBurden(p: GarmentPassport): { assumed: number; questions: 
 // The vendor tech pack must never be generated for an unlocked passport.
 export function isPassportLocked(p: GarmentPassport): boolean {
   const { assumed, questions } = reviewBurden(p);
-  return assumed === 0 && questions === 0 && p._status === "approved";
+  const confirmed = (value: string) => Boolean(value?.trim()) && !/\b(TBC|TBD|pending|unconfirmed)\b/i.test(value);
+  if (assumed || questions || p._status !== "approved" || !confirmed(p.styleNumber) || !confirmed(p.styleName)) return false;
+  if (!p.bom.length || !p.construction.length || !p.sizeChart.poms.length) return false;
+  const labels = p.labelsPackaging;
+  return labels._assumed === false && [labels.mainLabel,labels.sizeLabel,labels.careLabel,labels.hangTag,labels.polybag,labels.fold].every(confirmed)
+    && p.bom.every(r=>r._assumed===false && [r.component,r.spec,r.color,r.supplier].every(confirmed)
+      && (r.group==="trim" ? [r.qty,r.size].every(v=>confirmed(v??"")) : confirmed(r.composition) && (confirmed(r.weight??"") || (r.weightGsm??0)>0)))
+    && p.construction.every(r=>r._assumed===false && confirmed(r.area) && confirmed(r.detail))
+    && p.sizeChart.poms.every(r=>r._assumed===false && confirmed(r.name) && confirmed(r.code)
+      && Number.isFinite(r.tolerance) && r.tolerance>=0 && Number.isFinite(r.bySize[p.sizeChart.baseSize])
+      && Object.values(r.bySize).every(Number.isFinite));
 }

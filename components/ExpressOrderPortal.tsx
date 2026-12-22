@@ -1,3 +1,4 @@
+import { OrderRefresh } from "./OrderRefresh";
 import Link from "next/link";
 import type { ExpressOrderView } from "@/lib/express-account";
 import { currency } from "@/lib/pricing";
@@ -9,7 +10,7 @@ const STEPS = ["Order placed", "Artwork & approval", "Production", "Shipping", "
 function stage(o: ExpressOrderView) {
   if (o.status === "delivered") return 4;
   if (o.shippedAt || o.status === "shipped") return 3;
-  if (o.status === "launched" || o.fulfillment) return 2;
+  if (o.fulfillment && ["production","qc"].includes(o.fulfillment.stage)) return 2;
   if (o.rounds.length || o.invoice.paid) return 1;
   return 0;
 }
@@ -26,7 +27,13 @@ function heading(o: ExpressOrderView) {
   if (o.fulfillment?.onHold) return { title: "On hold", text: "Your order is on hold while our team resolves an issue. We will confirm the next update." };
   if (o.status === "delivered") return { title: "Delivered", text: o.mode === "sandbox" ? "Your test order has reached its final milestone. This delivery was simulated." : "Your order has arrived. Thank you for ordering with Magnum Opus." };
   if (o.shippedAt || o.status === "shipped") return { title: "Shipped", text: o.mode === "sandbox" ? "Your test shipment is ready to review. No parcel was dispatched." : "Your pieces have shipped. Tracking details are below." };
-  if (o.status === "launched" || o.fulfillment) return { title: "In production", text: "Your artwork is approved. Production updates appear here." };
+  const f = o.fulfillment;
+  const today = new Date().toLocaleDateString("en-CA", { timeZone:"America/Los_Angeles" });
+  if (f?.expectedShipDate && f.expectedShipDate < today) return { title:"Shipping delayed", text:"The estimated ship date has passed. Check here for a revised date or tracking." };
+  if (f?.stage === "handoff") return {title:"Awaiting factory confirmation", text:"Your proof is approved. Production has not started."};
+  if (f?.stage === "acknowledged") return {title:"Factory confirmed", text:"The factory confirmed your order. You can see the estimated ship date below."};
+  if (f?.stage === "qc") return {title:"Quality checked", text:"Your pieces passed inspection. Tracking will appear here after dispatch."};
+  if (f?.stage === "production") return { title: "In production", text: "The factory has started making your pieces." };
   if (o.allApproved) return { title: "All pieces approved", text: "Every piece is approved. We will update your order as it moves into production." };
   if (o.openRound && o.pieces.some(p => p.decision === "pending")) return { title: "Ready for your review", text: "Your proofs are ready. Check each one, then approve each piece or let us know what to change." };
   if (o.pieces.some(p => p.decision === "changes")) return { title: "Changes in progress", text: "We have your feedback. Your next proof will appear here when it is ready to review." };
@@ -42,13 +49,14 @@ export function ExpressOrderPortal({ order: o }: { order: ExpressOrderView }) {
   const timeline = (items: typeof events) => <ol className={styles.timeline}>{items.map((event, i) => <li key={event.id}><span className={styles.timelineDot}><Icon name={i === 0 && event.id === events[0]?.id ? "check" : "clock"} /></span><div><strong>{event.label}</strong><time dateTime={event.at}>{date(event.at, true)}</time></div></li>)}</ol>;
 
   return <main className={styles.portal}>
+    {at < 4 && !refundComplete ? <OrderRefresh /> : null}
     <div className={styles.topline}><Link className={styles.back} href="/orders"><span aria-hidden="true">←</span> All orders</Link></div>
     <section className={styles.hero} aria-labelledby="order-heading">
       <div className={styles.heroMain}>
         <div className={styles.eyebrowRow}><span className={styles.micro}>Order {o.orderNumber}</span>{o.mode === "sandbox" ? <span className={styles.sandbox}>Sandbox preview</span> : null}</div>
         <h1 id="order-heading">{hero.title}</h1>
         <p className={styles.lede}>{hero.text}</p>
-        <div className={styles.heroMeta}><span className={styles.status}><span />{o.fulfillment?.onHold ? "On hold" : o.statusLabel}</span><span>Placed {date(o.submittedAt)}</span></div>
+        <div className={styles.heroMeta}><span className={styles.status}><span />{o.fulfillment?.label ?? (o.allApproved ? hero.title : o.statusLabel)}</span><span>Placed {date(o.submittedAt)}</span></div>
       </div>
       {o.status !== "cancelled" ? <ol className={styles.progress} aria-label="Order progress">{STEPS.map((step, i) => <li key={step} data-state={i < at ? "complete" : i === at ? "current" : "upcoming"} aria-current={i === at ? "step" : undefined}><span className={styles.stepNumber}>{i < at || at === 4 ? <Icon name="check" /> : String(i + 1).padStart(2, "0")}</span><span>{step}</span></li>)}</ol> : null}
       {o.status !== "cancelled" ? <p className={styles.mobileProgress}>Step {at + 1} of {STEPS.length} · {STEPS[at]}</p> : null}
@@ -59,7 +67,7 @@ export function ExpressOrderPortal({ order: o }: { order: ExpressOrderView }) {
     <div className={styles.layout}>
       <div className={styles.mainColumn}>
         <section aria-labelledby="pieces-heading" className={styles.pieces}>
-          {o.pieces.map((p, i) => <article key={p.ref} className={styles.piece}>
+          {o.pieces.map((p,i)=>({p,i})).sort((a,b)=>Number(b.p.decision==="pending")-Number(a.p.decision==="pending")).map(({p,i}) => <article key={p.ref} className={styles.piece}>
             <div className={styles.proofVisual}>
               <div className={styles.proofLabel}><span className={styles.micro}>Piece {String(i + 1).padStart(2, "0")}</span><span>{p.mockups.length ? "Artwork proof" : "Proof in preparation"}</span></div>
               <div className={styles.proofImages} data-multiple={p.mockups.length > 1}>{p.mockups.length ? p.mockups.map((src, index) => <a key={src} className={styles.proofImage} href={src} target="_blank" rel="noopener noreferrer" aria-label={`Open proof ${index + 1} for ${p.title} in a new tab`}>
@@ -88,7 +96,7 @@ export function ExpressOrderPortal({ order: o }: { order: ExpressOrderView }) {
         <section className={`${styles.panel} ${styles.summary}`}><h2>Order summary</h2><dl>{o.company ? <div className={styles.summaryIdentity}><dt>Prepared for</dt><dd>{o.company}</dd></div> : null}<div><dt>Pieces</dt><dd>{o.pieces.length} {o.pieces.length === 1 ? "style" : "styles"} · {units.toLocaleString()} units</dd></div><div><dt>Placed</dt><dd>{date(o.submittedAt)}</dd></div></dl><div className={styles.payment}><span className={styles.micro}>Order total</span><div className={styles.total}><strong>{currency(o.invoice.total)}</strong><span className={styles.badge} data-tone={o.invoice.paid || refundComplete ? "success" : "neutral"}>{refundComplete ? o.mode === "sandbox" ? "Test refund complete" : "Refund issued" : o.invoice.paid ? "Paid" : "Payment pending"}</span></div><p>One payment for your full order.{o.mode !== "sandbox" && o.invoice.tax != null ? ` Includes ${currency(o.invoice.tax)} sales tax.` : ""}</p>{!o.invoice.paid && o.invoice.canPay && o.invoice.payUrl ? <a className={styles.primaryLink} href={o.invoice.payUrl}>Pay invoice <Icon name="arrow" /></a> : null}{o.invoice.url ? <a className={styles.textLink} href={o.invoice.url}>View invoice <Icon name="arrow" /></a> : null}</div></section>
         {o.tracking ? <section className={`${styles.panel} ${styles.shipping}`}><div className={styles.sectionHead}><Icon name="box" /><span className={styles.micro}>{o.mode === "sandbox" ? "Test shipment" : "Delivery details"}</span></div><h2>{o.status === "delivered" ? "Delivered to you" : "Your shipment"}</h2>{o.fulfillment?.deliveredAt ? <p>{date(o.fulfillment.deliveredAt)}</p> : null}<div className={styles.tracking}><strong>{o.tracking.carrier || "Tracking number"}</strong><span>{o.tracking.number}</span></div>{o.tracking.url && o.mode !== "sandbox" ? <a className={styles.primaryLink} href={o.tracking.url} target="_blank" rel="noopener noreferrer">Track shipment <Icon name="arrow" /></a> : o.mode === "sandbox" ? <p className={styles.muted}>Simulated tracking. No parcel was dispatched.</p> : null}</section> : null}
         <section className={styles.support}><span className={styles.supportIcon}><Icon name="mail" /></span><h2>Your production team</h2><p>Questions about your order? Your production team is a message away.</p><a className={styles.textLink} href={`mailto:production@magnumopus.agency?subject=${encodeURIComponent(`Order ${o.orderNumber}`)}`}>Contact the team <Icon name="arrow" /></a></section>
-        {o.canCancel || o.cancellation ? <section className={styles.cancellation}><h2>{o.cancellation ? "Cancellation & refund" : "Cancel this order"}</h2><p>{o.cancellation ? refundComplete ? o.mode === "sandbox" ? "Your test order is cancelled. No real charge or refund was made." : "Your order is cancelled and your full refund has been issued to the original payment method. Your bank may take 5 to 10 business days to display it." : ["failed", "canceled", "requires_action"].includes(o.cancellation.status) ? "Your order is cancelled, but the refund needs attention. Contact production@magnumopus.agency for help." : "Your order is cancelled. Refund processing is in progress; no pieces will enter production." : "You can cancel the whole order for a full refund before approving any piece."}</p>{o.canCancel || o.cancellation?.status === "requested" ? <ExpressCancellation number={o.orderNumber} retry={!!o.cancellation} /> : null}</section> : null}
+        {o.canCancel || o.cancellation ? <section className={styles.cancellation}><h2>{o.cancellation ? "Cancellation & refund" : "Cancel this order"}</h2><p>{o.cancellation ? refundComplete ? o.mode === "sandbox" ? "Your test order is cancelled. No real charge or refund was made." : "Your order is cancelled and your full refund has been issued to the original payment method. Your bank may take 5 to 10 business days to display it." : ["failed", "canceled", "requires_action"].includes(o.cancellation.status) ? "Your order is cancelled, but the refund needs attention. Contact production@magnumopus.agency for help." : "Your order is cancelled. Your refund is processing. Production is stopped." : "You can cancel the whole order for a full refund before approving any piece."}</p>{o.canCancel || o.cancellation?.status === "requested" ? <ExpressCancellation number={o.orderNumber} retry={!!o.cancellation} /> : null}</section> : null}
       </aside>
     </div>
   </main>;

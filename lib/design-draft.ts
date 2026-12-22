@@ -5,6 +5,8 @@ const placement = z.object({
   id: z.string().max(80), artUrl: url, fileUrl: url.optional(), fileName: z.string().max(255).optional(),
   piece: z.number().int().min(1).max(2),
   widthIn: z.number().finite().min(0.25).max(30), belowHpsIn: z.number().finite().min(0).max(50), fromCfIn: z.number().finite().min(-30).max(30),
+  pantones: z.array(z.object({ code:z.string().max(50), name:z.string().max(80), hex:z.string().max(7) })).max(12).optional(),
+  aspect: z.number().positive().finite().optional(),
   pixelWidth: z.number().positive().optional(), pixelHeight: z.number().positive().optional(), isVector: z.boolean().optional(),
 });
 export const designDraftSchema = z.object({

@@ -60,6 +60,7 @@ export function CheckoutClient({ express = false }: { express?: boolean }) {
   const { items, total, count, hydrated } = useCart();
   const formRef = useRef<HTMLFormElement>(null);
   const submittingRef = useRef(false);
+  const attempt = useRef<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [country, setCountry] = useState("United States");
@@ -110,7 +111,7 @@ export function CheckoutClient({ express = false }: { express?: boolean }) {
       const sizeSummary = Object.entries(item.sizeQty).map(([s, q]) => `${s}:${q}`).join(" ");
       return {
         productId: item.productId, variantId: item.variantId, decorationIds: item.decorationIds,
-        quantity: item.quantity, displayName: item.displayName, colorLabel: item.colorLabel,
+        reviewedCents: Math.round(item.totalUsd*100), quantity: item.quantity, displayName: item.displayName, colorLabel: item.colorLabel,
         decorationLabel: item.decorationLabel, artworkFileName: item.artworkFileName, artworkFileUrl: item.artworkFileUrl,
         mockupUrls: item.mockupUrls, artworkPlacement: item.artworkPlacement, artworkPlacements: item.artworkPlacements,
         wovenLabel: item.wovenLabel, fabricOptionId: item.fabricOptionId, sizeBreakdown: item.sizeQty,
@@ -119,16 +120,25 @@ export function CheckoutClient({ express = false }: { express?: boolean }) {
       };
     });
     try {
+      const storageKey = "moa:checkout:" + items.map(item=>item.lineId).join(",");
+      let saved: string | null = null;
+      try { saved = localStorage.getItem(storageKey); } catch {}
+      const key = attempt.current ?? saved ?? items[0].lineId;
+      attempt.current = key;
       const res = await fetch("/api/checkout", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json", "Idempotency-Key":key }, signal:AbortSignal.timeout(90000),
         body: JSON.stringify({ items: payloadItems, contact, ipAttested }),
       });
-      const data = await res.json().catch(() => ({})) as { url?: string; error?: string };
-      if (res.status === 401) throw new Error("Your session has expired. Sign in again to continue; your cart is saved.");
+      const data = await res.json().catch(() => ({})) as { url?: string; error?: string; resetAttempt?:boolean };
+      if (data.resetAttempt) {
+        attempt.current = crypto.randomUUID();
+        try { localStorage.setItem(storageKey, attempt.current); } catch {}
+      }
+      if (res.status === 401) throw new Error("Your session has expired. Sign in again to continue. Your cart is saved.");
       if (!res.ok || !data.url) throw new Error(data.error || "Payment could not start. Check your details and try again.");
       window.location.assign(data.url);
     } catch (err) {
-      setError(err instanceof TypeError ? "We could not connect. Your details are still here. Please try again." : err instanceof Error ? err.message : "Checkout could not start. Please try again.");
+      setError(err instanceof TypeError || (err instanceof DOMException && err.name==="TimeoutError") ? "We could not connect. Your details are still here. Please try again." : err instanceof Error ? err.message : "Checkout could not start. Please try again.");
       submittingRef.current = false;
       setSubmitting(false);
     }

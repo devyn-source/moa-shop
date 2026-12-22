@@ -78,12 +78,16 @@ export default async function OrdersPage() {
         return (
           <section style={{ marginTop: 28, display: "grid", gap: 10 }}>
             <p className="eyebrow">Proofs and invoices</p>
-            {[...express.entries()].map(([n, x]) => (
+            {[...express.entries()].map(([n,x]) => {
+              const saved = orders.filter(o=>o.fulfillment?.catalogOrderId===n).map(o=>reorderFrom(o,productById.get(o.productId)));
+              return <div key={n} className="express-reorder">
               <Link key={n} href={`/orders/express/${n}`} className="ol-card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, textDecoration: "none", color: "inherit" }}>
                 <span><strong>Order {n}</strong> · {x.lines} {x.lines === 1 ? "piece" : "pieces"} · {x.units.toLocaleString()} units</span>
                 <span style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" }}>Review</span>
               </Link>
-            ))}
+              {saved.every(s=>s!==null) ? <ReorderBundleButton compact label={x.lines===1?"Reorder":"Reorder all styles"} lines={saved} /> : null}
+              </div>;
+            })}
           </section>
         );
       })()}

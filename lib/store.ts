@@ -34,6 +34,13 @@ function productRow(p: CatalogProduct, i = 0) {
   return { id: p.id, slug: p.slug, data: p, is_published: p.isPublished ?? true, sort_order: p.sortOrder ?? i };
 }
 
+// A cached fallback is unsuitable for a quote that can take payment.
+export async function getCheckoutCatalog(): Promise<CatalogProduct[]> {
+  const {data,error} = await getSupabase().from("products").select("data");
+  if (error || !data?.length) throw new Error("Catalog unavailable");
+  return data.map(row => row.data as CatalogProduct);
+}
+
 export async function getProducts({ includeDrafts = false } = {}): Promise<CatalogProduct[]> {
   let products: CatalogProduct[];
   try {
@@ -171,9 +178,9 @@ export async function getOrdersByBundle(bundleId: string): Promise<ShopOrder[]> 
   return (data ?? []).map((row) => row.data as ShopOrder);
 }
 
-export async function createOrder(input: OrderInput, opts: { paid?: boolean } = {}): Promise<ShopOrder> {
+export async function createOrder(input: OrderInput, opts: { paid?: boolean; id?: string; product?: CatalogProduct } = {}): Promise<ShopOrder> {
   const paid = opts.paid ?? false;
-  const product = await getProductById(input.productId);
+  const product = opts.product ?? await getProductById(input.productId);
   if (!product) {
     throw new Error("Product not found");
   }
@@ -212,14 +219,15 @@ export async function createOrder(input: OrderInput, opts: { paid?: boolean } = 
   const netTotalUsd = round2(price.totalUsd - blankAdj - bundleDiscountUsd);
   const now = new Date().toISOString();
   const supabase = getSupabase();
-  const { count } = await supabase.from("orders").select("*", { count: "exact", head: true });
+  const { count } = opts.id ? {count:null} : await supabase.from("orders").select("*", { count: "exact", head: true });
   const sequence = (count ?? 0) + 1;
   const orderNumber = `MOA-S-${new Date().getFullYear().toString().slice(-2)}${String(
     new Date().getMonth() + 1
-  ).padStart(2, "0")}-${String(sequence).padStart(4, "0")}`;
+  ).padStart(2, "0")}-${opts.id ? opts.id.replaceAll("-","").slice(0,12).toUpperCase() : String(sequence).padStart(4, "0")}`;
 
   const order: ShopOrder = {
-    id: crypto.randomUUID(),
+    id: opts.id ?? crypto.randomUUID(),
+    ...(opts.id ? { fulfillment: {mode:"express" as const} } : {}),
     orderNumber,
     contactName: input.contactName,
     contactEmail: input.contactEmail,
@@ -405,11 +413,12 @@ export async function setOrderFulfillment(
 // Store the auto-generated proof URL on the order.
 export async function setOrderProof(id: string, proofUrl: string): Promise<void> {
   const current = await getOrderById(id);
-  if (!current) return;
+  if (!current) throw new Error("Order missing");
   const now = new Date().toISOString();
   const updated: ShopOrder = { ...current, proofUrl, updatedAt: now };
   const supabase = getSupabase();
-  await supabase.from("orders").update({ data: updated, updated_at: now }).eq("id", id);
+  const {error} = await supabase.from("orders").update({ data: updated, updated_at: now }).eq("id", id).select("id").single();
+  if (error) throw new Error("Could not persist proof");
 }
 
 // Record the customer's proof approval — this is the QA sign-off that authorizes

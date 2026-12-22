@@ -36,6 +36,10 @@ export async function prepareArtworkPreview(bytes: Buffer, contentType: string) 
   const { data, info } = await sharp(image, { limitInputPixels: 40_000_000 })
     .rotate().toColourspace("srgb").resize({ width: 4096, height: 4096, fit: "inside", withoutEnlargement: true })
     .png().toBuffer({ resolveWithObject: true });
+  if (info.channels === 4) {
+    const alpha = await sharp(data).extractChannel("alpha").raw().toBuffer();
+    if (!alpha.some(a=>a>0)) throw Error("This artwork is fully transparent. Upload a file with visible artwork.");
+  }
   const rotated = !vector && [5, 6, 7, 8].includes(original.orientation ?? 0);
   return {
     bytes: data, width: info.width, height: info.height,

@@ -29,6 +29,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas"],
   outputFileTracingIncludes: {
     "/api/upload-artwork": ["./node_modules/pdfjs-dist/standard_fonts/**/*", "./node_modules/pdfjs-dist/cmaps/**/*", "./node_modules/pdfjs-dist/wasm/**/*", "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs", "./node_modules/@napi-rs/canvas/**/*", "./node_modules/@napi-rs/canvas-*/**/*"],
+    "/api/checkout": ["./public/plates/*/front.webp", "./public/plates/*/back.webp"],
+    "/api/admin/factory-release": ["./public/plates/**/*", "./public/brand/fonts/*.ttf", "./public/brand/logos/moa-logo.png"],
     "/api/admin/tech-pack": ["./public/plates/**/*", "./public/brand/fonts/*.ttf", "./public/brand/logos/moa-logo.png"],
   },
   // Launch mode is known to browser code too (cart, promo banners).

@@ -366,6 +366,15 @@ export default function PlateComposite({ base, colour, view, manifest, placement
       for (let i = 1; i < S; i++) edge.push([r.u0, r.vTop - r.h + (r.h * i) / S]);
       const pts = edge.map(([u, v]) => mmToPx(cv, u, v)).filter(Boolean) as [number, number][];
       const chk = checkPrintable(cv, r, clearanceIn);
+      // Offer a real, checked width rather than leaving a disabled button.
+      if (!chk.ok) {
+        for (let width = Math.floor(p.widthIn*8 - .01)/8; width >= .5; width -= .125) {
+          const scale = width/p.widthIn;
+          if (checkPrintable(cv,{...r,u0:r.u0 + (1-scale)*r.w/2,w:r.w*scale,h:r.h*scale},clearanceIn).ok) {
+            chk.fitWidth = width; break;
+          }
+        }
+      }
       checks[p.id] = chk;
       frames.push({ id: p.id, pts: pts.map((q) => q.join(",")).join(" "), ok: chk.ok });
       if (!chk.ok && p.id === focus) reason = chk.reason ?? null;

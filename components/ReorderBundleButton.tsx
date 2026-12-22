@@ -21,8 +21,9 @@ export function ReorderBundleButton({ lines, label, compact }: { lines: Omit<Car
         e.preventDefault();
         e.stopPropagation();
         setBusy(true);
-        const bundleId = crypto.randomUUID();
-        analytics.track("reorder_box", { lines: lines.length });
+        const box = lines.every(l=>l.bundleId);
+        const bundleId = box ? crypto.randomUUID() : undefined;
+        analytics.track(box ? "reorder_box" : "reorder_styles", { lines: lines.length });
         addBundle(lines.map((l) => ({ ...l, bundleId })));
         router.push("/cart");
       }}

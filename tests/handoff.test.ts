@@ -7,7 +7,7 @@ import { AUTO_ACTOR, prepareIfReady, withRouting } from "@/lib/handoff";
 import { getProductSpec } from "@/lib/garment-spec";
 const draft = getProductSpec("heavyweight-hoodie")!;
 // every assumed flag and open question cleared, then approved
-const locked = { ...JSON.parse(JSON.stringify(draft).replace(/"_assumed":true/g, '"_assumed":false')), _status: "approved" };
+const locked = { ...JSON.parse(JSON.stringify(draft).replace(/"_assumed":true/g, '"_assumed":false').replaceAll("TBC","Test fixture")), _status: "approved" };
 for (const k of Object.keys(locked)) if (/question/i.test(k)) locked[k] = [];
 const order = { number: "EXP-1", paid: true, approved: true, cancelled: false, fulfillment: null, lines: [{ sku_id: "s1", ref: "o1", title: "Hoodie", qty: 50 }] };
 beforeEach(() => { m.staff.mockReset().mockImplementation(async () => Response.json({ order })); m.spec.mockReset().mockResolvedValue(locked); });

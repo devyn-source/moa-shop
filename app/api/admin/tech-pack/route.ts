@@ -16,7 +16,10 @@ export async function GET(request: Request) {
     const order = id ? await getOrderById(id) : null;
     if (id && !order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
     const pack = order ? await techPackForOrder(order) : await sampleTechPack(style!, q.get("colour") ?? undefined);
-    return new NextResponse(Buffer.from(pack.pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${pack.fileName}"`, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
+    const index = q.get("art");
+    const file = index === null ? pack : /^\d+$/.test(index) && order ? pack.artworks.find(f=>f.placement===Number(index)) : undefined;
+    if (!file) return NextResponse.json({error:"This placement needs a verified vector PDF."},{status:422});
+    return new NextResponse(Buffer.from(file.pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${file.fileName}"`, "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } });
   } catch (error) {
     console.error("[tech-pack]", error);
     return NextResponse.json({ error: error instanceof Error ? error.message : "Could not build the tech pack" }, { status: 422 });
