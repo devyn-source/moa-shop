@@ -9,6 +9,7 @@ import { getProductBySlug, getProducts } from "@/lib/store";
 import { getModelUrl } from "@/lib/pattern-files";
 import { studioStyle, fabricUrl } from "@/lib/studio3d";
 import { getPlate } from "@/lib/plates-server";
+import printAreas from "@/lib/print-areas.generated.json";
 import plateIndexJson from "@/lib/plates.generated.json";
 import type { PlateManifest } from "@/lib/plates";
 const plateIndex = plateIndexJson as Record<string, PlateManifest>;
@@ -134,7 +135,7 @@ export default async function ProductPage({
       {await (async () => {
         // Studio models are deployed with the shop and need no storage lookup.
         const plate = await getPlate(product.slug, { preview: plates === "preview" });
-        return <PdpConfigurator key={`${product.id}:${edit ?? "new"}`} cartLineId={edit} product={product} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} />;
+        return <PdpConfigurator key={`${product.id}:${edit ?? "new"}`} cartLineId={edit} product={product} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} printAreas={printAreas[product.slug as keyof typeof printAreas]} />;
       })()}
 
       {launchMode() ? null : (

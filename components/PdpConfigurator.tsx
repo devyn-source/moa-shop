@@ -27,6 +27,7 @@ import { readArtColours, nearestPms } from "@/lib/art-colours";
 import PlateComposite, { type PlateHandle, type PlateStatus } from "./PlateComposite";
 import { draftKey, readDesignDraft, type DesignDraft } from "@/lib/design-draft";
 import { colourSlug, type PlateRef } from "@/lib/plates-server";
+import { studioAreas, checkStudioPlacement, placementAspect, type PrintAreas } from "@/lib/print-area";
 import type { PlatePlacement, PlateView, PrintCheck, DecorationMethod } from "@/lib/plates";
 import { WovenLabelModal, type WovenLabel } from "./WovenLabelModal";
 
@@ -152,6 +153,7 @@ export function PdpConfigurator({
   bundle,
   modelUrl,
   plate,
+  printAreas,
   cartLineId
 }: {
   product: CatalogProduct;
@@ -163,6 +165,7 @@ export function PdpConfigurator({
   // Photoreal plates for this style (sku-plates bucket). When the chosen colour has
   // a plate, the composite is the main stage and placements are held in inches.
   plate?: PlateRef | null;
+  printAreas?: PrintAreas;
   cartLineId?: string;
 }) {
   // editOrder = editing an existing order (CTA updates it). seed = a shared config
@@ -391,11 +394,46 @@ export function PdpConfigurator({
   // Always correct to the colour's target value (even an exact plate's photo can sit off-target).
   const plateTint = variant?.colorHex ?? null;
   const [plateView, setPlateView] = useState<PlateView>("front");
-  // The calibrated masks remain mounted for print clearance. Review and saved views come from WebGL.
-  const studio = studioStyle(product.slug);
-  const [previewMode, setPreviewMode] = useState<"3d" | "photo">(studio ? "3d" : "photo");
+  // Studio styles share the same calibrated print grid as checkout.
+  const studio = plateOn ? studioStyle(product.slug) : null;
+  const [studioFailed, setStudioFailed] = useState(false);
   const [studioReady, setStudioReady] = useState(false);
   const studioRef = useRef<StageHandle>(null);
+  const viewer = useRef<HTMLDivElement>(null);
+  const expandButton = useRef<HTMLButtonElement>(null);
+  const [inspection, setInspection] = useState<PlateView | null>(null);
+  const [detail, setDetail] = useState(false);
+  const expanded = inspection !== null;
+  const shownSide = inspection ?? plateView;
+  useEffect(() => {
+    if (!expanded || !viewer.current) return;
+    const el = viewer.current, trigger = expandButton.current;
+    const hidden: HTMLElement[] = [];
+    for (let node: HTMLElement = el; node.parentElement && node !== document.body; node = node.parentElement) {
+      for (const sibling of node.parentElement.children) {
+        if (sibling instanceof HTMLElement && sibling !== node && !sibling.inert) {
+          sibling.inert = true; hidden.push(sibling);
+        }
+      }
+    }
+    const overflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = "hidden";
+    el.querySelector<HTMLButtonElement>(".studio-close")?.focus({ preventScroll: true });
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.preventDefault(); setInspection(null); }
+      if (e.key === "+" || e.key === "=" || e.key === "-") {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        e.preventDefault(); studioRef.current?.zoom(e.key === "-" ? 1.4 : .72);
+      }
+    };
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("keydown", key);
+      document.documentElement.style.overflow = overflow;
+      hidden.forEach(node => { node.inert = false; });
+      trigger?.focus({ preventScroll: true });
+    };
+  }, [expanded]);
   const [plateP, setPlateP] = useState<PlatePlacement[]>([]);
   const frontHandle = useRef<PlateHandle>(null), backHandle = useRef<PlateHandle>(null);
   const [plateStatuses, setPlateStatuses] = useState<Record<string, { key: string; status: PlateStatus }>>({});
@@ -403,9 +441,16 @@ export function PdpConfigurator({
   const [draftMessage, setDraftMessage] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [plateActive, setPlateActive] = useState<string | null>(null);
-  const [plateChecks, setPlateChecks] = useState<Record<string, PrintCheck>>({});
+  const [legacyChecks, setPlateChecks] = useState<Record<string, PrintCheck>>({});
   const plateMethod = (decorationIds[0] as DecorationMethod | undefined) ?? "screen_print";
   const artAspect = artMeta ? artMeta.width / artMeta.height : 1;
+  const clearance = ["headwear", "bag", "accessory"].includes(product.category) ? .4 : .75;
+  const areas = useMemo(() => studioAreas(printAreas && printAreas.version === plate?.manifest.v
+    && printAreas.clearance === clearance ? printAreas : undefined), [printAreas, plate?.manifest.v, clearance]);
+  const studioChecks = useMemo(() => Object.fromEntries(plateP.map(q =>
+    [q.id, checkStudioPlacement(product.slug, areas, clearance, q, placementAspect(q, artAspect))]
+  )), [areas, plateP, artAspect, clearance, product.slug]);
+  const plateChecks = studio ? studioChecks : legacyChecks;
   const addPlatePreset = (pr: PlacementPreset) => {
     const piece = pr.view === "front" ? 1 : 2;
     const previous = plateP.find((q) => q.piece === piece);
@@ -422,12 +467,15 @@ export function PdpConfigurator({
   const plateList = plateP.map((q) => ({ ...q, method: plateMethod }));
   const availableViews = (["front", "back"] as const).filter((v) => plate?.manifest.kind === "2d" ? plate.manifest.views?.[v] : plate?.manifest.hpsUv?.[v]);
   const renderKey = JSON.stringify([variantId, plateList, plate?.manifest.v]);
-  const studioOn = Boolean(studio) && plateOn && previewMode === "3d";
-  const previewReady = !plateOn || ((!studio || (studioOn && studioReady)) && availableViews.every((v) => plateStatuses[v]?.key === renderKey && plateStatuses[v]?.status === "ready"));
+  const studioOn = Boolean(studio) && !studioFailed;
+  const textureKey = JSON.stringify(plateP.map(q => q.artUrl));
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const previewReady = !plateOn || (studio ? studioOn && studioReady && loadedKey === textureKey : availableViews.every((v) => plateStatuses[v]?.key === renderKey && plateStatuses[v]?.status === "ready"));
   const failedView = availableViews.find((v) => plateStatuses[v]?.key === renderKey && plateStatuses[v]?.status === "error");
   const invalidArt = plateP.find(q=>plateChecks[q.id] && !plateChecks[q.id].ok);
   const plateBlocked = plateOn && Boolean(invalidArt);
   const fitWidth = invalidArt && plateChecks[invalidArt.id]?.fitWidth;
+  const fitTop = invalidArt && plateChecks[invalidArt.id]?.fitBelowHpsIn;
   const lowestMethod = product.decorations.filter(d=>d.isAvailable!==false).sort((a,b)=>a.perUnitAdderUsd-b.perUnitAdderUsd)[0];
   const activeP = plateP.find((q) => q.id === plateActive && (q.piece === 1) === (plateView === "front")) ?? plateP.find((q) => (q.piece === 1) === (plateView === "front"));
   const design: DesignDraft = { version: 1, slug: product.slug, savedAt: Date.now(), variantId, decorationIds: decorationIds.slice(0, 1), sizeQty, placements: plateP, wovenLabel, fabricOptionId };
@@ -541,7 +589,7 @@ export function PdpConfigurator({
       if (!plateP.length) return [];
       return plateP.map((q) => {
         const view: "front" | "back" = q.piece === 1 ? "front" : "back";
-        const aspect = q.pixelWidth && q.pixelHeight ? q.pixelWidth / q.pixelHeight : q.aspect ?? artAspect;
+        const aspect = placementAspect(q, artAspect);
         const heightIn = Math.round((q.widthIn / aspect) * 1000) / 1000;
         const cal = plate?.manifest.views?.[view];
         const width = cal ? q.widthIn * cal.pxPerIn / cal.w : 0.4;
@@ -823,12 +871,12 @@ export function PdpConfigurator({
       await new Promise((r) => setTimeout(r, 60));
       let dataUrl: string;
       if (plateOn) {
-        const handle = studioOn && studioReady ? studioRef.current : plateView === "front" ? frontHandle.current : backHandle.current;
+        const handle = studio ? studioRef.current : plateView === "front" ? frontHandle.current : backHandle.current;
         if (!handle) throw new Error("Preview is still loading.");
         const blob = await handle.exportPng();
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a"); link.href = url;
-        link.download = `${product.slug}-${variant?.colorLabel ?? "mockup"}-${plateView}.png`.replace(/\s+/g, "-").toLowerCase();
+        link.download = `${product.slug}-${variant?.colorLabel ?? "mockup"}-${shownSide}.png`.replace(/\s+/g, "-").toLowerCase();
         link.click(); setTimeout(() => URL.revokeObjectURL(url), 10000);
         return;
       } else if (is3d) {
@@ -867,6 +915,8 @@ export function PdpConfigurator({
         const v = q.piece === 1 ? "front" : "back";
         files[v] = await studioRef.current.snapshot(v);
       }
+      setReviewZoom(false);
+      setCloseUps({});
       reviewFiles.current = files;
       setViews3d(Object.fromEntries(Object.entries(files).map(([key, blob]) => [key, URL.createObjectURL(blob)])));
       setReviewOpen(true);
@@ -888,8 +938,7 @@ export function PdpConfigurator({
         for (const v of views) {
           if (mockupUrls[v]) continue;
           const handle = v === "front" ? frontHandle.current : backHandle.current;
-          if (!handle) throw new Error("The preview is not ready. Please try again.");
-          const image = studio ? reviewFiles.current[v] : await handle.exportWebp(1600);
+          const image = studio ? reviewFiles.current[v] : await handle?.exportWebp(1600);
           if (!image) throw new Error("Review this side again before saving.");
           const form = new FormData(); form.append("view", v); form.append("file", image, `${v}.webp`);
           const response = await fetch("/api/upload-mockup", { method: "POST", body: form, signal: AbortSignal.timeout(30000) });
@@ -1055,7 +1104,33 @@ export function PdpConfigurator({
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => setPortalReady(true), []);
   const [reviewZoom, setReviewZoom] = useState(false);
+  const [closeUps, setCloseUps] = useState<Partial<Record<PlateView, string>>>({});
+  const [loadingDetail, setLoadingDetail] = useState(false);
   const reviewRef = useRef<HTMLDivElement>(null);
+  const detailRun = useRef(0);
+  useEffect(() => () => { Object.values(closeUps).forEach(url => URL.revokeObjectURL(url)); }, [closeUps]);
+  useEffect(() => {
+    if (!reviewOpen) { detailRun.current++; setCloseUps({}); setLoadingDetail(false); }
+  }, [reviewOpen]);
+  const showCloseUp = async () => {
+    if (!studio || Object.keys(closeUps).length) { setReviewZoom(true); return; }
+    if (!studioRef.current || loadingDetail) return;
+    const run = ++detailRun.current;
+    setLoadingDetail(true);
+    try {
+      const images: [PlateView, Blob][] = [];
+      for (const view of Object.keys(reviewFiles.current) as PlateView[]) {
+        images.push([view, await studioRef.current.snapshot(view, true)]);
+        if (run !== detailRun.current) return;
+      }
+      setCloseUps(Object.fromEntries(images.map(([v, blob]) => [v, URL.createObjectURL(blob)])));
+      setReviewZoom(true);
+    } catch {
+      if (run === detailRun.current) toast("Could not render the detail. Try Close-up again.");
+    } finally {
+      if (run === detailRun.current) setLoadingDetail(false);
+    }
+  };
   const submittingRef = useRef(submitting); submittingRef.current = submitting;
   useEffect(() => {
     if (!reviewOpen) return;
@@ -1093,7 +1168,7 @@ export function PdpConfigurator({
   const onCta = bundle ? handleAddToBox : editOrder ? handleUpdate : () => {
     if (plateBlocked && invalidArt) {
       setStep("placement"); setPlateView(invalidArt.piece===1 ? "front":"back"); setPlateActive(invalidArt.id);
-      if (fitWidth) setPlateP(all=>all.map(q=>q.id===invalidArt.id ? {...q,widthIn:fitWidth} : q));
+      if (fitWidth) setPlateP(all=>all.map(q=>q.id===invalidArt.id ? {...q,widthIn:fitWidth,belowHpsIn:fitTop ?? q.belowHpsIn} : q));
       else setTimeout(()=>document.querySelector(".pdpx-active-head")?.scrollIntoView({block:"center"}),250);
       return;
     }
@@ -1109,7 +1184,7 @@ export function PdpConfigurator({
     <button type="button" className={className} onClick={onCta} disabled={rendering || submitting || uploading || !previewReady}>
 
             {rendering ? "Rendering your design..." : uploading ? "Uploading artwork..." : failedView ? "Reload preview to continue" : !previewReady ? "Preparing preview..." : plateOn && !plateP.length ? "Add artwork" : plateOn && !decoSelected.length ? "Choose decoration" : plateBlocked
-              ? fitWidth ? "Fit to " + fitWidth + " in" : "Adjust placement"
+              ? fitTop ? "Fit below seam" : fitWidth ? "Fit to " + fitWidth + " in" : "Adjust placement"
               : blockRes
               ? "Replace low-res art"
               : belowMoq
@@ -1130,12 +1205,30 @@ export function PdpConfigurator({
 
   return (
     <section className="pdpx">
-      <div className="pdpx-stage">
+      <div className={`pdpx-stage${expanded ? " is-expanded" : ""}`} ref={viewer}
+        role={expanded ? "dialog" : undefined} aria-modal={expanded || undefined} aria-label={expanded ? product.displayName + " in 3D" : undefined}>
+        {studioOn ? <>
+          <button type="button" ref={expandButton} className="studio-expand" hidden={expanded} disabled={!studioReady}
+            aria-label="Expand 3D view" title="Expand 3D view" onClick={() => setInspection(plateView)}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M2 7V2h5m4 0h5v5m0 4v5h-5m-4 0H2v-5"/></svg>
+          </button>
+          {expanded ? <div className="studio-top">
+            <div><strong>{product.displayName}</strong><span>{variant?.colorLabel}</span></div>
+            <button type="button" onClick={() => studioRef.current?.fit(shownSide)}>Reset view</button>
+            <button type="button" className="studio-close" aria-label="Close 3D view" title="Close" onClick={() => setInspection(null)}>
+              <svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="m2 2 14 14M2 16 16 2"/></svg>
+            </button>
+          </div> : null}
+        </> : null}
         <div className="pdpx-stage-toolbar">
-          {plateOn && availableViews.length < 2 ? <span aria-hidden /> : plateOn ? (
+          {plateOn && availableViews.length < 2 && !expanded ? <span aria-hidden /> : plateOn ? (
             <div className="pdpx-view-pills" role="tablist" aria-label="Garment view">
-              {(["front", "back"] as const).filter((v) => (plate!.manifest.kind === "2d" ? plate!.manifest.views?.[v] : plate!.manifest.hpsUv?.[v])).map((v) => (
-                <button key={v} type="button" role="tab" aria-selected={plateView === v} className={`pdpx-pill${plateView === v ? " is-on" : ""}`} onClick={() => setPlateView(v)}>
+              {(expanded ? ["front", "back"] as const : availableViews).map((v) => (
+                <button key={v} type="button" role="tab" aria-selected={shownSide === v} className={`pdpx-pill${shownSide === v ? " is-on" : ""}`}
+                  onClick={() => {
+                    studioRef.current?.fit(v);
+                    if (expanded) setInspection(v); else setPlateView(v);
+                  }}>
                   {v === "front" ? "Front" : "Back"}
                 </button>
               ))}
@@ -1171,9 +1264,6 @@ export function PdpConfigurator({
           </button>
         </div>
 
-        {/* Both views stay mounted and crossfade — color changes morph in place
-            via the tint transition, view changes opacity-crossfade between the
-            two image layers, and the entrance keyframe only plays on first load. */}
         <div
           ref={stageRef}
           className={`pdpx-canvas${downloading ? " is-capturing" : ""}${is3d ? " is-3d" : ""}`}
@@ -1191,11 +1281,12 @@ export function PdpConfigurator({
               <div className={`pdpx-studio${studioReady ? " is-ready" : ""}`}>
                 <GarmentStage
                   config={studio!} hex={variant?.colorHex || "#C9C4B8"} heather={/heather/i.test(variant?.colorLabel ?? "")}
-                  placements={plateList} view={plateView} editable={step === "placement"} selectedId={activeP?.id}
-                  badIds={plateList.filter((q) => plateChecks[q.id] && !plateChecks[q.id].ok).map((q) => q.id)}
+                  placements={plateList} view={shownSide} expanded={expanded} onDetail={setDetail} editable={!expanded && step === "placement"} selectedId={activeP?.id}
+                  badIds={expanded ? [] : plateList.filter((q) => plateChecks[q.id] && !plateChecks[q.id].ok).map((q) => q.id)}
                   onChange={(next) => setPlateP((all) => all.map((q) => next.find((n) => n.id === q.id) ?? q))}
-                  onSelect={setPlateActive} onFacing={(v) => { if (availableViews.includes(v)) setPlateView(v); }}
-                  onReady={() => setStudioReady(true)} onError={() => { setPreviewMode("photo"); setStudioReady(false); }}
+                  onSelect={setPlateActive} onFacing={(v) => { if (expanded) setInspection(v); else if (availableViews.includes(v)) setPlateView(v); }}
+                  onReady={() => { setStudioReady(true); setLoadedKey(textureKey); }}
+                  onError={() => { setInspection(null); setStudioFailed(true); setStudioReady(false); setLoadedKey(null); }}
                   handleRef={studioRef} label={`${product.displayName}, ${variant?.colorLabel}`}
                 />
                 <div className="pdpx-zoom" role="group" aria-label="Zoom">
@@ -1204,8 +1295,8 @@ export function PdpConfigurator({
                 </div>
               </div>
             ) : null}
-            {studio && !studioOn ? <div role="alert" className="studio-retry">3D preview interrupted. Your design is saved in this browser. <button type="button" onClick={() => setPreviewMode("3d")}>Reload 3D</button></div> : null}
-            <div style={studio ? {visibility: "hidden"} : undefined} className="pdpx-canvas-plate" aria-hidden={(studioOn && studioReady) || undefined} inert={studioOn && studioReady}>
+            {studio && !studioOn ? <div role="alert" className="studio-retry">3D preview interrupted. Your design is saved in this browser. <button type="button" onClick={() => setStudioFailed(false)}>Reload 3D</button></div> : null}
+            {!studio ? <div className="pdpx-canvas-plate">
               {availableViews.map((v) => (
                 <div key={v} className={`pdpx-plate-view${plateView === v ? " is-visible" : ""}`} aria-hidden={plateView !== v} inert={plateView !== v}>
                   <PlateComposite
@@ -1220,7 +1311,7 @@ export function PdpConfigurator({
                   />
                 </div>
               ))}
-            </div>
+            </div> : null}
             </>
           ) : placing3d && artworkUrl && modelUrl && !plateOn ? (
             <div className="pdpx-canvas-3d">
@@ -1305,7 +1396,7 @@ export function PdpConfigurator({
         {!reviewOpen && saveError ? <p role="alert" className="pdpx-save-error">{saveError}</p> : null}
         {failedView ? <p className="pdpx-save-error" role="alert">The {failedView} preview needs to reload. <button type="button" className="pdpx-active-remove" onClick={() => setPlateView(failedView)}>Open {failedView}</button></p> : null}
         <p className="pdpx-shotnote">
-          {studioOn
+          {expanded ? (detail ? "Drag to move · reset to turn" : "Drag to turn · zoom for detail") : studioOn
             ? `${variant?.colorLabel} · ${step === "placement" && plateList.length ? "drag the artwork to move it, drag the garment to turn it" : "drag to turn"}`
             : is3d
             ? `3D preview, ${variant?.colorLabel} · drag to rotate, scroll to zoom`
@@ -1513,8 +1604,10 @@ export function PdpConfigurator({
                                     const cal = plate!.manifest.views?.[area];
                                     const areaArt = plateP.find((q) => (q.piece === 1) === (area === "front"));
                                     const areaAspect = areaArt?.pixelWidth && areaArt.pixelHeight ? areaArt.pixelWidth / areaArt.pixelHeight : areaArt?.aspect ?? artAspect;
+                                    const card = area === "front" ? plate!.manifest.card : plate!.manifest.cardBack;
+                                    const source = card ?? `${area}.webp${plate!.manifest.v ? `?v=${plate!.manifest.v}` : ""}`;
                                     const thumb = (ids: string[]) => (
-                                      <span className="pdpx-area-thumb" style={cal ? { backgroundImage: `url(${plate!.base}/${area}.webp${plate!.manifest.v ? `?v=${plate!.manifest.v}` : ""})` } : undefined}>
+                                      <span className="pdpx-area-thumb" style={cal ? { backgroundImage: `url(${plate!.base}/${source})` } : undefined}>
                                         {cal ? ids.map((id) => {
                                           const p = opts.find((o) => o.id === id)!;
                                           const ppi = cal.pxPerIn, w = p.widthIn * ppi, h = w / areaAspect;
@@ -1582,10 +1675,10 @@ export function PdpConfigurator({
                                       })}
                                     </div>
                                   </details>
-                                  <div className="pdpx-art-actions"><button type="button" onClick={() => setPlateP((all) => all.map((q) => q.id === activeP.id ? { ...q, fromCfIn: 0 } : q))}>Centre artwork</button><button type="button" onClick={() => { const pr = presets.find((p) => p.id === activeP.id); if (pr) addPlatePreset(pr); }}>Reset placement</button></div>
+                                  <div className="pdpx-art-actions">{!(product.slug.endsWith("-jacket") && activeP.piece === 1) && <button type="button" onClick={() => setPlateP((all) => all.map((q) => q.id === activeP.id ? { ...q, fromCfIn: 0 } : q))}>Centre artwork</button>}<button type="button" onClick={() => { const pr = presets.find((p) => p.id === activeP.id); if (pr) addPlatePreset(pr); }}>Reset placement</button></div>
                                   <p className="pdpx-slider-hint">{["headwear", "bag", "accessory"].includes(product.category) ? "Position is measured down from the top of the product body." : "Position is measured down from the top of the shoulder."}</p>
                                   <p className={`pdpx-printable${plateChecks[activeP.id] && !plateChecks[activeP.id].ok ? " is-bad" : ""}`}>
-                                    {plateChecks[activeP.id] && !plateChecks[activeP.id].ok ? plateChecks[activeP.id].reason : `Printable. ${activeP.widthIn} in wide, ${activeP.belowHpsIn} in below the ${["headwear","bag","accessory"].includes(product.category) ? "top" : "shoulder"}, ${activeP.fromCfIn === 0 ? "centred" : `${Math.abs(activeP.fromCfIn)} in wearer's ${activeP.fromCfIn > 0 ? "left" : "right"}`}.`}
+                                    {plateChecks[activeP.id] && !plateChecks[activeP.id].ok ? [plateChecks[activeP.id].reason, activeP.id === invalidArt?.id && fitTop ? `Fit below seam changes the width to ${fitWidth} in and starts ${fitTop} in below the top.` : ""].join(" ") : `Fits the preview. ${activeP.widthIn} in wide, ${activeP.belowHpsIn} in below the ${["headwear","bag","accessory"].includes(product.category) ? "top" : "shoulder"}, ${activeP.fromCfIn === 0 ? "centred" : `${Math.abs(activeP.fromCfIn)} in wearer's ${activeP.fromCfIn > 0 ? "left" : "right"}`}.`}
                                   </p>
                                 </div>
                               ) : null}
@@ -1892,7 +1985,7 @@ export function PdpConfigurator({
         // Close-up: render the plate larger (sharp, real pixels) and centre the print.
         const ZOOM = 2.6;
         const zoomStyle = (v: "front" | "back"): React.CSSProperties => {
-          if (!reviewZoom) return { width: "100%", left: 0, top: 0 };
+          if (studio || !reviewZoom) return { width: "100%", left: 0, top: 0 };
           const q = plateP.find((x) => (x.piece === 1) === (v === "front"));
           const cal = plate?.manifest.views?.[v];
           if (!q || !cal) return { width: "100%", left: 0, top: 0 };
@@ -1903,7 +1996,8 @@ export function PdpConfigurator({
           const clamp = (f: number) => Math.min(Math.max(f, 0.5 / ZOOM), 1 - 0.5 / ZOOM);
           return { width: `${ZOOM * 100}%`, left: `${50 - clamp(fx) * ZOOM * 100}%`, top: `${50 - clamp(fy) * ZOOM * 100}%` };
         };
-        const sideWords = (q: { fromCfIn: number; piece: number }) => (Math.abs(q.fromCfIn) < 0.25 ? "centred" : `${q.fromCfIn > 0 ? "left" : "right"} side`);
+        const sideWords = (q: PlatePlacement) => q.fromCfIn === 0 ? "centred"
+          : `${Math.abs(q.fromCfIn)} in to the wearer’s ${q.fromCfIn > 0 ? "left" : "right"}`;
         return (
         createPortal(<div ref={reviewRef} tabIndex={-1} className="rv" role="dialog" aria-modal="true" aria-label="Review your order" onClick={() => { if (!submitting) setReviewOpen(false); }}>
           <div className="rv-card" onClick={(e) => e.stopPropagation()}>
@@ -1911,7 +2005,7 @@ export function PdpConfigurator({
               {plateOn ? shown.map((v) => (
                 <figure key={v} className="rv-view">
                   <div className="rv-zoom" style={zoomStyle(v)}>
-                    {views3d[v] ? <img src={views3d[v]} alt={product.displayName + " " + v} style={{ width: "100%", height: "auto", display: "block" }} /> : <PlateComposite base={plate!.base} colour={plateColour} tint={plateTint} heather={/heather/i.test(variant?.colorLabel ?? "")} clearanceIn={["headwear", "bag", "accessory"].includes(product.category) ? 0.4 : 0.75} view={v} manifest={plate!.manifest} placements={plateList.filter((q) => (q.piece === 1) === (v === "front"))} guides={false} />}
+                    {views3d[v] ? <img src={reviewZoom && closeUps[v] ? closeUps[v] : views3d[v]} alt={product.displayName + " " + v + (reviewZoom ? " artwork detail" : "")} style={{ width: "100%", height: "auto", display: "block" }} /> : <PlateComposite base={plate!.base} colour={plateColour} tint={plateTint} heather={/heather/i.test(variant?.colorLabel ?? "")} clearanceIn={["headwear", "bag", "accessory"].includes(product.category) ? 0.4 : 0.75} view={v} manifest={plate!.manifest} placements={plateList.filter((q) => (q.piece === 1) === (v === "front"))} guides={false} />}
                   </div>
                   <figcaption>{v === "front" ? "Front" : "Back"}</figcaption>
                 </figure>
@@ -1920,8 +2014,8 @@ export function PdpConfigurator({
               )}
               {plateOn && plateP.length ? (
                 <div className="rv-stage-tools" role="tablist" aria-label="View">
-                  <button type="button" role="tab" aria-selected={!reviewZoom} className={!reviewZoom ? "is-on" : undefined} onClick={() => setReviewZoom(false)}>Full</button>
-                  <button type="button" role="tab" aria-selected={reviewZoom} className={reviewZoom ? "is-on" : undefined} onClick={() => setReviewZoom(true)}>Close-up</button>
+                  <button type="button" role="tab" aria-selected={!reviewZoom} className={!reviewZoom ? "is-on" : undefined} onClick={() => { detailRun.current++; setLoadingDetail(false); setReviewZoom(false); }}>Full</button>
+                  <button type="button" role="tab" aria-selected={reviewZoom} className={reviewZoom ? "is-on" : undefined} onClick={showCloseUp} disabled={loadingDetail}>{loadingDetail ? "Rendering..." : "Close-up"}</button>
                 </div>
               ) : null}
             </div>
@@ -1934,11 +2028,12 @@ export function PdpConfigurator({
               </div>
 
               <section className="rv-block">
-                <p className="rv-label">Print</p>
+                <p className="rv-label">Decoration</p>
                 {plateOn && plateP.length ? plateP.map((q) => (
                   <div key={q.id} className="rv-print">
                     <strong>{presets.find((p) => p.id === q.id)?.label ?? q.id}</strong>
-                    <span>{q.widthIn} in wide, {sideWords(q)}, {methodLabel.toLowerCase()}</span>
+                    <span>{methodLabel} · {q.widthIn} × {Number((q.widthIn / placementAspect(q, artAspect)).toFixed(3))} in</span>
+                    <span>{q.belowHpsIn} in below the {["headwear","bag","accessory"].includes(product.category) ? "top" : "shoulder"} · {sideWords(q)}</span>
                     <span>{q.pantones?.length ? q.pantones.map(c=>c.code).join(", ") : "Colours to confirm on proof"}</span>
                   </div>
                 )) : allPlacements.length ? allPlacements.map((pl, i) => (

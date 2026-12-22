@@ -13,7 +13,8 @@ import { fabricUrl, type Studio3DStyle } from "@/lib/studio3d";
 import { trimShade } from "@/lib/trim-shade";
 import { artTextures, garmentUniforms, makeGarmentMaterial, MAX_ART } from "./material";
 
-export type StageHandle = { exportPng: () => Promise<Blob>; snapshot: (view: PlateView) => Promise<Blob>; zoom: (factor: number) => void };
+type MoveCamera = (factor: number, fit?: PlateView) => void;
+export type StageHandle = { exportPng: () => Promise<Blob>; snapshot: (view: PlateView, closeUp?: boolean) => Promise<Blob>; zoom: (factor: number) => void; fit: (side: PlateView) => void };
 export type GarmentStageProps = {
   config: Studio3DStyle;
   hex: string;
@@ -30,6 +31,8 @@ export type GarmentStageProps = {
   onError?: () => void;
   handleRef?: Ref<StageHandle>;
   label?: string;
+  expanded?: boolean;
+  onDetail?: (detail: boolean) => void;
   spin?: boolean; // turn slowly until someone takes hold of it
 };
 
@@ -87,8 +90,12 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   const mesh = useRef<THREE.Mesh>(null);
   useEffect(() => {
     if (!config.trimMask) return;
-    const t = new THREE.TextureLoader().load(config.trimMask, () => { uniforms.uTrimMask.value = t; uniforms.uTrimOn.value = 1; invalidate(); });
-    return () => { uniforms.uTrimOn.value = 0; t.dispose(); };
+    let active = true;
+    const t = new THREE.TextureLoader().load(config.trimMask, () => {
+      if (!active) return;
+      uniforms.uTrimMask.value = t; uniforms.uTrimOn.value = 1; invalidate();
+    }, undefined, () => { if (active) props.onError?.(); });
+    return () => { active = false; uniforms.uTrimOn.value = 0; t.dispose(); };
   }, [config.trimMask, uniforms, invalidate]);
 
   // Colour change: a short dye fade rather than a hard cut.
@@ -97,11 +104,11 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   useEffect(() => {
     if (first.current || still()) { material.color.copy(target); first.current = false; }
     const lum = 0.2126 * target.r + 0.7152 * target.g + 0.0722 * target.b;
-    material.sheenColor.copy(target).lerp(new THREE.Color("#ffffff"), 0.18).multiplyScalar(lum < 0.06 ? 0.5 : 0.35);
+    material.sheenColor.copy(target).lerp(new THREE.Color("#ffffff"), 0.18).multiplyScalar(lum < 0.06 ? (config.fabric === "twill" ? .97 : .68) : .35);
     uniforms.uHeather.value = heather ? 1 : 0;
     uniforms.uTrimColor.value.set(trimShade(hex));
     invalidate();
-  }, [target, hex, heather, material, uniforms, invalidate]);
+  }, [target, hex, heather, material, uniforms, invalidate, config.fabric]);
   useFrame((_, dt) => {
     const c = material.color; if (c.equals(target)) return;
     c.lerp(target, 1 - Math.exp(-Math.min(dt, 0.05) * 11));
@@ -203,7 +210,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   const told = useRef(false);
   const artReady = placements.every(p => arts.current.has(p.artUrl));
   useEffect(() => { told.current = false; invalidate(); }, [urls, artReady, invalidate]);
-  useFrame(() => { if (artReady && !told.current) { told.current = true; onReady?.(); } });
+  useFrame(() => { if (artReady && (!config.trimMask || uniforms.uTrimOn.value) && !told.current) { told.current = true; onReady?.(); } });
 
   return (
     <group>
@@ -215,7 +222,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
 
 // Light rig and camera. The rig turns with the camera, so the garment reads as
 // turning on a stand under fixed studio light and the back is lit like the front.
-function Rig({ config, box, view, controls, onFacing, zoomRef, spin }: { spin?: boolean; config: Studio3DStyle; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<(f: number) => void> }) {
+function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, onDetail }: Pick<GarmentStageProps,"expanded"|"onDetail"> & { spin?: boolean; config: Studio3DStyle; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<MoveCamera> }) {
   const { camera, size, scene, invalidate, gl } = useThree();
   const shadowSize = size.width < 600 ? 1024 : 2048;
   const key = useRef<THREE.DirectionalLight>(null), rig = useRef<THREE.Group>(null);
@@ -231,7 +238,20 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin }: { spin?: 
   useEffect(() => { if (spin) invalidate(); }, [spin, invalidate]);
   const facing = useRef<PlateView>(view), booted = useRef(false);
   const sph = useMemo(() => new THREE.Spherical(), []), off = useMemo(() => new THREE.Vector3(), []);
-  const put = (r: number, pol: number, az: number) => { off.setFromSphericalCoords(r, pol, az); camera.position.copy(centre).add(off); camera.lookAt(centre); };
+  const focus = () => (controls.current?.target as THREE.Vector3 | undefined) ?? centre;
+  const put = (r: number, pol: number, az: number) => {
+    off.setFromSphericalCoords(r, pol, az);
+    camera.position.copy(focus()).add(off);
+    camera.lookAt(focus());
+  };
+  const detail = useRef(false);
+  const shift = useMemo(() => new THREE.Vector3(), []);
+  const refocus = (point: THREE.Vector3) => {
+    const target = focus();
+    if (target === centre) return;
+    camera.position.add(shift.subVectors(point, target));
+    target.copy(point);
+  };
 
   useEffect(() => {
     const az = view === "back" ? Math.PI : 0;
@@ -239,41 +259,76 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin }: { spin?: 
     if (facing.current !== view) { facing.current = view; anim.current = { az, pol: polar, d: dist }; invalidate(); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
-  useEffect(() => { if (booted.current) { off.copy(camera.position).sub(centre); sph.setFromVector3(off); put(dist, sph.phi, sph.theta); controls.current?.update(); invalidate(); }
+  useEffect(() => {
+    if (!booted.current) return;
+    off.copy(camera.position).sub(focus()); sph.setFromVector3(off);
+    refocus(centre);
+    if (anim.current && !expanded) anim.current.d = dist;
+    put(dist, sph.phi, sph.theta); controls.current?.update(); invalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dist]);
-  useImperativeHandle(zoomRef, () => (f: number) => { off.copy(camera.position).sub(centre); sph.setFromVector3(off); anim.current = { az: sph.theta, pol: sph.phi, d: Math.min(dist * 1.15, Math.max(dist * 0.22, sph.radius * f)) }; invalidate(); });
+  }, [dist, expanded]);
+
+  useImperativeHandle(zoomRef, () => (f, fit) => {
+    off.copy(camera.position).sub(focus()); sph.setFromVector3(off);
+    if (fit) {
+      facing.current = fit;
+      anim.current = { az: fit === "back" ? Math.PI : 0, pol: polar, d: dist };
+    } else {
+      const d = (anim.current?.d ?? sph.radius) * f;
+      anim.current = { az: anim.current?.az ?? sph.theta, pol: anim.current?.pol ?? sph.phi,
+        d: THREE.MathUtils.clamp(d, dist * .22, dist * 1.15) };
+    }
+    invalidate();
+  });
 
   useFrame((_, dt) => {
-    off.copy(camera.position).sub(centre); sph.setFromVector3(off);
+    off.copy(camera.position).sub(focus()); sph.setFromVector3(off);
+    const orbit = controls.current;
+    const close = !!expanded && sph.radius < dist * .96;
+    if (orbit && close !== detail.current) {
+      detail.current = close;
+      orbit.mouseButtons.LEFT = close ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+      orbit.touches.ONE = close ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+      onDetail?.(close);
+    }
+    // Keep pan local to the garment. The zoomed-out camera is always centred.
+    if (orbit && !focus().equals(centre)) {
+      const limit = Math.max(0, 1 - sph.radius / dist) * dist * Math.tan(THREE.MathUtils.degToRad(FOV/2));
+      const delta = shift.subVectors(focus(), centre);
+      if (!close || delta.lengthSq() > limit * limit) {
+        delta.setLength(close ? limit : 0).add(centre);
+        camera.position.copy(off).add(delta);
+        focus().copy(delta);
+      }
+    }
     const a = anim.current;
     if (a) {
       const k = still() ? 1 : 1 - Math.exp(-Math.min(dt, 0.05) * 5.2);
       let da = a.az - sph.theta; da = Math.atan2(Math.sin(da), Math.cos(da));
       put(sph.radius + (a.d - sph.radius) * k, sph.phi + (a.pol - sph.phi) * k, sph.theta + da * k);
       if (Math.abs(da) < 0.002 && Math.abs(a.d - sph.radius) < 0.05 && Math.abs(a.pol - sph.phi) < 0.002) anim.current = null;
-      controls.current?.update(); invalidate(); off.copy(camera.position).sub(centre); sph.setFromVector3(off);
+      controls.current?.update(); invalidate(); off.copy(camera.position).sub(focus()); sph.setFromVector3(off);
     }
-    else if (spin && !held.current && !still()) { put(sph.radius, sph.phi, sph.theta - Math.min(dt, 0.05) * 0.32); controls.current?.update(); invalidate(); off.copy(camera.position).sub(centre); sph.setFromVector3(off); }
+    else if (spin && !held.current && !still()) { put(sph.radius, sph.phi, sph.theta - Math.min(dt, 0.05) * 0.32); controls.current?.update(); invalidate(); off.copy(camera.position).sub(focus()); sph.setFromVector3(off); }
     scene.environmentRotation.set(0, sph.theta, 0);
     if (rig.current) rig.current.rotation.y = sph.theta;
   });
 
   // The page keeps scrolling over the stage; pinch (or ctrl + wheel) zooms.
   useEffect(() => {
-    const el = gl.domElement.parentElement; if (!el) return;
+    const el = gl.domElement.parentElement; if (!el || expanded) return;
     const wheel = (e: WheelEvent) => { if (!e.ctrlKey && !e.metaKey) e.stopPropagation(); };
     el.addEventListener("wheel", wheel, { capture: true, passive: true }); return () => el.removeEventListener("wheel", wheel, { capture: true });
-  }, [gl]);
+  }, [gl, expanded]);
 
   const span = box.getSize(new THREE.Vector3()).length() * 0.6;
   return (
     <>
       <group position={centre}><group ref={rig} name="studio-lights">
-        <directionalLight ref={key} position={[-span * 1.32, span * 1.1, span * 1.21]} intensity={2.16} color="#fffaf2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={0.2} shadow-bias={-0.0006}>
+        <directionalLight ref={key} position={[-span * 1.42, span * 1.16, span * 1.13]} intensity={config.fabric === "twill" ? 2.88 : 2.38} color="#fffaf2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={Math.min(.2,span * .012)} shadow-bias={-0.0006}>
           <orthographicCamera attach="shadow-camera" args={[-span, span, span, -span, 0.1, span * 5]} />
         </directionalLight>
-        <directionalLight position={[span * 1.4, span * 0.5, -span * 0.9]} intensity={0.73} color="#f7f8ff" />
+        <directionalLight position={[span * 1.4, span * 0.83, -span * 0.74]} intensity={config.fabric === "twill" ? 1.42 : 1.03} color="#f7f8ff" />
       </group></group>
       <Environment resolution={256} frames={1}>
         <color attach="background" args={["#686665"]} />
@@ -283,75 +338,96 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin }: { spin?: 
         <Lightformer form="rect" intensity={2.0} color="#ffffff" position={[-6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={1.15} color="#ffffff" position={[0, 7, 0]} scale={[8, 8, 1]} target={[0, 0, 0]} />
       </Environment>
-      <OrbitControls ref={controls} target={centre} enablePan={false} enableDamping dampingFactor={0.07} rotateSpeed={0.75} minDistance={dist * 0.22} maxDistance={dist * 1.15}
+      <OrbitControls ref={controls} target={centre} enablePan={!!expanded} screenSpacePanning enableDamping dampingFactor={0.07} rotateSpeed={0.75} minDistance={dist * 0.22} maxDistance={dist * 1.15}
         minPolarAngle={Math.PI * 0.26} maxPolarAngle={Math.PI * 0.62}
         onStart={() => { anim.current = null; held.current = true; }}
-        onEnd={() => { off.copy(camera.position).sub(centre); sph.setFromVector3(off); const v: PlateView = Math.abs(sph.theta) > Math.PI / 2 ? "back" : "front"; if (v !== facing.current) { facing.current = v; onFacing?.(v); } }} />
+        onEnd={() => { off.copy(camera.position).sub(focus()); sph.setFromVector3(off); const v: PlateView = Math.abs(sph.theta) > Math.PI / 2 ? "back" : "front"; if (v !== facing.current) { facing.current = v; onFacing?.(v); } }} />
     </>
   );
 }
 
-function Scene(props: GarmentStageProps & { zoomRef: React.RefObject<(f: number) => void> }) {
+function Scene(props: GarmentStageProps & { zoomRef: React.RefObject<MoveCamera> }) {
   const parts = useParts(props.config.model);
   const controls = useRef<any>(null);
   const s = parts.box.getSize(new THREE.Vector3());
   return (
     <>
       <Garment {...props} parts={parts} controls={controls} />
-      <Rig config={props.config} box={parts.box} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} spin={props.spin} />
+      <Rig config={props.config} box={parts.box} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} spin={props.spin} expanded={props.expanded} onDetail={props.onDetail} />
       <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={props.config.hang ? 0.2 : 0.48} scale={Math.max(s.x, s.z) * 1.7} blur={props.config.hang ? 4 : 2.1} far={props.config.hang ? s.y * 0.5 : s.y * 0.7} resolution={512} color="#2a221a" />
     </>
   );
 }
 
-function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentStageProps,"config"|"hex"|"placements"> & { handleRef?: Ref<StageHandle>; zoomRef: React.RefObject<(f: number) => void> }) {
+function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentStageProps,"config"|"hex"|"placements"> & { handleRef?: Ref<StageHandle>; zoomRef: React.RefObject<MoveCamera> }) {
   const { gl, scene, camera, invalidate } = useThree();
+  // A proof has its own head-on camera. A PNG keeps the buyer's current angle.
+  // Both borrow the renderer synchronously and restore it before encoding.
+  const capture = useCallback(async (view?: PlateView, closeUp = false) => {
+    const mesh = scene.getObjectByName("studio-cloth") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
+    const rig = scene.getObjectByName("studio-lights"), box = mesh?.geometry.boundingBox;
+    const u = mesh?.material.userData.cloth as ReturnType<typeof garmentUniforms>;
+    if (!box || !rig || !u || (config.trimMask && !u.uTrimOn.value) ||
+        placements.some((p,i) => u.uMeta.value[i].x !== p.piece)) throw Error("Wait for the 3D preview.");
+    const ratio = gl.getPixelRatio(), size = gl.getSize(new THREE.Vector2());
+    const old = rig.rotation.y, env = scene.environmentRotation.y;
+    const selected = u.uMeta.value.map(m => m.z), guide = u.uGuide.value, colour = mesh.material.color.clone();
+    const out = document.createElement("canvas");
+    const scale = Math.min(2.5, 3200 / Math.max(size.x, size.y));
+    out.width = view ? 1600 : Math.round(size.x * scale);
+    out.height = view ? 2000 : Math.round(size.y * scale);
+    const x = out.getContext("2d")!;
+    try {
+      let lens: THREE.Camera = camera;
+      if (view) {
+        const mid = box.getCenter(new THREE.Vector3()), span = box.getSize(new THREE.Vector3());
+        const polar = THREE.MathUtils.degToRad(config.polar ?? 90), az = view === "front" ? 0 : Math.PI;
+        let height = Math.max(span.x * 1.25, span.y * Math.sin(polar) + span.z * Math.cos(polar)) * 1.12;
+        if (closeUp) {
+          // Re-render at native resolution around the artwork on the mesh.
+          // A front/back plate crop cannot account for the drape or camera tilt.
+          const side = view === "front" ? 1 : 2;
+          const r = u.uRect.value[placements.findIndex(p => p.piece === side)];
+          if (!r) throw Error("No artwork on this side.");
+          const { uv, aData, position } = mesh.geometry.attributes;
+          let nearest = Infinity, vertex = -1;
+          for (let i = 0; i < uv.count; i++) {
+            if ((side === 1 ? aData.getZ(i) : aData.getW(i)) < .5) continue;
+            const d = (uv.getX(i) - r.x)**2 + (uv.getY(i) - r.y - r.w / 2)**2;
+            if (d < nearest) { nearest = d; vertex = i; }
+          }
+          if (vertex === -1) throw Error("No print area on this side.");
+          mid.fromBufferAttribute(position, vertex);
+          height = Math.max(r.z * 1.25, r.w) * 1.58;
+        }
+        lens = new THREE.OrthographicCamera(-height*.4, height*.4, height*.5, -height*.5, .1, 300);
+        lens.position.setFromSphericalCoords(90, polar, az).add(mid);
+        lens.lookAt(mid);
+        rig.rotation.y = scene.environmentRotation.y = az;
+      } else {
+        const g = x.createRadialGradient(out.width / 2, out.height * .35, 0, out.width / 2, out.height * .35, out.height * .8);
+        g.addColorStop(0, "#f8f5ee"); g.addColorStop(.6, "#ece6dc"); g.addColorStop(1, "#e2dad0");
+        x.fillStyle = g; x.fillRect(0, 0, out.width, out.height);
+      }
+      u.uMeta.value.forEach(m => { m.z = 0; }); u.uGuide.value = 0;
+      mesh.material.color.set(hex);
+      gl.setDrawingBufferSize(out.width, out.height, 1); gl.render(scene, lens);
+      x.drawImage(gl.domElement, 0, 0);
+      if (gl.getContext().isContextLost()) throw Error("Reload the 3D preview.");
+    } finally {
+      rig.rotation.y = old; scene.environmentRotation.y = env;
+      u.uMeta.value.forEach((m,i) => { m.z = selected[i]; }); u.uGuide.value = guide;
+      mesh.material.color.copy(colour); gl.setDrawingBufferSize(size.x, size.y, ratio); invalidate();
+    }
+    return new Promise<Blob>((ok, no) => out.toBlob((b) => b ? ok(b) : no(new Error("Could not render this view.")), view ? "image/webp" : "image/png", .95));
+  }, [gl, scene, camera, invalidate, config, hex, placements]);
+
   useImperativeHandle(handleRef, () => ({
     zoom: (f) => zoomRef.current?.(f),
-    // Render an independent, head-on camera so a buyer's orbit or zoom never
-    // clips the proof. Use the same cloth shader and artwork as the editor.
-    async snapshot(view) {
-      const mesh = scene.getObjectByName("studio-cloth") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>;
-      const rig = scene.getObjectByName("studio-lights");
-      const box = mesh?.geometry.boundingBox;
-      const u = mesh?.material.userData.cloth as ReturnType<typeof garmentUniforms>;
-      if (!box || !rig || !u || (config.trimMask && !u.uTrimOn.value) ||
-          placements.some((p,i) => u.uMeta.value[i].x !== p.piece)) throw new Error("The 3D preview is still loading. Try again in a moment.");
-      const mid = box.getCenter(new THREE.Vector3()), span = box.getSize(new THREE.Vector3());
-      const polar = THREE.MathUtils.degToRad(config.polar ?? 90), az = view === "front" ? 0 : Math.PI;
-      const height = Math.max(span.x * 1.25, span.y * Math.sin(polar) + span.z * Math.cos(polar)) * 1.12;
-      const lens = new THREE.OrthographicCamera(-height*.4, height*.4, height*.5, -height*.5, .1, 300);
-      lens.position.setFromSphericalCoords(90, polar, az).add(mid);
-      lens.lookAt(mid);
-      const canvas = document.createElement("canvas"); canvas.width = 1600; canvas.height = 2000;
-      const size = gl.getSize(new THREE.Vector2()), ratio = gl.getPixelRatio(), old = rig.rotation.y, env = scene.environmentRotation.y;
-      const selected = u.uMeta.value.map(m => m.z), guide = u.uGuide.value, colour = mesh.material.color.clone();
-      try {
-        rig.rotation.y = scene.environmentRotation.y = az;
-        u.uMeta.value.forEach(m => { m.z = 0; }); u.uGuide.value = 0;
-        mesh.material.color.set(hex);
-        gl.setDrawingBufferSize(canvas.width,canvas.height,1);
-        gl.render(scene,lens);
-        canvas.getContext("2d")!.drawImage(gl.domElement,0,0);
-        if (gl.getContext().isContextLost()) throw new Error("Reload the 3D preview to save your design.");
-      } finally {
-        rig.rotation.y = old; scene.environmentRotation.y = env;
-        u.uMeta.value.forEach((m,i) => { m.z = selected[i]; }); u.uGuide.value = guide;
-        mesh.material.color.copy(colour);
-        gl.setDrawingBufferSize(size.x,size.y,ratio); invalidate();
-      }
-      return new Promise<Blob>((resolve,reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("Could not render this view.")), "image/webp", .95));
-    },
-    // A clean 2x frame on the stage's own backdrop.
-    async exportPng() {
-      const before = gl.getPixelRatio(); gl.setPixelRatio(Math.max(2, before)); gl.render(scene, camera);
-      const c = gl.domElement, out = document.createElement("canvas"); out.width = c.width; out.height = c.height;
-      const x = out.getContext("2d")!, g = x.createRadialGradient(c.width / 2, c.height * 0.35, 0, c.width / 2, c.height * 0.35, c.height * 0.8);
-      g.addColorStop(0, "#f8f5ee"); g.addColorStop(0.6, "#ece6dc"); g.addColorStop(1, "#e2dad0"); x.fillStyle = g; x.fillRect(0, 0, c.width, c.height); x.drawImage(c, 0, 0);
-      gl.setPixelRatio(before); invalidate();
-      return new Promise<Blob>((ok, no) => out.toBlob((b) => (b ? ok(b) : no(new Error("Could not export the image."))), "image/png"));
-    },
-  }), [gl, scene, camera, invalidate, zoomRef, config, hex, placements]);
+    fit: (side) => zoomRef.current?.(1, side),
+    snapshot: capture,
+    exportPng: () => capture(),
+  }), [capture, zoomRef]);
   return null;
 }
 
@@ -364,14 +440,14 @@ class StageGuard extends Component<{ onError: () => void; children: React.ReactN
 }
 
 export default function GarmentStage(props: GarmentStageProps) {
-  const zoomRef = useRef<(f: number) => void>(() => {});
+  const zoomRef = useRef<MoveCamera>(() => {});
   const lost = useRef(props.onError); lost.current = props.onError;
   return (
     <div className={`stage3d${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
       <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear([fabricUrl(props.config.fabric),props.config.detail.url]); lost.current?.(); }}><Canvas flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });
-          // A device that cannot compile the cloth gets the flat mockup, never an empty stage.
+          // The page offers a 3D retry if the device cannot compile the cloth.
           gl.debug.onShaderError = (g, program, vs, fs) => { console.error("[studio3d]", g.getShaderInfoLog(fs) || g.getShaderInfoLog(vs) || g.getProgramInfoLog(program)); lost.current?.(); };
         }}>
         <Suspense fallback={null}><Scene {...props} zoomRef={zoomRef} /></Suspense>

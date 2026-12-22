@@ -1,7 +1,8 @@
 import path from "node:path";
 import sharp from "sharp";
 import type { ArtworkPlacement, CatalogProduct, OrderInput } from "./types";
-import { buildCoverage, checkPrintable, helperMaps2D, MM, type PlateManifest } from "./plates";
+import { buildCoverage, helperMaps2D, MM, type PlateManifest } from "./plates";
+import { checkPrintBounds } from "./print-area";
 import plates from "./plates.generated.json";
 import { presetsFor } from "./presets";
 import { validMockupUrls } from "./mockup-urls";
@@ -34,13 +35,12 @@ export async function validateArt(product: CatalogProduct, item: ArtLine) {
     if (!source || !preview || source[1] !== preview[1] || source[2] === preview[2] || !/^mockup-preview(-2)?\.png$/.test(preview[2]) || !p.artworkFileName?.trim() || p.artworkFileName.length>300) throw new Error("Upload the original artwork again.");
     if (![s.widthIn,s.heightIn,s.belowHpsIn,s.fromCenterIn].every(Number.isFinite) || s.widthIn<=0 || s.heightIn<=0 || s.belowHpsIn<0 || p.art?.r || !p.art || !p.box || typeof s.horizontal !== "string" || s.horizontal.length>40) throw new Error("Check the artwork dimensions.");
     if (p.pantones && (!Array.isArray(p.pantones) || p.pantones.length>Math.min(12,method.maxColors ?? 12) || new Set(p.pantones.map(c=>c.code)).size!==p.pantones.length || p.pantones.some(c=>!PMS_PALETTE.some(v=>v.code===c.code && v.name===c.name && v.hex===c.hex)))) throw new Error("Check the artwork colours.");
-    if (product.slug.endsWith("-jacket") && p.view==="front" && Math.abs(s.fromCenterIn) <= s.widthIn/2) throw new Error("Move the artwork clear of the zipper.");
     const clearance = ["headwear","bag","accessory"].includes(product.category) ? .4 : .75;
     const w = Math.round(cal.w/4), h = Math.round(cal.h/4);
     const pixels = await sharp(path.join(process.cwd(),"public/plates",product.slug,p.view+".webp")).ensureAlpha().resize(w,h).raw().toBuffer();
     const maps = helperMaps2D(new Uint8ClampedArray(pixels), w,h,.25,cal,p.view);
     const coverage = buildCoverage(maps.uv,maps.pieces,p.view==="front"?1:2,clearance*MM);
-    const check = checkPrintable(coverage,{u0:(s.fromCenterIn-s.widthIn/2)*MM,vTop:-s.belowHpsIn*MM,w:s.widthIn*MM,h:s.heightIn*MM},clearance);
+    const check = checkPrintBounds(product.slug, p.view, coverage, clearance, s.fromCenterIn, s.belowHpsIn, s.widthIn, s.heightIn);
     if (!check.ok) throw new Error(check.reason);
     p.zoneLabel = preset.label;
     p.widthIn = s.widthIn; p.heightIn = s.heightIn;

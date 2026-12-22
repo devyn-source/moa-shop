@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { checkStudioPlacement, placementAspect, studioAreas } from "@/lib/print-area";
+import printAreas from "@/lib/print-areas.generated.json";
+import manifests from "@/lib/plates.generated.json";
+import { buildCoverage, helperMaps2D, MM, type PlatePlacement, type PlateView } from "@/lib/plates";
+import { seedProducts } from "@/lib/seed";
+import { STUDIO_3D } from "@/lib/studio3d";
+
+describe("3D editor and server print boundaries", () => {
+  it("covers every studio style", () => {
+    expect(Object.keys(printAreas).sort()).toEqual(Object.keys(STUDIO_3D).sort());
+  });
+  for (const slug of Object.keys(printAreas) as (keyof typeof printAreas)[]) {
+    it("matches every cell of the checkout mask on " + slug, async () => {
+      const manifest = manifests[slug], source = printAreas[slug], grids = studioAreas(source);
+      expect(source.version).toBe(manifest.v);
+      const product = seedProducts.find(p => p.slug === slug)!;
+      const clearance = ["headwear", "bag", "accessory"].includes(product.category) ? .4 : .75;
+      expect(source.clearance).toBe(clearance);
+      expect(Object.keys(grids)).toEqual(Object.keys(manifest.views));
+      for (const [side, cal] of Object.entries(manifest.views)) {
+        const view = side as PlateView;
+        const w = Math.round(cal.w/4), h = Math.round(cal.h/4);
+        const pixels = await sharp("public/plates/" + slug + "/" + side + ".webp").ensureAlpha().resize(w,h).raw().toBuffer();
+        const maps = helperMaps2D(new Uint8ClampedArray(pixels),w,h,.25,cal,view);
+        const expected = buildCoverage(maps.uv, maps.pieces, view === "front" ? 1 : 2, clearance * MM);
+        const actual = grids[view]!;
+        expect(Buffer.from(actual.inside).equals(Buffer.from(expected.inside))).toBe(true);
+        for (const k of ["piece","cell","u0","v0","cols","rows"] as const) expect(actual[k]).toBe(expected[k]);
+      }
+    });
+  }
+  const q: PlatePlacement = { id: "left-chest", artUrl: "test", piece: 1, fromCfIn: 4.5, widthIn: 3.5, belowHpsIn: 8 };
+  const jacket = studioAreas(printAreas["work-jacket"]);
+  it("rejects a zipper overlap on the front only", () => {
+    expect(checkStudioPlacement("work-jacket",jacket,.75,q,1).ok).toBe(true);
+    expect(checkStudioPlacement("work-jacket",jacket,.75,{ ...q, fromCfIn: 0 },1).reason).toMatch(/zipper/);
+    expect(checkStudioPlacement("work-jacket",jacket,.75,{ ...q, piece: 2, fromCfIn: 0 },1).ok).toBe(true);
+  });
+  it("offers the largest safe eighth-inch fit without moving the centre", () => {
+    const result = checkStudioPlacement("work-jacket",jacket,.75,{ ...q, widthIn: 10 },1);
+    expect(result.ok).toBe(false);
+    expect(result.fitWidth).toBeDefined();
+    expect(checkStudioPlacement("work-jacket",jacket,.75,{ ...q, widthIn: result.fitWidth! },1).ok).toBe(true);
+    expect(checkStudioPlacement("work-jacket",jacket,.75,{ ...q, widthIn: result.fitWidth! + .125 },1).ok).toBe(false);
+  });
+  it("blocks uncalibrated sides and uses the correct artwork for each side", () => {
+    expect(checkStudioPlacement("dad-hat",studioAreas(printAreas["dad-hat"]),.4,{...q,piece:2},1).ok).toBe(false);
+    expect(placementAspect({...q,pixelWidth:450,pixelHeight:300},2)).toBe(1.5);
+    expect(placementAspect({...q,aspect:3},2)).toBe(3);
+  });
+});
+
+describe("seams inside the model silhouette", () => {
+  const q: PlatePlacement = { id: "front-centre", artUrl: "test", piece: 1, fromCfIn: 0, widthIn: 3.5, belowHpsIn: 1.75 };
+  it("keeps cap art on the crown without changing the uploaded placement", () => {
+    const grid = studioAreas(printAreas["dad-hat"]);
+    const check = checkStudioPlacement("dad-hat", grid, .4, q, 1.285);
+    expect(check.reason).toMatch(/brim/);
+    expect(q.widthIn).toBe(3.5);
+    expect(check.fitWidth).toBe(2.625);
+    expect(checkStudioPlacement("dad-hat", grid, .4, { ...q, widthIn: check.fitWidth! }, 1.285).ok).toBe(true);
+  });
+  it("keeps tote art off the handles and front pocket opening, keeping the back independent", () => {
+    const grid = studioAreas(printAreas["standard-tote"]);
+    const art = { ...q, widthIn: 10, belowHpsIn: 3 };
+    const check = checkStudioPlacement("standard-tote", grid, .4, art, 1.285);
+    expect(check.reason).toMatch(/handles/);
+    const resized = { ...art, widthIn: check.fitWidth! };
+    expect(checkStudioPlacement("standard-tote",grid,.4,resized,1.285).reason).toMatch(/pocket/);
+    expect(checkStudioPlacement("standard-tote",grid,.4,{...resized, piece: 2},1.285).ok).toBe(true);
+    expect(checkStudioPlacement("standard-tote",grid,.4,{...resized, belowHpsIn: check.fitBelowHpsIn!},1.285).ok).toBe(true);
+  });
+});

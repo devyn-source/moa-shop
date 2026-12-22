@@ -77,10 +77,15 @@ vec3 bump(vec3 pos, vec3 n, vec2 dH, float face) {
 }
 // One thread layer: satin rows on a slant with staggered ends.
 float threads(vec2 q, out float tone) {
-  const float D = 42.; float a = .62 + .12*sin(q.x*3.5); q = mat2(cos(a), -sin(a), sin(a), cos(a)) * q;
+  // Bend the rows locally. Rotating every vertex about the artwork origin
+  // made stitch density change with distance from the left edge of a logo.
+  const float D = 42.;
+  q = mat2(.814, -.581, .581, .814) * q;
+  q.y += .018 * sin(q.x * 3.5) + .004 * sin(q.x * 8. + q.y * 2.);
+  float fade = 1. - smoothstep(.35, .9, fwidth(q.y * D));
   float row = floor(q.y * D); float f = fract(q.y * D) - .5; float seg = fract(q.x * 5.5 + mod(row, 4.) * .27);
   tone = h31(vec3(row, floor(q.x * 5.5 + mod(row, 4.) * .27), 3.)) - .5;
-  float fade = 1. - smoothstep(.35, .9, fwidth(q.y * D));
+  tone *= fade;
   return sqrt(max(0., 1. - 4. * f * f)) * (.72 + .28 * smoothstep(0., .08, seg) * (1. - smoothstep(.92, 1., seg))) * fade + .6 * (1. - fade);
 }
 `;
@@ -120,6 +125,42 @@ const FRAG_COLOR = /* glsl */ `
   base *= mix(1., mix(.62, 1.20, smoothstep(.30, .66, fib)), uHeather);
 
   gHeight = wale * .022 * cord * wf; gInk = 0.; gRough = clamp(roughness + dry * .12 + slub * .08, .42, .99); gClothMix = 1.;
+  #ifdef TWILL_CAP
+    // Follow the six curved gores of the existing crown. These are the
+    // ellipse, seam offsets and stitch pitch used in studio3d/proc.py.
+    vec2 ringPos = vObj.xz / vec2(3.42,3.75);
+    ringPos.y /= 1. + .03 * clamp((vObj.y - .6) / 4.05,0.,1.) * max(0.,normalize(ringPos + .00001).y);
+    float theta = atan(ringPos.x, ringPos.y + 1e-6);
+    float radius = length(ringPos) * 3.585;
+    float arc = abs(fract(theta * .95493 + .5) - .5) * 1.047198 * radius;
+    float crown = (1. - smoothstep(1.,1.03,length(ringPos))) * smoothstep(.36,.83,radius);
+    float gap = abs(arc - .10);
+    float stitchDist = abs(fract((vObj.y + .35 * max(0.,3.5-radius)) / .11) - .5);
+    float stitch = (1. - smoothstep(.008,.023,gap)) * (1. - smoothstep(.28,.48,stitchDist));
+    float seam = exp(-arc*arc*330.);
+    float pull = exp(-arc*arc*4.5);
+    float wrinkle = vnoise(vObj * vec3(1.9,3.4,1.9) + 6.) - .5;
+    float softness = 1. - smoothstep(.5,3.7,vObj.y);
+    float detail = 1. - smoothstep(.014,.052,footprint);
+    gHeight += crown * (detail * (.008*stitch - .012*seam)
+      + wrinkle * (.048*pull + .055*softness) + .026*slub);
+    base *= 1. + crown * (detail*(.24*stitch - .20*seam) + .11*wrinkle);
+    // The weave turns with each crown panel. A planar stripe projected
+    // across the dome makes concentric rings at oblique viewing angles.
+    float across = (fract(theta * .95493 + .5) - .5) * 1.047198 * radius;
+    float twill = (across * .82 + vObj.y * .57 + wrinkle * .016) * 23.;
+    float bill = dot(vObj.xz,vec2(.82,.57)) * 23.;
+    float grain = sin(6.2831853*twill) * (1.-smoothstep(.25,.54,fwidth(twill))) * crown
+      + sin(6.2831853*bill) * (1.-smoothstep(.25,.54,fwidth(bill))) * (1.-crown);
+    base *= 1. + .072 * grain;
+    gHeight += .00082 * grain;
+  #endif
+  #ifdef BRUSHED_FLEECE
+    // Nap catches the grazing light in clumps, particularly around the rib.
+    float nap = vnoise(vObj * vec3(9.4,6.2,9.4)) - .5;
+    base *= 1. + nap * .105;
+    gHeight += .006 * nap + .022 * slub;
+  #endif
   float ring = 0.; vec3 ringCol = vec3(.69, .28, .19);
   // The outline skips cloth where the print coordinates jump (seams and folds).
 #define LAYER(I) { vec4 r = uRect[I], m = uMeta[I]; float on = sideOf(m.x); vec2 p = artUv(I, r, m); \\
@@ -127,7 +168,7 @@ const FRAG_COLOR = /* glsl */ `
     if (m.x > .5) { \\
       float lift = 0., rough = .70, keep = .73; vec3 c = art; \\
       if (m.y < .5) { c *= 1. + dry * .52 + slub * .06; lift = .003 * a; } \\
-      else if (m.y < 1.5) { float tn; float th = threads(p * r.zw, tn); c *= (.72 + .40 * th) * (1. + tn * .15); lift = a * (.020 + .012 * th) + soft * .030; rough = .38; keep = .12;; } \\
+      else if (m.y < 1.5) { float tn; float th = threads(p * r.zw, tn); c *= (.72 + .40 * th) * (1. + tn * .15); lift = a * (.020 + .012 * th) + soft * .030; rough = .38; keep = .12; } \\
       else { lift = smoothstep(.0, .95, soft) * .075; rough = .40; keep = 0.; } \\
       float shade = (m.y < .5 ? 0. : .42) * clamp(soft * 1.6 - a, 0., 1.); base *= 1. - shade; \\
       base = mix(base, c, a * (m.y < .5 ? .965 : 1.)); gInk = max(gInk, a); gHeight += lift; gRough = mix(gRough, rough, a); gClothMix = min(gClothMix, mix(1., keep, a)); \\
@@ -150,6 +191,9 @@ const FRAG_COLOR = /* glsl */ `
 
 export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle) {
   const m = new THREE.MeshPhysicalMaterial({ color: "#cccccc", roughness: s.roughness, metalness: 0, side: THREE.DoubleSide, sheen: s.sheen, sheenRoughness: 0.55, specularIntensity: s.fabric === "nylon" ? 0.7 : 0.35 });
+  m.defines ??= {};
+  if (s.fabric === "twill") m.defines.TWILL_CAP = 1;
+  if (s.fabric === "fleece") m.defines.BRUSHED_FLEECE = 1;
   m.userData.cloth = uniforms;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);
