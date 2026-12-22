@@ -424,3 +424,6 @@ html { scroll-padding: calc(var(--head) + 16px) 0 calc(var(--bar) + 20px); }
 }
 body:has(.pdpx-bottombar) { padding-bottom: 0; }
 body:has(.pdpx-bottombar) .ft { padding-bottom: calc(var(--bar) + 28px); }
+.pdpx-area-opt.is-on, .pdpx-area-opt:hover { outline: 0; border: 0; box-shadow: none; background: none; }
+.pdpx-bb-dot { flex: none; margin: 2px 8px 2px 2px; box-shadow: none; outline: 1.5px solid #fff; outline-offset: 0; overflow: visible; }
+.pdpx-bb-cell strong { overflow: visible; }
