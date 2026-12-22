@@ -3,7 +3,7 @@
 // The 3D stage: the garment at true size, turned by dragging, with the artwork on
 // the cloth. In placement mode the artwork itself can be dragged and resized; it
 // reports inches, the same numbers the photo mockup and the factory sheet use.
-import { Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
+import { Component, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, OrbitControls, useGLTF, useTexture } from "@react-three/drei";
 import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
@@ -74,11 +74,14 @@ type Drag = { id: string; mode: "move" | "size"; du: number; dv: number };
 function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enabled: boolean } | null>; parts: Parts }) {
   const { config, hex, heather, placements, editable, selectedId, badIds, onChange, onSelect, onReady, parts, controls } = props;
   const { gl, camera, invalidate, raycaster } = useThree();
-  const fabric = useTexture(fabricUrl(config.fabric));
+  const [fabric, sewn] = useTexture([fabricUrl(config.fabric), config.detail.url]);
   const uniforms = useMemo(() => {
     fabric.wrapS = fabric.wrapT = THREE.RepeatWrapping; fabric.colorSpace = THREE.NoColorSpace; fabric.anisotropy = 8; fabric.needsUpdate = true;
-    return garmentUniforms(fabric, config);
-  }, [fabric, config]);
+    sewn.colorSpace = THREE.NoColorSpace; sewn.anisotropy = 8; sewn.needsUpdate = true;
+    const u = garmentUniforms(fabric, config), d = config.detail;
+    u.uDetail.value = sewn; u.uBox.value.set(d.halfW, d.bottom, d.top, 1);
+    return u;
+  }, [fabric, sewn, config]);
   const material = useMemo(() => makeGarmentMaterial(uniforms, config), [uniforms, config]);
   useEffect(() => () => material.dispose(), [material]);
   const mesh = useRef<THREE.Mesh>(null);
@@ -211,8 +214,9 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin }: { spin?: 
   const { centre, dist } = useMemo(() => {
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((FOV * Math.PI) / 360), aspect = size.width / Math.max(1, size.height);
     const m = config.hang ? 1.16 : 1.3;
-    return { centre: c, dist: Math.max((s.y * m) / 2 / t, (Math.max(s.x, s.z * 0.62) * m) / 2 / (t * aspect)) + s.z / 2 };
-  }, [box, size.width, size.height, config.hang]);
+    const pol = ((config.polar ?? 87) * Math.PI) / 180, tall = s.y * Math.sin(pol) + s.z * Math.cos(pol); // height as the camera sees it, looking down
+    return { centre: c, dist: Math.max((tall * m) / 2 / t, (Math.max(s.x, s.z * 0.62) * m) / 2 / (t * aspect)) + s.z / 2 };
+  }, [box, size.width, size.height, config.hang, config.polar]);
   const polar = ((config.polar ?? 87) * Math.PI) / 180;
   const anim = useRef<{ az: number; pol: number; d: number } | null>(null);
   const held = useRef(false);
@@ -309,12 +313,20 @@ function Capture({ handleRef, zoomRef }: { handleRef?: Ref<StageHandle>; zoomRef
   return null;
 }
 
+// A model or texture that will not load must cost the 3D view only, never the page around it.
+class StageGuard extends Component<{ onError: () => void; children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error: unknown) { console.error("[studio3d]", error); this.props.onError(); }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 export default function GarmentStage(props: GarmentStageProps) {
   const zoomRef = useRef<(f: number) => void>(() => {});
   const lost = useRef(props.onError); lost.current = props.onError;
   return (
     <div className={`stage3d${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
-      <Canvas flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+      <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); lost.current?.(); }}><Canvas flat shadows="soft" frameloop="demand" dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });
           // A device that cannot compile the cloth gets the flat mockup, never an empty stage.
@@ -322,7 +334,7 @@ export default function GarmentStage(props: GarmentStageProps) {
         }}>
         <Suspense fallback={null}><Scene {...props} zoomRef={zoomRef} /></Suspense>
         <Capture handleRef={props.handleRef} zoomRef={zoomRef} />
-      </Canvas>
+      </Canvas></StageGuard>
     </div>
   );
 }

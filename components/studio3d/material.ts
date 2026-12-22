@@ -11,6 +11,7 @@ export type GarmentUniforms = ReturnType<typeof garmentUniforms>;
 export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
   return {
     uFabric: { value: fabric }, uTile: { value: s.tileIn }, uRelief: { value: s.relief }, uHeather: { value: 0 },
+    uDetail: { value: blank() as THREE.Texture }, uBox: { value: new THREE.Vector4(1, 0, 1, 0) }, // sewing detail map: half width, bottom, top (in), on
     uTrimMask: { value: blank() as THREE.Texture }, uTrimColor: { value: new THREE.Color() }, uTrimOn: { value: 0 }, // corduroy collar
     uArt: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] }, uMask: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] },
     uRect: { value: Array.from({ length: MAX_ART }, () => new THREE.Vector4(0, 0, 1, 1)) }, // centre u, top v, width, height (in)
@@ -28,10 +29,10 @@ vData = aData; vPrint = uv; vObj = position; vObjN = normal;
 
 const FRAG_HEAD = /* glsl */ `
 varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
-uniform sampler2D uFabric, uTrimMask; uniform vec3 uTrimColor; uniform float uTile, uRelief, uHeather, uGuide, uTrimOn;
+uniform sampler2D uFabric, uTrimMask, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uTile, uRelief, uHeather, uGuide, uTrimOn;
 uniform sampler2D uArt[${MAX_ART}]; uniform sampler2D uMask[${MAX_ART}];
 uniform vec4 uRect[${MAX_ART}]; uniform vec4 uMeta[${MAX_ART}];
-float gHeight; float gInk; float gRough; float gClothMix; vec3 gWeave;
+float gHeight; float gInk; float gRough; float gClothMix; vec3 gWeave; vec3 gSew;
 
 float h31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vnoise(vec3 p) {
@@ -72,11 +73,11 @@ const FRAG_COLOR = /* glsl */ `
   float slub = vnoise(vObj * vec3(1.6, 3.4, 1.6)) * .6 + vnoise(vObj * vec3(7., 11., 7.)) * .4 - .5; // yarn irregularity you see from a step back
   float tone = 1. + (cloth.a - .5) * .22 + (cloth.b - .5) * .20 + slub * .07;
 
-  // rib trims: vertical 2x2 grooves
-  float rib = smoothstep(.45, .55, vData.g);
-  float rc = (bw.x > bw.z ? vObj.z : vObj.x) * 6.; float rf = 1. - smoothstep(.25, .7, fwidth(rc));
-  float groove = pow(abs(sin(rc * 3.14159)), .55);
-  tone *= mix(1., mix(.93, .74 + .30 * groove, rf), rib);
+  // sewing: seams, thread, rib, zip tape and knit loops, traced in inches front and back
+  vec2 dq = vec2((vObj.x + uBox.x) / (4. * uBox.x), (vObj.y - uBox.y) / (uBox.z - uBox.y));
+  vec3 sew = textureGrad(uDetail, dq + vec2(vObjN.z < 0. ? .5 : 0., 0.), dFdx(dq), dFdy(dq)).rgb - .5;
+  float sewOn = uBox.w * smoothstep(.08, .32, abs(normalize(vObjN).z));
+  gSew = vec3(sew.xy * 2. * sewOn, 0.); tone *= 1. + sew.z * 1.1 * sewOn;
 
   // heather: light and dark fibres twisted together
   vec3 fq = vec3(vObj.x + vObj.y * .10, vObj.y, vObj.z);
@@ -89,7 +90,7 @@ const FRAG_COLOR = /* glsl */ `
   vec3 base = dyed * tone;
   base *= mix(1., mix(.62, 1.20, smoothstep(.30, .66, fib)), uHeather);
 
-  gHeight = groove * .035 * rib * rf + wale * .022 * cord * wf; gInk = 0.; gRough = roughness; gClothMix = 1.;
+  gHeight = wale * .022 * cord * wf; gInk = 0.; gRough = roughness; gClothMix = 1.;
   float ring = 0.; vec3 ringCol = vec3(.69, .28, .19);
   // The outline skips cloth where the print coordinates jump (seams and folds).
 #define LAYER(I) { vec4 r = uRect[I], m = uMeta[I]; float on = sideOf(m.x); vec2 p = artUv(I, r, m); \\
@@ -133,6 +134,7 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
       .replace("#include <normal_fragment_maps>", /* glsl */ `
         float near1 = 1. - smoothstep(.25, 1.1, fwidth(vObj.x + vObj.y + vObj.z) / uTile * 6.);
         normal = normalize(normal + (mat3(viewMatrix) * gWeave) * uRelief * gClothMix * mix(.35, 1.6, near1));
+        vec3 sewV = mat3(viewMatrix) * gSew; normal = normalize(normal - (sewV - normal * dot(sewV, normal)) * mix(.45, 1., gClothMix));
         normal = bump(-vViewPosition, normal, vec2(dFdx(gHeight), dFdy(gHeight)), faceDirection);`)
       .replace("#include <opaque_fragment>", `outgoingLight = mix(outgoingLight, gOutline.rgb, gOutline.a);\n#include <opaque_fragment>`);
   };

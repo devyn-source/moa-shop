@@ -5,14 +5,15 @@
   "front": {
    "w": 2400,
    "h": 3000,
-   "hpsY": 531.0,
+   "hpsY": 524.9,
    "cfX": 1200.0,
-   "pxPerIn": 215.222
+   "pxPerIn": 216.678
   }
  },
  "base": "light",
- "v": "4d883c3460",
+ "v": "b6b0fa0537",
  "colours": {
   "light": "#C8C8C8"
- }
+ },
+ "card": "card-e2f4bcb853.webp"
 }

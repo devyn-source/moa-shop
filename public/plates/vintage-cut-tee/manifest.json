@@ -5,21 +5,21 @@
   "front": {
    "w": 2400,
    "h": 3000,
-   "hpsY": 643.0,
+   "hpsY": 635.4,
    "cfX": 1200.0,
-   "pxPerIn": 64.037
+   "pxPerIn": 64.026
   },
   "back": {
    "w": 2400,
    "h": 3000,
-   "hpsY": 643.0,
-   "cfX": 1199.5,
-   "pxPerIn": 64.0
+   "hpsY": 635.4,
+   "cfX": 1200.0,
+   "pxPerIn": 64.026
   }
  },
  "base": "light",
- "v": "1e7a12d6c5",
- "card": "card-777dadc10b.webp",
+ "v": "87ecd04025",
+ "card": "card-260314f093.webp",
  "colours": {
   "light": "#C8C8C8"
  }

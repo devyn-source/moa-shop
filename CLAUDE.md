@@ -115,13 +115,15 @@ Factory grading specs (xlsx) → parsed into `product_zones.measurements` (POMs 
 
 ## 3D stage, tech packs and factory routing (Dec 2026)
 - 3D: `components/studio3d/`, config `lib/studio3d.ts` (bump `V` whenever a model or texture changes; files are cached for a year). Models are in inches at size M, fitted to the catalogue mockups. They are built outside this repo in `~/projects/moa-express-render/studio3d` (`./one.sh <style>`). Any 3D failure falls back to the flat mockup.
+- Every mockup on the site comes from the 3D models (Dec 21, 2026): no flat artwork. `studio3d/full.sh <style>` rebuilds a model plus its sewing map (`public/studio3d/detail/`, seams, stitches, rib and knit in inches, read by the live shader). `~/projects/moa-express-render/publish3d.py render [styles]` then `publish3d.py write` makes the plates, cards and collar masks and rewrites `lib/plates.generated.json`. It replaces build_2d_plates.py, make_cards.py and make_card_backs.py.
+- `StageGuard` in `GarmentStage.tsx` drops to the flat view when a model fails to load. Test it by blocking `*.glb`.
 - Art inches come from `lib/plates.generated.json` (scale measured shoulder to hem). The 3D, the flat mockup and the tech pack all read the same numbers.
 - Tech packs: `lib/techpack/`, drawn on request at `/api/admin/tech-pack?order=<shop order id>` or `?style=<slug>`. Specs come from `scripts/launch-specs.mjs` until someone edits them at `/admin/specs`. A pack reads DRAFT until its spec is locked.
 - Routing: `lib/factory-routing.ts` only suggests. `lib/handoff.ts` prepares the internal handoff after the last proof approval, and only when every spec is locked. Neither sends anything to a factory.
 
 ## Customer pages: design (Dec 21, 2026)
 - `app/shop.css` loads last and owns every customer page. It follows magnumopus.agency: cutouts on cream, big left titles, all text #1E1E1E, no lines, frames, grey text or rounded images, black buttons, choices shown by a solid black fill or bold. It replaces the older visual rules below for customer pages; admin screens keep `globals.css`.
-- Home opens on `components/hx/HeroStage.tsx` (the real 3D stage). Style cards read `lib/style-cards.ts`; back views come from `~/projects/moa-express-render/make_card_backs.py`.
+- Home opens on `components/hx/HeroStage.tsx` (the real 3D stage). Style cards read `lib/style-cards.ts`; front and back cards come from `~/projects/moa-express-render/publish3d.py`.
 - Request limits live in this project's Supabase (`take_rate_limit`), see `lib/rate-limit.ts`.
 
 ## Brand — match MOA OS exactly (do not approximate)

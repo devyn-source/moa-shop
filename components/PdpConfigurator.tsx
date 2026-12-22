@@ -1096,14 +1096,7 @@ export function PdpConfigurator({
     <section className="pdpx">
       <div className="pdpx-stage">
         <div className="pdpx-stage-toolbar">
-          {studio && plateOn ? (
-            <div className="pdpx-view-pills" role="group" aria-label="Preview type">
-              {(["3d", "photo"] as const).map((m) => (
-                <button key={m} type="button" aria-pressed={previewMode === m} className={`pdpx-pill${previewMode === m ? " is-on" : ""}`} onClick={() => setPreviewMode(m)}>{m === "3d" ? "3D" : "Flat"}</button>
-              ))}
-            </div>
-          ) : <span aria-hidden />}
-          {plateOn ? (
+          {plateOn && availableViews.length < 2 ? <span aria-hidden /> : plateOn ? (
             <div className="pdpx-view-pills" role="tablist" aria-label="Garment view">
               {(["front", "back"] as const).filter((v) => (plate!.manifest.kind === "2d" ? plate!.manifest.views?.[v] : plate!.manifest.hpsUv?.[v])).map((v) => (
                 <button key={v} type="button" role="tab" aria-selected={plateView === v} className={`pdpx-pill${plateView === v ? " is-on" : ""}`} onClick={() => setPlateView(v)}>
