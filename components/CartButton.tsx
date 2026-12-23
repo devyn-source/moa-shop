@@ -17,8 +17,11 @@ export function CartButton() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const show = () => {
-    if (timer.current) clearTimeout(timer.current);
-    setOpen(true);
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    if (!open) setOpen(true);
   };
   // small delay so moving cursor from button → panel doesn't flicker it shut
   const hideSoon = () => {
@@ -27,7 +30,10 @@ export function CartButton() {
   };
 
   return (
-    <div className="cart-wrap" onMouseEnter={show} onMouseLeave={hideSoon} onFocus={show} onBlur={hideSoon}>
+    // Closing the 3D viewer can uncover Cart under a stationary pointer.
+    // Wait for movement over the link, while preserving keyboard focus.
+    <div className="cart-wrap" onPointerMove={e => { if (e.pointerType !== "touch") show(); }}
+      onPointerLeave={hideSoon} onFocus={show} onBlur={hideSoon}>
       <Link href="/cart" className="cart-button" aria-label={`Cart, ${count} items`}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           <path d="M4 5h2l1.5 11h10L20 8H7" />
