@@ -294,6 +294,23 @@
   .hx-tiles, .cs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ft { grid-template-columns: 1fr; padding-bottom: 100px; }
 }
+@media (min-width: 1000px) {
+  .hs { max-height: min(69vw, 1100px); }
+  .hs-stage { inset-inline: min(24vw, 385px); }
+  .hs-copy { width: min(330px, 20vw); }
+  .hs-current { max-width: 20vw; text-align: right; }
+}
+@media (min-width: 761px) and (max-width: 999px) {
+  .hs { height: auto; min-height: 0; display: flex; flex-direction: column; }
+  .hs-word { position: static; margin: 12px var(--hx-pad) 0; }
+  .hs-stage { position: relative; inset: auto; height: clamp(350px, 52svh, 75vw); margin-top: -5vw; }
+  .hs-pick { position: static; order: 2; align-items: center; gap: 6px; }
+  .hs-styles { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; padding: 0 var(--hx-pad); text-align: center; }
+  .hs-styles button { min-height: 44px; font-size: 11px; }
+  .hs-design { justify-content: center; width: calc(100% - 2 * var(--hx-pad)); }
+  .hs-colours button { width: 44px; height: 44px; }
+  .hs-copy { position: static; order: 3; width: auto; padding: 28px var(--hx-pad) 0; }
+}
 @media (max-width: 760px) {
   .site-nav { gap: 15px; }
   .nav-link, .cart-button { font-size: 10px; letter-spacing: 0; }
@@ -310,6 +327,7 @@
   .hs-styles button { min-height: 44px; }
   .hs-design { display: flex; width: calc(100% - 2 * var(--hx-pad)); justify-content: center; }
   .hs-colours button { width: 42px; min-height: 40px; }
+  .hs-copy { position: static; order: 3; width: auto; padding: 18px var(--hx-pad) 0; }
   .tile-link { gap: 5px; }
   .tile-link .hx-tile-name { min-height: 2.8em; }
   .tile-link .hx-tile-meta { min-height: 3em; }
@@ -319,7 +337,6 @@
   .tile-options .hx-tile-meta, .tile-turn { font-size: 10px; }
   .hx-tile-meta { text-wrap: balance; }
   .tile-turn { gap: 3px; }
-  .hs-copy { position: static; order: 3; width: auto; padding: 18px var(--hx-pad) 0; }
   .hx-sticky { border-radius: 0; left: 0; right: 0; bottom: 0; padding: 12px var(--hx-pad) calc(12px + env(safe-area-inset-bottom)); background: #000; color: #fff; box-shadow: none; }
   .hx-sticky a { min-height: 48px; border-radius: var(--r); background: var(--red); }
 }
