@@ -65,7 +65,7 @@ it("uses the matching 3D colour for both jacket sides even if only one is decora
   for (const variant of variants) {
     for (const side of ["front", "back"] as const) {
       const hex = variant.colorHex;
-      const mockup = (await renderMockup("work-jacket", side, hex.toLowerCase(), false, []))!;
+      const mockup = (await renderMockup("work-jacket", side, hex.toLowerCase()))!;
       const original = sharp("public/plates/work-jacket/" + blanks[hex.toUpperCase()][side]);
       const patch = { left: 450, top: 680, width: 500, height: 260 };
       const reference = await original.resize(mockup.w, mockup.h).extract(patch).removeAlpha().toBuffer();

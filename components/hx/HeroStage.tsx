@@ -22,12 +22,14 @@ export function HeroStage({ styles, first, children }: { styles: StyleCard[]; fi
     return () => { clearTimeout(t); io.disconnect(); };
   }, []);
   const config = studioStyle(style.slug), c = style.colours[colour] ?? style.colours[0];
-  const pick = (s: StyleCard) => { if (s.slug === slug) return; setReady(false); setFailed(false); setSlug(s.slug); setColour(s.lead); };
+  const [chosen, setChosen] = useState(false);
+  const poster = c?.front ?? style.front;
+  const pick = (s: StyleCard) => { if (s.slug === slug) return; setReady(false); setFailed(false); setSlug(s.slug); setChosen(false); setColour(s.lead); };
   return (
     <section className="hs" ref={box}>
       <h1 className="hs-word">MOA Shop</h1>
       <div className={`hs-stage${ready ? " is-ready" : ""}`}>
-        {style.front ? <Image key={style.slug} className="hs-poster" src={style.front} alt={`${style.name}, ${style.colours[style.lead]?.label}`} width={1200} height={1500} sizes="(max-width: 760px) 92vw, 60vw" priority /> : null}
+        {poster ? <Image key={style.slug} className="hs-poster" src={poster} alt={`${style.name}, ${c?.label}`} width={1200} height={1500} sizes="(max-width: 760px) 92vw, 60vw" priority /> : null}
         {live && config && !failed ? (
           <div className="hs-live">
             <GarmentStage key={style.slug} config={config} hex={c.hex} heather={/heather/i.test(c.label)} placements={[]} view="front" editable={false} spin={seen} onReady={() => setReady(true)} onError={() => { setFailed(true); setReady(false); }} label={`${style.name}, ${c.label}`} />
@@ -36,15 +38,16 @@ export function HeroStage({ styles, first, children }: { styles: StyleCard[]; fi
       </div>
       <div className="hs-copy">{children}</div>
       <div className="hs-pick">
+        <span aria-live="polite" className="hs-current">{style.name} / {c?.label}</span>
         <div className="hs-colours" role="group" aria-label={`${style.name} colours`}>
-          {ready ? style.colours.map((v, i) => (
-            <button key={v.label} type="button" aria-pressed={i === colour} aria-label={v.label} title={v.label} onClick={() => setColour(i)}><i style={{ background: v.hex }} /></button>
+          {ready || c?.front ? style.colours.map((v, i) => (
+            <button key={v.label} type="button" aria-pressed={i === colour} aria-label={v.label} title={v.label} onClick={() => { setChosen(true); setColour(i); }}><i style={{ background: v.hex }} /></button>
           )) : null}
         </div>
         <ul className="hs-styles" aria-label="Styles">
           {styles.map((s) => <li key={s.slug}><button type="button" aria-pressed={s.slug === slug} onClick={() => pick(s)}>{s.name}</button></li>)}
         </ul>
-        <Link className="hs-design" href={`/p/${style.slug}`}>Design this one</Link>
+        <Link className="hs-design" prefetch={false} href={chosen ? c.href : `/p/${style.slug}`}>Design this style</Link>
       </div>
     </section>
   );

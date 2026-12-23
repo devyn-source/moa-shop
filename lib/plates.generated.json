@@ -16,9 +16,40 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-043ba5c0f9.webp",
+  "card": "card-76060a9f14.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-0042c9a35f.webp"
+  "cardBack": "cardback-664bf4271e.webp",
+  "studioViews": {
+   "front": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 310.020115,
+    "hpsY": 846.475714,
+    "cfX": 1199.971999
+   }
+  },
+  "studioBlanks": {
+   "#2D2C2F": {
+    "front": "card-76060a9f14.webp",
+    "back": "cardback-664bf4271e.webp"
+   },
+   "#D6D1C0": {
+    "front": "studio-front-eb6688955b.webp",
+    "back": "studio-back-e36d480fab.webp"
+   },
+   "#263556": {
+    "front": "studio-front-9127cd7b19.webp",
+    "back": "studio-back-de9d1a3fe2.webp"
+   },
+   "#264E36": {
+    "front": "studio-front-f11c4af9a5.webp",
+    "back": "studio-back-a141dd1e91.webp"
+   },
+   "#70393F": {
+    "front": "studio-front-1ebc2a0cc2.webp",
+    "back": "studio-back-f8892b2994.webp"
+   }
+  }
  },
  "heavyweight-hoodie": {
   "kind": "2d",
@@ -44,9 +75,51 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-cbd6dde514.webp",
+  "card": "card-79d94d9474.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-323f3b1523.webp"
+  "cardBack": "cardback-f7dcd6cf29.webp",
+  "studioViews": {
+   "front": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 58.423167,
+    "hpsY": 927.785811,
+    "cfX": 1197.084219
+   },
+   "back": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 58.423167,
+    "hpsY": 928.998301,
+    "cfX": 1202.943498
+   }
+  },
+  "studioBlanks": {
+   "#2D2C2F": {
+    "front": "card-79d94d9474.webp",
+    "back": "cardback-f7dcd6cf29.webp"
+   },
+   "#C5C6C7": {
+    "front": "studio-front-5a331387d0.webp",
+    "back": "studio-back-4f5e54c4fb.webp"
+   },
+   "#D6D1C0": {
+    "front": "studio-front-e61a0a637a.webp",
+    "back": "studio-back-13a49fc991.webp"
+   },
+   "#263556": {
+    "front": "studio-front-17e119c81e.webp",
+    "back": "studio-back-2584d1f58d.webp"
+   },
+   "#264E36": {
+    "front": "studio-front-1df87332b5.webp",
+    "back": "studio-back-49ed082443.webp"
+   },
+   "#70393F": {
+    "front": "studio-front-f9006b159c.webp",
+    "back": "studio-back-a7bc44f348.webp"
+   }
+  }
  },
  "heavyweight-tee": {
   "kind": "2d",
@@ -72,9 +145,51 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-cf5072735f.webp",
+  "card": "card-586ed3d422.webp",
   "lead": "Bone",
-  "cardBack": "cardback-324864fc88.webp"
+  "cardBack": "cardback-5af7f874c9.webp",
+  "studioViews": {
+   "front": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 63.545767,
+    "hpsY": 569.430729,
+    "cfX": 1210.50345
+   },
+   "back": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 63.545767,
+    "hpsY": 570.355634,
+    "cfX": 1189.508308
+   }
+  },
+  "studioBlanks": {
+   "#D6D1C0": {
+    "front": "card-586ed3d422.webp",
+    "back": "cardback-5af7f874c9.webp"
+   },
+   "#2D2C2F": {
+    "front": "studio-front-c71f079f3c.webp",
+    "back": "studio-back-6c0498d91e.webp"
+   },
+   "#C5C6C7": {
+    "front": "studio-front-f32630f4e9.webp",
+    "back": "studio-back-1c251d0d17.webp"
+   },
+   "#263556": {
+    "front": "studio-front-d0cd53fbee.webp",
+    "back": "studio-back-928573df62.webp"
+   },
+   "#264E36": {
+    "front": "studio-front-2d2d7e575d.webp",
+    "back": "studio-back-4bca911b32.webp"
+   },
+   "#70393F": {
+    "front": "studio-front-9a8917547b.webp",
+    "back": "studio-back-616faf3b7e.webp"
+   }
+  }
  },
  "rib-knit-beanie": {
   "kind": "2d",
@@ -93,9 +208,44 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-e2f4bcb853.webp",
+  "card": "card-1079e49964.webp",
   "lead": "Heather Gray",
-  "cardBack": "cardback-e3919af375.webp"
+  "cardBack": "cardback-0805c2ace0.webp",
+  "studioViews": {
+   "front": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 225.023515,
+    "hpsY": 526.703822,
+    "cfX": 1199.67419
+   }
+  },
+  "studioBlanks": {
+   "#C5C6C7": {
+    "front": "card-1079e49964.webp",
+    "back": "cardback-0805c2ace0.webp"
+   },
+   "#3C3F4A": {
+    "front": "studio-front-e22950355f.webp",
+    "back": "studio-back-30150a4c52.webp"
+   },
+   "#2D2C2F": {
+    "front": "studio-front-6f323f9b94.webp",
+    "back": "studio-back-8e6227ab87.webp"
+   },
+   "#263556": {
+    "front": "studio-front-04cee39987.webp",
+    "back": "studio-back-824bad6605.webp"
+   },
+   "#264E36": {
+    "front": "studio-front-0aaa08d332.webp",
+    "back": "studio-back-33abce4cbd.webp"
+   },
+   "#CBC3B4": {
+    "front": "studio-front-57cdce42d7.webp",
+    "back": "studio-back-1e63d6f18b.webp"
+   }
+  }
  },
  "standard-tote": {
   "kind": "2d",
@@ -121,9 +271,39 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-d1c1c62aca.webp",
+  "card": "card-f368fa3d89.webp",
   "lead": "Natural",
-  "cardBack": "cardback-ab9cfba4bc.webp"
+  "cardBack": "cardback-62a1cca321.webp",
+  "studioViews": {
+   "front": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 93.307697,
+    "hpsY": 1290.063117,
+    "cfX": 1199.719133
+   },
+   "back": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 93.307697,
+    "hpsY": 1289.489436,
+    "cfX": 1200.265515
+   }
+  },
+  "studioBlanks": {
+   "#CBC3B4": {
+    "front": "card-f368fa3d89.webp",
+    "back": "cardback-62a1cca321.webp"
+   },
+   "#776A5F": {
+    "front": "studio-front-f6e9a5983e.webp",
+    "back": "studio-back-bd557c1357.webp"
+   },
+   "#2D2C2F": {
+    "front": "studio-front-7631bbde3d.webp",
+    "back": "studio-back-bd41aa0bc6.webp"
+   }
+  }
  },
  "track-jacket": {
   "kind": "2d",
@@ -149,9 +329,43 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-203d6cdd9b.webp",
+  "card": "card-12edfd0a38.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-4ebd0c8ad8.webp"
+  "cardBack": "cardback-5dce82de2e.webp",
+  "studioViews": {
+   "front": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 76.738877,
+    "hpsY": 439.557764,
+    "cfX": 1199.999669
+   },
+   "back": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 76.738877,
+    "hpsY": 425.748373,
+    "cfX": 1200.005161
+   }
+  },
+  "studioBlanks": {
+   "#2D2C2F": {
+    "front": "card-12edfd0a38.webp",
+    "back": "cardback-5dce82de2e.webp"
+   },
+   "#263556": {
+    "front": "studio-front-6ffa560108.webp",
+    "back": "studio-back-1482733b86.webp"
+   },
+   "#3C3F4A": {
+    "front": "studio-front-68b93a67be.webp",
+    "back": "studio-back-ff73504fa3.webp"
+   },
+   "#264E36": {
+    "front": "studio-front-8efe8c4c2b.webp",
+    "back": "studio-back-2cc1ad4e6d.webp"
+   }
+  }
  },
  "vintage-cut-tee": {
   "kind": "2d",
@@ -174,12 +388,54 @@
   },
   "base": "light",
   "v": "5cf455d8e7",
-  "card": "card-e6fec4225e.webp",
+  "card": "card-24fa3d343c.webp",
   "colours": {
    "light": "#C8C8C8"
   },
   "lead": "Jet Black",
-  "cardBack": "cardback-876e49971a.webp"
+  "cardBack": "cardback-04585bfd09.webp",
+  "studioViews": {
+   "front": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 66.464452,
+    "hpsY": 597.334259,
+    "cfX": 1197.157929
+   },
+   "back": {
+    "w": 2400,
+    "h": 3000,
+    "pxPerIn": 66.464452,
+    "hpsY": 600.024592,
+    "cfX": 1202.859534
+   }
+  },
+  "studioBlanks": {
+   "#D6D1C0": {
+    "front": "studio-front-f3900e3b02.webp",
+    "back": "studio-back-d16f90f578.webp"
+   },
+   "#2D2C2F": {
+    "front": "card-24fa3d343c.webp",
+    "back": "cardback-04585bfd09.webp"
+   },
+   "#C5C6C7": {
+    "front": "studio-front-55a390a380.webp",
+    "back": "studio-back-90bee9a0e5.webp"
+   },
+   "#263556": {
+    "front": "studio-front-7a6290ce88.webp",
+    "back": "studio-back-5fb85f58cc.webp"
+   },
+   "#264E36": {
+    "front": "studio-front-5d18447152.webp",
+    "back": "studio-back-85cb19f52d.webp"
+   },
+   "#70393F": {
+    "front": "studio-front-d29b5a2055.webp",
+    "back": "studio-back-a4ae80451b.webp"
+   }
+  }
  },
  "work-jacket": {
   "kind": "2d",
@@ -205,25 +461,25 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-60b1c0d741.webp",
+  "card": "card-f9f8b59d42.webp",
   "lead": "Walnut",
-  "cardBack": "cardback-d600c10dca.webp",
+  "cardBack": "cardback-6ffc050f9f.webp",
   "studioBlanks": {
    "#776A5F": {
-    "front": "card-60b1c0d741.webp",
-    "back": "cardback-d600c10dca.webp"
+    "front": "card-f9f8b59d42.webp",
+    "back": "cardback-6ffc050f9f.webp"
    },
    "#2D2C2F": {
-    "front": "studio-front-dc548b596f.webp",
-    "back": "studio-back-f6b35128e2.webp"
+    "front": "studio-front-21271e1473.webp",
+    "back": "studio-back-f1120795fe.webp"
    },
    "#CBC3B4": {
-    "front": "studio-front-ba05775ca4.webp",
-    "back": "studio-back-25a40763c3.webp"
+    "front": "studio-front-17861433ef.webp",
+    "back": "studio-back-c32b811511.webp"
    },
    "#264E36": {
-    "front": "studio-front-529ae99bd6.webp",
-    "back": "studio-back-d879b1e8df.webp"
+    "front": "studio-front-59797e3b3e.webp",
+    "back": "studio-back-085945eea0.webp"
    }
   }
  }

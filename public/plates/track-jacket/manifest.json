@@ -22,5 +22,41 @@
  "colours": {
   "light": "#C8C8C8"
  },
- "card": "card-203d6cdd9b.webp"
+ "card": "card-12edfd0a38.webp",
+ "lead": "Jet Black",
+ "cardBack": "cardback-5dce82de2e.webp",
+ "studioViews": {
+  "front": {
+   "w": 2400,
+   "h": 3000,
+   "pxPerIn": 76.738877,
+   "hpsY": 439.557764,
+   "cfX": 1199.999669
+  },
+  "back": {
+   "w": 2400,
+   "h": 3000,
+   "pxPerIn": 76.738877,
+   "hpsY": 425.748373,
+   "cfX": 1200.005161
+  }
+ },
+ "studioBlanks": {
+  "#2D2C2F": {
+   "front": "card-12edfd0a38.webp",
+   "back": "cardback-5dce82de2e.webp"
+  },
+  "#263556": {
+   "front": "studio-front-6ffa560108.webp",
+   "back": "studio-back-1482733b86.webp"
+  },
+  "#3C3F4A": {
+   "front": "studio-front-68b93a67be.webp",
+   "back": "studio-back-ff73504fa3.webp"
+  },
+  "#264E36": {
+   "front": "studio-front-8efe8c4c2b.webp",
+   "back": "studio-back-2cc1ad4e6d.webp"
+  }
+ }
 }

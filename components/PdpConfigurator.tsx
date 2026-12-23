@@ -154,6 +154,7 @@ export function PdpConfigurator({
   modelUrl,
   plate,
   printAreas,
+  initialVariantId,
   cartLineId
 }: {
   product: CatalogProduct;
@@ -166,6 +167,7 @@ export function PdpConfigurator({
   // a plate, the composite is the main stage and placements are held in inches.
   plate?: PlateRef | null;
   printAreas?: PrintAreas;
+  initialVariantId?: string;
   cartLineId?: string;
 }) {
   // editOrder = editing an existing order (CTA updates it). seed = a shared config
@@ -198,7 +200,10 @@ export function PdpConfigurator({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.slug]);
-  const defaultVariant = product.variants.find((v) => v.frontImage) ?? product.variants[0];
+  const requested = !seed0 && !cartLineId && !bundle && initialVariantId
+    ? product.variants.find(v => v.id === initialVariantId) : undefined;
+  const defaultVariant = requested ?? product.variants.find(v => v.colorLabel === plate?.manifest.lead)
+    ?? product.variants.find(v => v.frontImage) ?? product.variants[0];
   // Packaging pieces (PR Box) configure ONLY artwork placement — no color/
   // decoration/size run (1 per box). Freeform placement (no calibrated zones).
   const isPackaging = product.category === "packaging";
@@ -465,6 +470,9 @@ export function PdpConfigurator({
     setPlateActive(pr.id); setPlateView(pr.view);
   };
   const plateList = plateP.map((q) => ({ ...q, method: plateMethod }));
+  const matched = plate?.manifest.studioBlanks?.[variant?.colorHex.toUpperCase()];
+  const poster = matched?.[plateView] ?? (plate?.manifest.lead === variant?.colorLabel
+    ? plateView === "front" ? plate?.manifest.card : plate?.manifest.cardBack : undefined);
   const availableViews = (["front", "back"] as const).filter((v) => plate?.manifest.kind === "2d" ? plate.manifest.views?.[v] : plate?.manifest.hpsUv?.[v]);
   const renderKey = JSON.stringify([variantId, plateList, plate?.manifest.v]);
   const studioOn = Boolean(studio) && !studioFailed;
@@ -482,12 +490,12 @@ export function PdpConfigurator({
   const design: DesignDraft = { version: 1, slug: product.slug, savedAt: Date.now(), variantId, decorationIds: decorationIds.slice(0, 1), sizeQty, placements: plateP, wovenLabel, fabricOptionId };
   const designKey = JSON.stringify([variantId, decorationIds, sizeQty, plateP, wovenLabel, fabricOptionId]);
   useEffect(() => {
-    if (!plateOn || draftLoaded || !cartHydrated) return;
+    if (!plateOn || draftLoaded || !cartHydrated || seed0 || bundle) return;
     try {
       const candidate = cartLineId ? cartItems.find((item) => item.lineId === cartLineId)?.design : JSON.parse(localStorage.getItem(draftKey(product.slug)) ?? "null");
       const saved = readDesignDraft(candidate, product.slug, cartLineId && typeof candidate?.savedAt === "number" ? candidate.savedAt : Date.now());
       if (saved && product.variants.some((v) => v.id === saved.variantId)) {
-        setVariantId(saved.variantId);
+        setVariantId(requested?.id ?? saved.variantId);
         setWovenLabel(supportsNeckLabel ? saved.wovenLabel ?? null : null);
         if (saved.fabricOptionId && product.fabricOptions?.some((f) => f.id === saved.fabricOptionId)) setFabricOptionId(saved.fabricOptionId);
         setDecorationIds(saved.decorationIds.filter((id) => product.decorations.some((d) => d.id === id && d.isAvailable !== false)));
@@ -496,7 +504,7 @@ export function PdpConfigurator({
         setPlateP(accepted);
         const art = accepted[0];
         if (art) { setArtworkUrl(art.artUrl); setArtworkSourceUrl(art.fileUrl ?? art.artUrl); setArtworkName(art.fileName ?? "Artwork"); setArtMeta(art.pixelWidth && art.pixelHeight ? { width: art.pixelWidth, height: art.pixelHeight } : null); setArtIsVector(Boolean(art.isVector)); setPlateActive(art.id); }
-        setDraftMessage(cartLineId ? "Editing the item in your order" : "Your saved design is restored");
+        setDraftMessage(cartLineId ? "Editing the item in your order" : requested && requested.id !== saved.variantId ? `Your saved design in ${requested.colorLabel}` : "Your saved design is restored");
       }
     } catch { /* a missing or invalid local draft never blocks browsing */ }
     setDraftLoaded(true);
@@ -1211,6 +1219,7 @@ export function PdpConfigurator({
         {studioOn ? <>
           <button type="button" ref={expandButton} className="studio-expand" hidden={expanded} disabled={!studioReady}
             aria-label="Expand 3D view" title="Expand 3D view" onClick={() => setInspection(plateView)}>
+            <span>Details</span>
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden><path d="M2 7V2h5m4 0h5v5m0 4v5h-5m-4 0H2v-5"/></svg>
           </button>
           {expanded ? <div className="studio-top">
@@ -1274,8 +1283,8 @@ export function PdpConfigurator({
           {plateOn ? (
             <>
             {studioOn && !studioReady ? <div className="studio-loading" role="status">
-              {plate!.manifest.card && !plateList.length && plate!.manifest.lead === variant?.colorLabel ?
-                <div style={{backgroundImage:`url(${plate!.base}/${plate!.manifest.card})`}}/> : null}
+              {poster && !plateList.length ?
+                <div style={{backgroundImage:`url(${plate!.base}/${poster})`}}/> : null}
               <span>Loading 3D</span>
             </div> : null}
             {studioOn ? (
@@ -1396,14 +1405,16 @@ export function PdpConfigurator({
 
         {!reviewOpen && saveError ? <p role="alert" className="pdpx-save-error">{saveError}</p> : null}
         {failedView ? <p className="pdpx-save-error" role="alert">The {failedView} preview needs to reload. <button type="button" className="pdpx-active-remove" onClick={() => setPlateView(failedView)}>Open {failedView}</button></p> : null}
-        {expanded && studio?.cordCollar ? (
-          <div className="studio-inspect" role="group" aria-label="Jacket close-ups">
-            {([["collar", "Collar"], ["zipper", "Chest zip"], ["cuff", "Cuff"]] as const).map(([shot, label]) =>
-              <button key={shot} type="button" onClick={() => studioRef.current?.inspect(shot)}>
+        {expanded && studio?.details.length ? (
+          <div className="studio-inspect" role="group" aria-label={product.displayName + " close-ups"}>
+            {previewReady && plateList.some(p => p.piece === (shownSide === "front" ? 1 : 2)) &&
+              <button className="inspect-art" type="button" onClick={() => studioRef.current?.inspectArt(shownSide)}>Artwork</button>}
+            {studio.details.map((shot) =>
+              <button key={shot.label} type="button" onClick={() => studioRef.current?.inspect(shot)}>
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" aria-hidden>
                   <circle cx="6.5" cy="6.5" r="5.35"/><path d="m10.4 10.4 4.55 4.55M4 6.5h5M6.5 4v5"/>
                 </svg>
-                {label}
+                {shot.label}
               </button>
             )}
           </div>
@@ -1614,10 +1625,10 @@ export function PdpConfigurator({
                                       setPlateView(area);
                                       if (ids.length) setPlateActive(ids[ids.length - 1]);
                                     };
-                                    const cal = plate!.manifest.views?.[area];
+                                    const cal = (matched && plate!.manifest.studioViews?.[area]) ?? plate!.manifest.views?.[area];
                                     const areaArt = plateP.find((q) => (q.piece === 1) === (area === "front"));
                                     const areaAspect = areaArt?.pixelWidth && areaArt.pixelHeight ? areaArt.pixelWidth / areaArt.pixelHeight : areaArt?.aspect ?? artAspect;
-                                    const card = area === "front" ? plate!.manifest.card : plate!.manifest.cardBack;
+                                    const card = matched?.[area] ?? (area === "front" ? plate!.manifest.card : plate!.manifest.cardBack);
                                     const source = card ?? `${area}.webp${plate!.manifest.v ? `?v=${plate!.manifest.v}` : ""}`;
                                     const thumb = (ids: string[]) => (
                                       <span className="pdpx-area-thumb" style={cal ? { backgroundImage: `url(${plate!.base}/${source})` } : undefined}>

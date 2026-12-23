@@ -1,0 +1,56 @@
+// Bake directional occlusion into already fitted meshes. Keep the exact original
+// meshopt streams for garment dimensions, normals, UVs and printable regions.
+// node scripts/studio-visibility.mjs /path/to/unbaked-models
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Vector3, Matrix3 } from 'three';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+
+const input = process.argv[2], output = 'public/studio3d/models';
+if (!input) throw Error('Specify the folder containing the original unbaked GLBs');
+const defaultStyles = ['heavyweight-hoodie','heavyweight-tee','vintage-cut-tee','track-jacket','dad-hat','standard-tote','rib-knit-beanie'];
+const blender = process.env.BLENDER || '/Applications/Blender.app/Contents/MacOS/Blender';
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+await MeshoptEncoder.ready;
+const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
+const pad = (b,fill=0) => Buffer.concat([b,Buffer.alloc((4-b.length%4)%4,fill)]);
+
+for(const style of process.argv.length>3 ? process.argv.slice(3) : defaultStyles){
+  const original = readFileSync(join(input,style+'.glb'));
+  const end = 20+original.readUInt32LE(12);
+  const json = JSON.parse(original.toString('utf8',20,end));
+  const attrs = json.meshes.flatMap(m=>m.primitives).find(p=>json.materials[p.material].name==='fabric').attributes;
+  if('_BEND' in attrs || json.buffers.length!==2) throw Error('Expected an unbaked meshopt asset');
+  const {scene} = await loader.parseAsync(new Uint8Array(original).buffer,'');
+  scene.updateMatrixWorld(true);
+  const mesh = scene.getObjectsByProperty('isMesh',true).find(o=>o.material.name==='fabric');
+  const {position,normal}=mesh.geometry.attributes;
+  const count=position.count, xyz=new Float32Array(count*6), v=new Vector3(), nm=new Matrix3().getNormalMatrix(mesh.matrixWorld);
+  for(let i=0;i<count;i++){
+    v.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld).toArray(xyz,6*i);
+    v.fromBufferAttribute(normal,i).applyMatrix3(nm).normalize().toArray(xyz,6*i+3);
+  }
+  const folder=mkdtempSync(join(tmpdir(),'moa-light-'));
+  let packed;
+  try {
+    writeFileSync(join(folder,'mesh'),Buffer.from(xyz.buffer));
+    writeFileSync(join(folder,'faces'),Buffer.from(new Uint32Array(mesh.geometry.index.array).buffer));
+    execFileSync(blender,['--background','--factory-startup','--python-exit-code','1','--python',resolve('scripts/jacket-occlusion.py'),'--',folder,join(folder,'visibility'),process.env.RAYS||'80'],{stdio:'inherit'});
+    packed=readFileSync(join(folder,'visibility'));
+  } finally { rmSync(folder,{recursive:true,force:true}); }
+  if(packed.length!==4*count)throw Error('Visibility vertex count changed');
+  const compressed=MeshoptEncoder.encodeGltfBuffer(packed,count,4,'ATTRIBUTES');
+  const stream=pad(original.subarray(end+8,end+8+json.buffers[0].byteLength));
+  const binary=pad(Buffer.concat([stream,compressed]));
+  const view=json.bufferViews.push({buffer:1,byteOffset:json.buffers[1].byteLength,byteLength:packed.length,target:34962,byteStride:4,
+    extensions:{EXT_meshopt_compression:{buffer:0,byteOffset:stream.length,byteLength:compressed.length,mode:'ATTRIBUTES',byteStride:4,count}}})-1;
+  attrs._BEND=json.accessors.push({bufferView:view,type:'VEC4',componentType:5121,count,normalized:true,byteOffset:0})-1;
+  json.buffers[0].byteLength=binary.length;
+  json.buffers[1].byteLength+=packed.length;
+  const meta=pad(Buffer.from(JSON.stringify(json)),32);
+  writeFileSync(join(output,style+'.glb'),Buffer.concat([original.subarray(0,8),u32(28+meta.length+binary.length),u32(meta.length),Buffer.from('JSON'),meta,u32(binary.length),Buffer.from('BIN\0'),binary]));
+  console.log(style,count,compressed.length);
+}

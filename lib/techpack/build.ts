@@ -11,7 +11,8 @@ import { routeFactory } from "../factory-routing";
 import { workJacketConflict } from "../print-area";
 import { presetsFor } from "../presets";
 import { drawTechPack, type PackGraphic } from "./pdf";
-import { plateFor, renderMockup, type MockArt } from "./mockup";
+import { plateFor, renderMockup } from "./mockup";
+import studioSamples from "./studio-samples.generated.json";
 
 export type PackFile = { placement?: number; fileName: string; pdf: Uint8Array };
 export type TechPack = { artworks: PackFile[]; blockers: string[]; pdf: Uint8Array; fileName: string; locked: boolean; toConfirm: number };
@@ -49,7 +50,7 @@ async function isLight(b: Buffer | null): Promise<boolean> {
 }
 
 type Side = { placement: ArtworkPlacement; original: Buffer | null; preview: Buffer | null };
-async function pack(product: CatalogProduct, o: { variantId: string; fabricOptionId?: string; number: string; brand: string; quantity: number; date: string; sizes?: Record<string,number>; wovenLabel?: boolean; mockupUrls?: ShopOrder["mockupUrls"] }, sides: Side[]): Promise<TechPack> {
+async function pack(product: CatalogProduct, o: { variantId: string; fabricOptionId?: string; number: string; brand: string; quantity: number; date: string; sizes?: Record<string,number>; wovenLabel?: boolean; mockupUrls?: ShopOrder["mockupUrls"]; sample?: Partial<Record<"front" | "back", string>> }, sides: Side[]): Promise<TechPack> {
   const spec = await getCatalogSpec(product.slug), plate = plateFor(product.slug);
   if (!spec || !plate) throw new Error("This style has no specification yet");
   const variant = product.variants.find(v => v.id === o.variantId);
@@ -66,7 +67,7 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
   const run = Object.entries(o.sizes ?? {}).filter(([,n])=>n>0);
   if (run.reduce((n,[,v])=>n+v,0)!==o.quantity || run.some(([k,v])=>!Number.isInteger(v) || !product.sizes.includes(k) || spec.sizeChart.poms.some(p=>!Number.isFinite(p.bySize[k]))))
     blockers.push("Confirm order size run and grading");
-  const graphics: PackGraphic[] = [], arts: Record<"front" | "back", MockArt[]> = { front: [], back: [] };
+  const graphics: PackGraphic[] = [];
   for (const { placement: p, original, preview } of sides) {
     const s = p.spec3d; if (!s) throw new Error(`${p.zoneLabel || "A placement"} has no saved measurements`);
     const file = await asFile(original), raster = preview ?? (file && file.type !== "pdf" ? file.bytes : null);
@@ -87,41 +88,37 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
       blockers.push(label + " / " + (error instanceof Error ? error.message : "Check vector source"));
     }
     graphics.push({ vector, name: p.zoneLabel || p.zoneId, view: p.view, method: p.method || "TBC", colours: p.pantones?.length ? p.pantones.map((x) => x.code).join(", ") : "Confirm Pantones", fileName: p.artworkFileName || "artwork", widthIn: s.widthIn, heightIn: s.heightIn, belowHpsIn: s.belowHpsIn, fromCenterIn: s.fromCenterIn, rotDeg: p.art?.r, file: vector || file?.type !== "pdf" ? file : await asFile(preview), light: await isLight(raster) });
-    if (raster) arts[p.view].push({ image: raster, widthIn: s.widthIn, heightIn: s.heightIn, belowHpsIn: s.belowHpsIn, fromCenterIn: s.fromCenterIn, rotDeg: p.art?.r });
   }
-  const heather = /heather/i.test(variant.colorLabel);
-  const draw = (v: "front" | "back", a: MockArt[]) => renderMockup(product.slug, v, variant.colorHex, heather, a);
-  const [blankFront, blankBack] = await Promise.all([draw("front", []), draw("back", [])]);
-  const covers: Partial<Record<"front" | "back", Buffer>> = {};
-  for (const side of ["front","back"] as const) {
-    const bytes = await load(o.mockupUrls?.[side]);
-    if (bytes) covers[side] = await sharp(bytes).flatten({background:"#ffffff"}).jpeg({quality:95}).toBuffer();
-    else if (sides.some(s => s.placement.view === side)) blockers.push("Missing reviewed 3D view / " + side);
-  }
-  // These blanks use the same orthographic lens and framing as the customer's
-  // work jacket proof. Use the actual WebGL render underneath the inch arrows.
+  const draw = (v: "front" | "back") => renderMockup(product.slug, v, variant.colorHex);
+  const [blankFront, blankBack] = await Promise.all([draw("front"), draw("back")]);
+  if (!blankFront || (plate.views?.back && !blankBack)) blockers.push("Missing 3D colour reference");
+  // A decorated side needs the buyer's actual proof. A missing or incompatible
+  // view blocks release. Only internal samples may use the studio logo renders.
   const decorated = async (side: "front" | "back", blank: typeof blankFront) => {
-    const cover = covers[side];
-    if (product.slug === "work-jacket" && blank && cover) {
-      const meta = await sharp(cover).metadata();
-      if (meta.width === 1600 && meta.height === 2000) {
-        // Both sides use the same registered crop on the cover. Keep the
-        // original proof pixels, since the PDF scales the image to the frame.
-        return { ...blank, jpg: cover };
-      }
-      blockers.push("Refresh the work jacket 3D proof / " + side);
+    if (!sides.some(s => s.placement.view === side)) return blank;
+    if (!blank) { blockers.push("Missing print calibration / " + side); return null; }
+    const sample = o.sample?.[side];
+    const bytes = sample ? await readFile(path.join(process.cwd(),"public/plates",product.slug,sample)) : await load(o.mockupUrls?.[side]);
+    if (!bytes) {
+      blockers.push("Missing reviewed 3D view / " + side);
+      return blank;
     }
-    return arts[side].length ? draw(side, arts[side]) : blank;
+    const image = sharp(bytes);
+    const meta = await image.metadata();
+    const width = sample ? 1200 : 1600;
+    if (meta.width !== width || meta.height !== width * 1.25) {
+      blockers.push("Refresh the 3D proof / " + side);
+      return blank;
+    }
+    const jpg = await image.flatten({background:"#ffffff"}).jpeg({quality:95,chromaSubsampling:"4:4:4"}).toBuffer();
+    return { ...blank, jpg };
   };
   const [front, back] = await Promise.all([decorated("front", blankFront), decorated("back", blankBack)]);
   const locked = !blockers.length, burden = reviewBurden(spec), sizes = product.sizes ?? [];
   // the chart lists only the sizes the shop sells
   const sold = new Set(sizes), poms = spec.sizeChart.poms.map((q) => ({ ...q, bySize: Object.fromEntries(Object.entries(q.bySize).filter(([z]) => sold.has(z))) }));
   const pdf = await drawTechPack({
-    covers: {
-      front: covers.front === front?.jpg ? undefined : covers.front,
-      back: covers.back === back?.jpg ? undefined : covers.back,
-    },
+    covers: {},
     wovenLabel:o.wovenLabel, sizeRun: o.sizes ? [o.quantity + " PCS", ...sizes.filter(k=>o.sizes![k]>0).map(k=>k+" "+o.sizes![k])].join("    /    ") : "SAMPLE",
     spec: { ...spec, sizeChart: { ...spec.sizeChart, poms } }, sizeRange: sizes.length > 1 ? `${sizes[0]} - ${sizes[sizes.length - 1]}` : "ONE SIZE", date: o.date,
     vendor: routeFactory(product.slug, o.quantity)?.factory.short ?? "TBC", projectNumber: o.number, brand: o.brand, stage: locked ? "BULK" : "DRAFT",
@@ -147,10 +144,21 @@ export async function sampleTechPack(slug: string, colour?: string): Promise<Tec
   const product = await getProductBySlug(slug);
   if (!product) throw new Error("Style not found");
   const logo = await readFile(path.join(process.cwd(), "public/brand/logos/moa-logo.png")), meta = await sharp(logo).metadata();
-  const presets = presetsFor(slug, product.category), picks = [presets.find((p) => p.view === "front"), presets.find((p) => p.view === "back" && p.widthIn >= 10)].filter((p) => p !== undefined);
-  const method = product.decorations[0]?.label ?? "Embroidery";
+  const presets = presetsFor(slug, product.category);
+  const sample = studioSamples[slug as keyof typeof studioSamples];
+  if (!sample) throw Error("Render the 3D sample first");
+  const picks = sample.presets.map(p => {
+    const current = presets.find(x => x.id === p.id);
+    if (!current || current.view !== p.view || current.widthIn !== p.widthIn || current.belowHpsIn !== p.belowHpsIn || current.fromCfIn !== p.fromCfIn)
+      throw Error("Refresh the 3D samples for the current placement");
+    return current;
+  });
+  const method = product.decorations.find(d => d.id === sample.method && d.isAvailable !== false)?.label;
+  if (!method) throw Error("Refresh the 3D samples for the current decoration");
   const sides = picks.map((p) => ({ original: logo, preview: logo, placement: { view: p.view, zoneId: p.zoneId, zoneLabel: p.label, box: { x: 0, y: 0, w: 1, h: 1 }, art: { ox: 0, oy: 0, sx: 1, sy: 1 }, method, artworkFileName: "moa-logo.png",
     spec3d: { widthIn: p.widthIn, heightIn: (p.widthIn * meta.height!) / meta.width!, belowHpsIn: p.belowHpsIn, fromCenterIn: p.view === "front" ? p.fromCfIn : -p.fromCfIn, horizontal: "" } } as ArtworkPlacement }));
   const variant = product.variants.find((v) => v.colorLabel === colour) ?? product.variants[0];
-  return pack(product, { variantId: variant.id, number: "SAMPLE", brand: "MOA", quantity: 50, date: today() }, sides);
+  const files = (sample.files as Record<string,{front:string; back?:string}>)[variant.colorHex.toUpperCase()];
+  if (!files) throw Error("Render the 3D sample for this colour");
+  return pack(product, { variantId: variant.id, number: "SAMPLE", brand: "MOA", quantity: product.moq, date: today(), sample:files }, sides);
 }

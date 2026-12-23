@@ -1,17 +1,34 @@
 import plateIndex from "@/lib/plates.generated.json";
+import type { PlateManifest } from "@/lib/plates";
+import { calculateOrderPrice } from "@/lib/pricing";
 import type { CatalogProduct } from "@/lib/types";
 
-// What a style shows outside its own page: cutouts on the page itself, front with the back on hover.
-export type StyleCard = { slug: string; name: string; from: number; colours: { label: string; hex: string }[]; lead: number; front?: string; back?: string };
-const index = plateIndex as Record<string, { card?: string; cardBack?: string; lead?: string }>;
+type Sides = { front?: string; back?: string };
+export type StyleCard = Sides & {
+  slug: string; name: string; from: number; moq: number; lead: number;
+  colours: (Sides & { label: string; hex: string; href: string })[];
+};
+const index = plateIndex as Record<string, PlateManifest>;
+
+// Match a fresh design on the product page. Use its default fabric, one
+// placement and the least expensive available method at the actual minimum.
+export function entryPrice(p: CatalogProduct) {
+  const method = p.decorations.filter(d => d.isAvailable !== false).sort((a,b) => a.perUnitAdderUsd - b.perUnitAdderUsd)[0];
+  const price = calculateOrderPrice(p, p.moq, method ? [method.id] : [], { placementCount: 1, fabricOptionId: p.fabricOptions?.[0]?.id });
+  return price.perUnitUsd + price.decorationAdderUsd;
+}
 
 export function styleCard(p: CatalogProduct, thumb?: string): StyleCard {
   const m = index[p.slug];
-  const file = (f?: string) => (f ? `/plates/${p.slug}/${f}` : undefined);
+  const file = (f?: string) => f ? `/plates/${p.slug}/${f}` : undefined;
   return {
-    slug: p.slug, name: p.displayName, from: Math.min(...p.priceTiers.map((t) => t.perUnitUsd)),
-    colours: p.variants.map((v) => ({ label: v.colorLabel, hex: v.colorHex })),
-    lead: Math.max(0, p.variants.findIndex((v) => v.colorLabel === m?.lead)),
+    slug: p.slug, name: p.displayName, from: entryPrice(p), moq: p.moq,
+    colours: p.variants.map(v => {
+      const hex = v.colorHex.toUpperCase(), views = m?.studioBlanks?.[hex];
+      return { label: v.colorLabel, hex, front: file(views?.front), back: file(views?.back),
+        href: `/p/${p.slug}?colour=${hex.slice(1)}` };
+    }),
+    lead: Math.max(0, p.variants.findIndex(v => v.colorLabel === m?.lead)),
     front: file(m?.card) ?? thumb, back: file(m?.cardBack),
   };
 }

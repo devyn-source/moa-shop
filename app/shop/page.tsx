@@ -2,7 +2,6 @@ import { PageHero } from "@/components/hx/PageHero";
 import { StyleTiles } from "@/components/hx/StyleTiles";
 import { HowRows } from "@/components/hx/HowRows";
 import { ScrollReveal } from "@/components/landing/ScrollReveal";
-import { currency } from "@/lib/pricing";
 import { getProducts } from "@/lib/store";
 import { listModelThumbs } from "@/lib/pattern-files";
 import type { Metadata } from "next";
@@ -27,7 +26,7 @@ export default async function HomePage() {
     <main className="hx">
       <ScrollReveal />
       <PageHero title="The styles">
-        <p className="hx-body">Cut and sewn to our own patterns. {Math.min(...products.map((p) => p.moq))} piece minimum. Volume pricing from {currency(Math.min(...products.flatMap((p) => p.priceTiers.map((t) => t.perUnitUsd))))} per unit.</p>
+        <p className="hx-body">Choose a colour to preview each style. Prices include one artwork placement at the minimum quantity.</p>
       </PageHero>
       <section className="hx-row hx-row--tight"><StyleTiles products={products} thumbs={modelThumbs} from="shop" /></section>
       <HowRows />

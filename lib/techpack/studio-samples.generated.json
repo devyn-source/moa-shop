@@ -1,0 +1,333 @@
+{
+ "dad-hat": {
+  "method": "embroidery",
+  "presets": [
+   {
+    "id": "front-centre",
+    "label": "Front centre",
+    "view": "front",
+    "zoneId": "front-panel",
+    "widthIn": 3.5,
+    "belowHpsIn": 1.75,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#2D2C2F": {
+    "front": "sample-front-eca81ad087.webp"
+   },
+   "#D6D1C0": {
+    "front": "sample-front-fa5bee6bb0.webp"
+   },
+   "#263556": {
+    "front": "sample-front-9309676ff6.webp"
+   },
+   "#264E36": {
+    "front": "sample-front-0cd5f72103.webp"
+   },
+   "#70393F": {
+    "front": "sample-front-cc64db10b8.webp"
+   }
+  }
+ },
+ "heavyweight-hoodie": {
+  "method": "screen_print",
+  "presets": [
+   {
+    "id": "left-chest",
+    "label": "Left chest",
+    "view": "front",
+    "zoneId": "left-chest",
+    "widthIn": 3.5,
+    "belowHpsIn": 8.5,
+    "fromCfIn": 4
+   },
+   {
+    "id": "upper-back",
+    "label": "Upper back",
+    "view": "back",
+    "zoneId": "upper-back",
+    "widthIn": 10,
+    "belowHpsIn": 6,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#2D2C2F": {
+    "front": "sample-front-fdf88ef233.webp",
+    "back": "sample-back-9cbacc1bba.webp"
+   },
+   "#C5C6C7": {
+    "front": "sample-front-45f753edd8.webp",
+    "back": "sample-back-e07678ac5f.webp"
+   },
+   "#D6D1C0": {
+    "front": "sample-front-58e3ca2188.webp",
+    "back": "sample-back-4d6bc37060.webp"
+   },
+   "#263556": {
+    "front": "sample-front-667800ebc9.webp",
+    "back": "sample-back-1fff2f2d8a.webp"
+   },
+   "#264E36": {
+    "front": "sample-front-2f0af52390.webp",
+    "back": "sample-back-3f1d163458.webp"
+   },
+   "#70393F": {
+    "front": "sample-front-fe95b68ad0.webp",
+    "back": "sample-back-d44cac6f1d.webp"
+   }
+  }
+ },
+ "heavyweight-tee": {
+  "method": "screen_print",
+  "presets": [
+   {
+    "id": "left-chest",
+    "label": "Left chest",
+    "view": "front",
+    "zoneId": "left-chest",
+    "widthIn": 3.5,
+    "belowHpsIn": 7,
+    "fromCfIn": 4
+   },
+   {
+    "id": "full-back",
+    "label": "Full back",
+    "view": "back",
+    "zoneId": "center-back",
+    "widthIn": 12,
+    "belowHpsIn": 4,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#D6D1C0": {
+    "front": "sample-front-d3ee338489.webp",
+    "back": "sample-back-02109d00bb.webp"
+   },
+   "#2D2C2F": {
+    "front": "sample-front-ae4b70575f.webp",
+    "back": "sample-back-f319decdc4.webp"
+   },
+   "#C5C6C7": {
+    "front": "sample-front-dee63cdbc8.webp",
+    "back": "sample-back-805ba5bff8.webp"
+   },
+   "#263556": {
+    "front": "sample-front-a42e7ce8a8.webp",
+    "back": "sample-back-8986b6628e.webp"
+   },
+   "#264E36": {
+    "front": "sample-front-073b093d6c.webp",
+    "back": "sample-back-d7c9ef3984.webp"
+   },
+   "#70393F": {
+    "front": "sample-front-59312d2ea3.webp",
+    "back": "sample-back-e09e75a980.webp"
+   }
+  }
+ },
+ "rib-knit-beanie": {
+  "method": "embroidery",
+  "presets": [
+   {
+    "id": "cuff",
+    "label": "Cuff",
+    "view": "front",
+    "zoneId": "cuff",
+    "widthIn": 2.5,
+    "belowHpsIn": 6.75,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#C5C6C7": {
+    "front": "sample-front-90dfbd8c54.webp"
+   },
+   "#3C3F4A": {
+    "front": "sample-front-b9531de310.webp"
+   },
+   "#2D2C2F": {
+    "front": "sample-front-b9e9eaf10a.webp"
+   },
+   "#263556": {
+    "front": "sample-front-ee94dc23b5.webp"
+   },
+   "#264E36": {
+    "front": "sample-front-248328c198.webp"
+   },
+   "#CBC3B4": {
+    "front": "sample-front-0160eab27d.webp"
+   }
+  }
+ },
+ "standard-tote": {
+  "method": "screen_print",
+  "presets": [
+   {
+    "id": "front-centre",
+    "label": "Front centre",
+    "view": "front",
+    "zoneId": "panel-lower",
+    "widthIn": 10,
+    "belowHpsIn": 3,
+    "fromCfIn": 0
+   },
+   {
+    "id": "back-centre",
+    "label": "Back centre",
+    "view": "back",
+    "zoneId": "panel-center-back",
+    "widthIn": 10,
+    "belowHpsIn": 3,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#CBC3B4": {
+    "front": "sample-front-32f6554e68.webp",
+    "back": "sample-back-3eb8c959fe.webp"
+   },
+   "#776A5F": {
+    "front": "sample-front-cc3dd3ae49.webp",
+    "back": "sample-back-be6165df74.webp"
+   },
+   "#2D2C2F": {
+    "front": "sample-front-a19d11de75.webp",
+    "back": "sample-back-8fab2665b5.webp"
+   }
+  }
+ },
+ "track-jacket": {
+  "method": "embroidery",
+  "presets": [
+   {
+    "id": "left-chest",
+    "label": "Left chest",
+    "view": "front",
+    "zoneId": "left-chest",
+    "widthIn": 3.5,
+    "belowHpsIn": 7.5,
+    "fromCfIn": 4.5
+   },
+   {
+    "id": "upper-back",
+    "label": "Upper back",
+    "view": "back",
+    "zoneId": "upper-back",
+    "widthIn": 10,
+    "belowHpsIn": 5,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#2D2C2F": {
+    "front": "sample-front-09608241f3.webp",
+    "back": "sample-back-09c52752c8.webp"
+   },
+   "#263556": {
+    "front": "sample-front-6d1b8caaf0.webp",
+    "back": "sample-back-632c31d16a.webp"
+   },
+   "#3C3F4A": {
+    "front": "sample-front-9c554f4709.webp",
+    "back": "sample-back-4a629a08ed.webp"
+   },
+   "#264E36": {
+    "front": "sample-front-30879d51f2.webp",
+    "back": "sample-back-83113d28c5.webp"
+   }
+  }
+ },
+ "vintage-cut-tee": {
+  "method": "screen_print",
+  "presets": [
+   {
+    "id": "left-chest",
+    "label": "Left chest",
+    "view": "front",
+    "zoneId": "left-chest",
+    "widthIn": 3.5,
+    "belowHpsIn": 7,
+    "fromCfIn": 4
+   },
+   {
+    "id": "full-back",
+    "label": "Full back",
+    "view": "back",
+    "zoneId": "center-back",
+    "widthIn": 12,
+    "belowHpsIn": 4,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#D6D1C0": {
+    "front": "sample-front-7e73cee29a.webp",
+    "back": "sample-back-2d8ce041cb.webp"
+   },
+   "#2D2C2F": {
+    "front": "sample-front-53fc5feea0.webp",
+    "back": "sample-back-53795faf61.webp"
+   },
+   "#C5C6C7": {
+    "front": "sample-front-99b2606f8d.webp",
+    "back": "sample-back-428cabbbe0.webp"
+   },
+   "#263556": {
+    "front": "sample-front-43d61a52c0.webp",
+    "back": "sample-back-0120eee493.webp"
+   },
+   "#264E36": {
+    "front": "sample-front-b3af670f53.webp",
+    "back": "sample-back-c2bb6388db.webp"
+   },
+   "#70393F": {
+    "front": "sample-front-3a93da7848.webp",
+    "back": "sample-back-356d9e69bb.webp"
+   }
+  }
+ },
+ "work-jacket": {
+  "method": "embroidery",
+  "presets": [
+   {
+    "id": "left-chest",
+    "label": "Left chest",
+    "view": "front",
+    "zoneId": "left-chest",
+    "widthIn": 3.5,
+    "belowHpsIn": 11.25,
+    "fromCfIn": 5.25
+   },
+   {
+    "id": "yoke",
+    "label": "Upper back",
+    "view": "back",
+    "zoneId": "yoke",
+    "widthIn": 10,
+    "belowHpsIn": 5,
+    "fromCfIn": 0
+   }
+  ],
+  "files": {
+   "#776A5F": {
+    "front": "sample-front-43499bf0a4.webp",
+    "back": "sample-back-ff6d362365.webp"
+   },
+   "#2D2C2F": {
+    "front": "sample-front-bf442e0db2.webp",
+    "back": "sample-back-26ddc9f01a.webp"
+   },
+   "#CBC3B4": {
+    "front": "sample-front-5d9aa9f3e3.webp",
+    "back": "sample-back-5e0965e56a.webp"
+   },
+   "#264E36": {
+    "front": "sample-front-8cb18004b0.webp",
+    "back": "sample-back-6619f80d6e.webp"
+   }
+  }
+ }
+}

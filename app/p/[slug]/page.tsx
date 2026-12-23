@@ -51,10 +51,10 @@ export default async function ProductPage({
   searchParams
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ preview?: string; kit?: string; plates?: string; edit?: string }>;
+  searchParams: Promise<{ preview?: string; kit?: string; plates?: string; edit?: string; colour?: string }>;
 }) {
   const { slug } = await params;
-  const { preview, kit, plates, edit } = await searchParams;
+  const { preview, kit, plates, edit, colour } = await searchParams;
   const product = await getProductBySlug(slug);
 
   // Unpublished SKUs (e.g. the internal test SKU) render only with a valid
@@ -65,6 +65,9 @@ export default async function ProductPage({
   if (!product || (!isVisible(product) && !previewOk)) {
     notFound();
   }
+
+  const initialVariant = !edit && typeof colour === "string" && /^[a-f0-9]{6}$/i.test(colour)
+    ? product.variants.find(v => v.colorHex.toUpperCase() === "#" + colour.toUpperCase()) : undefined;
 
   // --- PR Box: this product's PDP IS the box builder ---
   if (product.isBundleBuilder) {
@@ -135,7 +138,7 @@ export default async function ProductPage({
       {await (async () => {
         // Studio models are deployed with the shop and need no storage lookup.
         const plate = await getPlate(product.slug, { preview: plates === "preview" });
-        return <PdpConfigurator key={`${product.id}:${edit ?? "new"}`} cartLineId={edit} product={product} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} printAreas={printAreas[product.slug as keyof typeof printAreas]} />;
+        return <PdpConfigurator key={`${product.id}:${edit ?? initialVariant?.id ?? "new"}`} initialVariantId={initialVariant?.id} cartLineId={edit} product={product} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} printAreas={printAreas[product.slug as keyof typeof printAreas]} />;
       })()}
 
       {launchMode() ? null : (

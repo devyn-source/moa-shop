@@ -15,5 +15,42 @@
  "colours": {
   "light": "#C8C8C8"
  },
- "card": "card-e2f4bcb853.webp"
+ "card": "card-1079e49964.webp",
+ "lead": "Heather Gray",
+ "cardBack": "cardback-0805c2ace0.webp",
+ "studioViews": {
+  "front": {
+   "w": 2400,
+   "h": 3000,
+   "pxPerIn": 225.023515,
+   "hpsY": 526.703822,
+   "cfX": 1199.67419
+  }
+ },
+ "studioBlanks": {
+  "#C5C6C7": {
+   "front": "card-1079e49964.webp",
+   "back": "cardback-0805c2ace0.webp"
+  },
+  "#3C3F4A": {
+   "front": "studio-front-e22950355f.webp",
+   "back": "studio-back-30150a4c52.webp"
+  },
+  "#2D2C2F": {
+   "front": "studio-front-6f323f9b94.webp",
+   "back": "studio-back-8e6227ab87.webp"
+  },
+  "#263556": {
+   "front": "studio-front-04cee39987.webp",
+   "back": "studio-back-824bad6605.webp"
+  },
+  "#264E36": {
+   "front": "studio-front-0aaa08d332.webp",
+   "back": "studio-back-33abce4cbd.webp"
+  },
+  "#CBC3B4": {
+   "front": "studio-front-57cdce42d7.webp",
+   "back": "studio-back-1e63d6f18b.webp"
+  }
+ }
 }

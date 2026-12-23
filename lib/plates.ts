@@ -24,6 +24,7 @@ export type PlateManifest = {
   pieces?: Record<string, string>;
   pxSize?: [number, number];
   colours: Record<string, string>;
+  studioViews?: Partial<Record<PlateView, Plate2DView>>; // orthographic proof lens, independent of the checkout masks
   studioBlanks?: Record<string, Record<PlateView, string>>; // WebGL captures by fabric hex
   trim?: Partial<Record<"front" | "back", string>>; // second-fabric mask per view (e.g. a corduroy collar)
 };

@@ -1,3 +1,4 @@
+import { DecorationDemo } from "@/components/hx/DecorationDemo";
 import { HeroStage } from "@/components/hx/HeroStage";
 import { styleCard } from "@/lib/style-cards";
 import Link from "next/link";
@@ -11,9 +12,8 @@ import { StickyCta } from "@/components/landing/StickyCta";
 import { FaqItem } from "@/components/FaqItem";
 import { StyleTiles } from "@/components/hx/StyleTiles";
 import { HowRows } from "@/components/hx/HowRows";
-import { currency, formatLeadTime } from "@/lib/pricing";
+import { formatLeadTime } from "@/lib/pricing";
 import { ALL_FAQS } from "@/lib/faqs";
-import type { CatalogProduct } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Custom Cut and Sew Merch for Smaller Orders | MOA Shop",
@@ -21,7 +21,6 @@ export const metadata: Metadata = {
     "Custom cut and sew in smaller runs. Every style is made to our own patterns. Design it on the garment, a proof by the next business day and one invoice.",
 };
 
-const fromPrice = (p: CatalogProduct) => Math.min(...p.priceTiers.map((t) => t.perUnitUsd));
 const stagger = (i: number) => ({ "--lp-i": i } as CSSProperties);
 
 // Same language as magnumopus.agency: cutouts on cream, big left titles, black type, space
@@ -29,7 +28,10 @@ const stagger = (i: number) => ({ "--lp-i": i } as CSSProperties);
 export default async function LandingPage() {
   const [products, thumbs] = await Promise.all([getProducts(), listModelThumbs()]);
   const styles = products.filter((p) => !p.isBundleBuilder && p.category !== "packaging" && p.slug !== "test-sku");
-  const fromLow = Math.min(...styles.map(fromPrice));
+  const hoodie = styles.find(p => p.slug === "heavyweight-hoodie");
+  const sample = hoodie && styleCard(hoodie).colours.find(c => c.label === "Jet Black");
+  const methods = hoodie?.decorations.flatMap(({id,label,isAvailable}) =>
+    isAvailable !== false && (id === "screen_print" || id === "embroidery" || id === "rubber_applique") ? [{ id, label }] : []) ?? [];
   const moq = Math.min(...styles.map((p) => p.moq));
   const lead = Math.min(...styles.map((p) => p.leadTimeDays));
   const faqs = ALL_FAQS.slice(0, 6);
@@ -55,7 +57,7 @@ export default async function LandingPage() {
 
       <HeroStage styles={styles.map((p) => styleCard(p, thumbs[p.slug]))} first="work-jacket">
         <p className="hs-lede">Custom merch in smaller runs, cut and sewn to our own patterns.</p>
-        <p className="hs-sub">{moq} piece minimum. Volume pricing from {currency(fromLow)} per unit.</p>
+        <p className="hs-sub">{moq} piece minimum. Choose a colour and turn the garment to see both sides.</p>
         <Link className="hx-btn" href="#styles">See all styles</Link>
       </HeroStage>
 
@@ -81,14 +83,7 @@ export default async function LandingPage() {
 
       <HowRows />
 
-      <section className="hx-row hx-inches">
-        <div className="hx-head" data-reveal>
-          <h2 className="hx-h2">Placed in inches</h2>
-          <p className="hx-body">Drag your artwork on the garment and read its width and position as you move it. Those are the measurements on your proof.</p>
-          <Link className="hx-btn" href="/p/heavyweight-hoodie">Design a hoodie</Link>
-        </div>
-        <Image className="hx-inches-shot" src="/landing/inches.webp" alt="A Jet Black heavyweight hoodie on the MOA Shop stage with the MOA logo selected and measured across the chest" width={1710} height={1570} sizes="(max-width: 760px) 100vw, 60vw" data-reveal />
-      </section>
+      {sample && methods.length > 0 && <DecorationDemo hex={sample.hex} poster={sample.front} methods={methods} />}
 
       <section className="hx-row hx-studio">
         <h2 className="hx-h2" data-reveal>Studio</h2>
