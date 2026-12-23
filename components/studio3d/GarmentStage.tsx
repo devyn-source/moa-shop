@@ -13,8 +13,16 @@ import { fabricUrl, type Studio3DStyle } from "@/lib/studio3d";
 import { trimShade } from "@/lib/trim-shade";
 import { artTextures, garmentUniforms, makeGarmentMaterial, MAX_ART } from "./material";
 
-type MoveCamera = (factor: number, fit?: PlateView) => void;
-export type StageHandle = { exportPng: () => Promise<Blob>; snapshot: (view: PlateView, closeUp?: boolean) => Promise<Blob>; zoom: (factor: number) => void; fit: (side: PlateView) => void };
+// Targets are in model space. Frame both dimensions so the same detail
+// fits a narrow phone and a wide monitor without cropping the hardware.
+const details = {
+  collar: { target: [0, 24.7, 1.62], az: 19, elevation: 7, width: 12.8, height: 11.7 },
+  zipper: { target: [4.85, 17.91, 3.45], az: 16, elevation: 3, width: 9.6, height: 8.6 },
+  cuff: { target: [-12.6, 1.23, -1.6], az: -164, elevation: -4, width: 12.9, height: 10.7 },
+} as const;
+type DetailView = keyof typeof details;
+type MoveCamera = (factor: number, fit?: PlateView, detailView?: DetailView) => void;
+export type StageHandle = { exportPng: () => Promise<Blob>; snapshot: (view: PlateView, closeUp?: boolean) => Promise<Blob>; zoom: (factor: number) => void; fit: (side: PlateView) => void; inspect: (view: DetailView) => void };
 export type GarmentStageProps = {
   config: Studio3DStyle;
   hex: string;
@@ -63,6 +71,8 @@ function useParts(url: string): Parts {
       }
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
       g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aData", new THREE.BufferAttribute(data, 4));
+      // Preserve the packed, normalized angular visibility from the jacket bake.
+      if (src.attributes._bend) g.setAttribute("aBend", src.attributes._bend);
       g.setIndex(src.index ? new THREE.BufferAttribute(new Uint32Array(src.index.array), 1) : null);
       if ((mesh.material as THREE.Material).name === "metal") metal = g; else cloth = g;
     });
@@ -205,7 +215,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   return (
     <group>
       <mesh name="studio-cloth" ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} castShadow receiveShadow onPointerDown={editable && placements.length ? onDown : undefined} onPointerMove={editable && placements.length ? onHover : undefined} onPointerOut={editable && placements.length ? () => { if (!drag) gl.domElement.style.cursor = ""; } : undefined} />
-      {parts.metal ? <mesh geometry={parts.metal} castShadow><meshStandardMaterial color={config.cordCollar ? "#c0b9aa" : "#a9a6a0"} metalness={1} roughness={config.cordCollar ? .27 : .34} side={THREE.DoubleSide} /></mesh> : null}
+      {parts.metal ? <mesh geometry={parts.metal} castShadow><meshStandardMaterial color={config.cordCollar ? "#d3c5ac" : "#a9a6a0"} metalness={1} roughness={config.cordCollar ? .235 : .34} envMapIntensity={config.cordCollar ? 1.35 : 1} side={THREE.DoubleSide} /></mesh> : null}
     </group>
   );
 }
@@ -258,7 +268,22 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dist, expanded]);
 
-  useImperativeHandle(zoomRef, () => (f, fit) => {
+  useImperativeHandle(zoomRef, () => (f, fit, detailView) => {
+    if (detailView && expanded && config.cordCollar) {
+      const shot = details[detailView];
+      const side = Math.abs(shot.az) > 90 ? "back" : "front";
+      const height = Math.max(shot.height, shot.width * size.height / size.width);
+      const radius = height / (2 * Math.tan(THREE.MathUtils.degToRad(fieldOfView(config) / 2)));
+      anim.current = null;
+      facing.current = side;
+      refocus(new THREE.Vector3(...shot.target));
+      put(THREE.MathUtils.clamp(radius, dist*.22, dist*.9),
+        THREE.MathUtils.degToRad(90-shot.elevation), THREE.MathUtils.degToRad(shot.az));
+      controls.current?.update();
+      onFacing?.(side);
+      invalidate();
+      return;
+    }
     off.copy(camera.position).sub(focus()); sph.setFromVector3(off);
     if (fit) {
       facing.current = fit;
@@ -285,8 +310,11 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
     if (orbit && !focus().equals(centre)) {
       const limit = Math.max(0, 1 - sph.radius / dist) * dist * Math.tan(THREE.MathUtils.degToRad(fieldOfView(config)/2));
       const delta = shift.subVectors(focus(), centre);
-      if (!close || delta.lengthSq() > limit * limit) {
-        delta.setLength(close ? limit : 0).add(centre);
+      // The cuff is in a corner. A circular limit cuts it off on a
+      // desktop, so allow each axis to reach its own edge of the jacket.
+      const radius = config.cordCollar ? Math.max(Math.abs(delta.x), Math.abs(delta.y), Math.abs(delta.z)) : delta.length();
+      if (!close || radius > limit) {
+        delta.multiplyScalar(close && radius > 0 ? limit / radius : 0).add(centre);
         camera.position.copy(off).add(delta);
         focus().copy(delta);
       }
@@ -316,17 +344,21 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
   return (
     <>
       <group position={centre}><group ref={rig} name="studio-lights">
-        <directionalLight ref={key} position={[-span * 1.42, span * 1.16, span * (jacket ? .74 : 1.13)]} intensity={config.fabric === "twill" ? 2.88 : config.cordCollar ? 2.43 : jacket ? 2.08 : 2.38} color="#fffaf2" castShadow shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={config.cordCollar ? .085 : Math.min(.2,span * .012)} shadow-bias={-0.0006}>
+        <directionalLight ref={key} position={[-span * 1.42, span * (config.cordCollar ? .68 : 1.16), span * (config.cordCollar ? .57 : jacket ? .74 : 1.13)]} intensity={config.fabric === "twill" ? 2.88 : config.cordCollar ? 3.64 : jacket ? 2.08 : 2.38} color="#fffaf2" castShadow={!config.cordCollar} shadow-mapSize={[shadowSize, shadowSize]} shadow-radius={7} shadow-normalBias={Math.min(.2,span * .012)} shadow-bias={-0.0006}>
           <orthographicCamera attach="shadow-camera" args={[-span, span, span, -span, 0.1, span * 5]} />
         </directionalLight>
-        <directionalLight position={[span * 1.4, span * 0.83, -span * 0.74]} intensity={config.fabric === "twill" ? 1.42 : config.cordCollar ? 1.87 : jacket ? 1.54 : 1.03} color="#f7f8ff" />
+        <directionalLight position={[span * 1.4, span * (config.cordCollar ? .48 : .83), -span * (config.cordCollar ? .54 : .74)]} intensity={config.fabric === "twill" ? 1.42 : config.cordCollar ? 2.46 : jacket ? 1.54 : 1.03} color="#f7f8ff" />
       </group></group>
-      <Environment resolution={256} frames={1} environmentIntensity={jacket ? .54 : 1}>
+      <Environment resolution={256} frames={1} environmentIntensity={config.cordCollar ? .135 : jacket ? .54 : 1}>
         <color attach="background" args={["#686665"]} />
         <Lightformer form="rect" intensity={1.65} color="#fffaf3" position={[-4, 3.5, 5]} scale={[6, 5, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={0.76} color="#ffffff" position={[5, 1, 4]} scale={[3, 6, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={2.6} color="#ffffff" position={[6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={2.0} color="#ffffff" position={[-6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
+        {config.cordCollar && <>
+          <Lightformer form="rect" intensity={6.4} color="#fffdf8" position={[-1.35, 1.2, 6]} scale={[.65, 5.4, 1]} target={[0, 0, 0]} />
+          <Lightformer form="rect" intensity={4.3} color="#f3f6ff" position={[3, -.9, 5]} scale={[.42, 6.2, 1]} target={[0, 0, 0]} />
+        </>}
         <Lightformer form="rect" intensity={1.15} color="#ffffff" position={[0, 7, 0]} scale={[8, 8, 1]} target={[0, 0, 0]} />
       </Environment>
       <OrbitControls ref={controls} target={centre} enablePan={!!expanded} screenSpacePanning enableDamping dampingFactor={0.07} rotateSpeed={0.75} minDistance={dist * 0.22} maxDistance={dist * 1.15}
@@ -423,6 +455,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
   useImperativeHandle(handleRef, () => ({
     zoom: (f) => zoomRef.current?.(f),
     fit: (side) => zoomRef.current?.(1, side),
+    inspect: (view) => zoomRef.current?.(1, undefined, view),
     snapshot: capture,
     exportPng: () => capture(),
   }), [capture, zoomRef]);

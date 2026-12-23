@@ -32,8 +32,8 @@ const CAP_BRIM = 4.2;
 // Outward-rounded print UV bounds of the work jacket hardware and welts.
 // Units are inches from centre front and down from HPS. These only protect
 // artwork on the mesh. Production measurements come from the garment passport.
-const CHEST_ZIP = { left: 2.25, right: 8.375, top: 8.875, bottom: 10.25 };
-const HAND_WELT = { inner: 4.375, top: 16.625, bottom: 22 };
+const CHEST_ZIP = { left: 2.25, right: 8.5, top: 8.875, bottom: 10.25 };
+const HAND_WELT = { inner: 3.875, top: 16.25, bottom: 22 };
 
 export function workJacketConflict(x: number, top: number, width: number, height: number, clearance: number) {
   const half = width / 2 + clearance;

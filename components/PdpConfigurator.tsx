@@ -1396,6 +1396,18 @@ export function PdpConfigurator({
 
         {!reviewOpen && saveError ? <p role="alert" className="pdpx-save-error">{saveError}</p> : null}
         {failedView ? <p className="pdpx-save-error" role="alert">The {failedView} preview needs to reload. <button type="button" className="pdpx-active-remove" onClick={() => setPlateView(failedView)}>Open {failedView}</button></p> : null}
+        {expanded && studio?.cordCollar ? (
+          <div className="studio-inspect" role="group" aria-label="Jacket close-ups">
+            {([["collar", "Collar"], ["zipper", "Chest zip"], ["cuff", "Cuff"]] as const).map(([shot, label]) =>
+              <button key={shot} type="button" onClick={() => studioRef.current?.inspect(shot)}>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" aria-hidden>
+                  <circle cx="6.5" cy="6.5" r="5.35"/><path d="m10.4 10.4 4.55 4.55M4 6.5h5M6.5 4v5"/>
+                </svg>
+                {label}
+              </button>
+            )}
+          </div>
+        ) : null}
         <p className="pdpx-shotnote">
           {expanded ? (detail ? "Drag to move · reset to turn" : "Drag to turn · zoom for detail") : studioOn
             ? `${variant?.colorLabel} · ${step === "placement" && plateList.length ? "drag the artwork to move it, drag the garment to turn it" : "drag to turn"}`

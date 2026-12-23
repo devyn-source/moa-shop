@@ -49,6 +49,14 @@ describe("3D editor and server print boundaries", () => {
     expect(checkStudioPlacement("work-jacket", jacket, .75, {...old, piece:2}, 1).ok).toBe(true);
     expect(checkStudioPlacement("work-jacket", jacket, .75, {...q, belowHpsIn:15}, 1).reason).toMatch(/hand pocket/);
   });
+  it("protects the higher inner ends of both seven-inch jacket welts", () => {
+    for (const side of [-1, 1]) {
+      const art = { ...q, widthIn: 1, fromCfIn: 3 * side, belowHpsIn: 14.75 };
+      expect(checkStudioPlacement("work-jacket", jacket, .75, art, 1).reason).toMatch(/hand pocket/);
+      expect(checkStudioPlacement("work-jacket", jacket, .75, { ...art, belowHpsIn: 14.5 }, 1).ok).toBe(true);
+      expect(checkStudioPlacement("work-jacket", jacket, .75, { ...art, piece: 2 }, 1).ok).toBe(true);
+    }
+  });
   it("offers the largest safe eighth-inch fit without moving the centre", () => {
     const result = checkStudioPlacement("work-jacket",jacket,.75,{ ...q, widthIn: 10 },1);
     expect(result.ok).toBe(false);

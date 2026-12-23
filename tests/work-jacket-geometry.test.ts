@@ -48,6 +48,83 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
   expect(Math.abs(circumference(underarm - 7) - medium("WAIST, 7 IN BELOW ARMHOLE"))).toBeLessThan(.015);
   expect(Math.abs(circumference(underarm - 1) - medium("CHEST, 1 IN BELOW ARMHOLE"))).toBeLessThan(.015);
 
+  // UVs on the sleeve measure around the tube and along its outside.
+  // Exclude the turned-in return, whose UVs are all zero.
+  const uv = fabric.geometry.attributes.uv;
+  const along = (i: number) => 64 * (uv.getY(i) - .5);
+  const around = (i: number) => 64 * (uv.getX(i) - .5);
+  const sleeve = new Set<number>();
+  for (let i = 0; i < triangles.length; i += 3) {
+    const a = triangles[i], b = triangles[i+1], c = triangles[i+2];
+    if (Math.round(color.getY(a)*255) !== 32) continue;
+    if (Math.max(along(a), along(b), along(c)) > .01) sleeve.add(a).add(b).add(c);
+  }
+  for (const sign of [-1, 1]) {
+    const arm = [...sleeve].filter(i => points[i].x*sign > 0);
+    function ring(height: number) {
+      const row = arm.filter(i => Math.abs(along(i)-height) < .003).sort((a,b) => around(a)-around(b));
+      expect(points[row[0]].distanceTo(points[row.at(-1)!])).toBeLessThan(.003);
+      return row.slice(1).reduce((sum, i, k) => sum + points[i].distanceTo(points[row[k]]), 0);
+    }
+    expect(ring(0)).toBeCloseTo(medium("SLEEVE OPENING, CLOSED"), 2);
+    // Inside shoulder joint sits two pitch radii below the outer seam.
+    const bicep = medium("SLEEVE LENGTH") - 2*1.37 - 1;
+    expect(ring(bicep)).toBeCloseTo(medium("BICEP, 1 IN BELOW ARMHOLE"), 2);
+    const outer = arm.filter(i => Math.abs(around(i)) < .003).sort((a,b) => along(a)-along(b));
+    for (const datum of ["SLEEVE CUFF HEIGHT", "SLEEVE LENGTH"]) {
+      const stop = medium(datum);
+      let run = 0;
+      for (let k = 1; k < outer.length; k++) {
+        const a = outer[k-1], b = outer[k];
+        const fraction = Math.min(1, (stop-along(a))/(along(b)-along(a)));
+        run += points[a].distanceTo(points[b])*fraction;
+        if (along(b) >= stop) break;
+      }
+      expect(run).toBeCloseTo(stop, 2);
+    }
+  }
+
+  // Follow triangle edges between the midpoints of the two end tacks.
+  // The shortest path in this uniform grid stays on the centre row.
+  for (const sign of [-1, 1]) {
+    const next = new Map<number, Set<number>>();
+    for (let i = 0; i < triangles.length; i += 3) {
+      const a = triangles[i];
+      if (Math.round(color.getY(a)*255) !== 128 || points[a].y > 12 || points[a].x*sign <= 0) continue;
+      for (let k = 0; k < 3; k++) {
+        const v = triangles[i+k];
+        if (!next.has(v)) next.set(v, new Set());
+        next.get(v)!.add(triangles[i+(k+1)%3]).add(triangles[i+(k+2)%3]);
+      }
+    }
+    const sorted = [...next.keys()].sort((a,b) => around(a)-around(b));
+    // Group a whole end before finding its middle. Several adjacent
+    // vertices can tie for the extremum after UV quantization.
+    const midpoint = (end: number) => {
+      const row = sorted.filter(i => Math.abs(around(i)-around(end)) < .045)
+        .sort((a,b) => points[a].y-points[b].y);
+      return row[Math.floor(row.length/2)];
+    };
+    const start = midpoint(sorted[0]), stop = midpoint(sorted.at(-1)!);
+    const queue = [start], lengths = new Map([[start, 0]]);
+    for (const i of queue) {
+      if (i === stop) break;
+      for (const j of next.get(i)!) {
+        if (lengths.has(j)) continue;
+        lengths.set(j, lengths.get(i)! + points[i].distanceTo(points[j]));
+        queue.push(j);
+      }
+    }
+    expect(lengths.get(stop)).toBeCloseTo(medium("BOTTOM POCKET LENGTH"), 1);
+  }
+
+  // A missing channel would mute the jacket's moving light on WebGL.
+  const bend = fabric.geometry.getAttribute("_bend");
+  expect(bend.count).toBe(position.count);
+  expect(bend.normalized).toBe(true);
+  expect(points.some((_,i) => bend.getX(i) > .6)).toBe(true);
+  expect(points.some((_,i) => bend.getX(i) < .4)).toBe(true);
+
   const box = new Box3().setFromPoints(points);
   const mid = box.getCenter(new Vector3());
   for (const side of ["front", "back"] as const) {

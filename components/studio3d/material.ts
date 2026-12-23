@@ -22,14 +22,24 @@ export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
 }
 
 const VERT_HEAD = /* glsl */ `
+#ifdef WORK_JACKET
+attribute vec4 aBend;
+varying vec3 vOpen;
+#endif
 attribute vec4 aData; varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
 `;
 const VERT_BODY = /* glsl */ `
+#ifdef WORK_JACKET
+vOpen = normalMatrix * (aBend.xyz * (255./480.) - vec3(128./480.));
+#endif
 vData = aData; vPrint = uv; vObj = position; vObjN = normal;
 `;
 
 const FRAG_HEAD = /* glsl */ `
 varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
+#ifdef WORK_JACKET
+varying vec3 vOpen;
+#endif
 uniform sampler2D uFabric, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uDrape, uTile, uRelief, uHeather, uGuide;
 uniform sampler2D uArt[${MAX_ART}]; uniform sampler2D uMask[${MAX_ART}];
 uniform vec4 uRect[${MAX_ART}]; uniform vec4 uMeta[${MAX_ART}];
@@ -106,7 +116,13 @@ const FRAG_COLOR = /* glsl */ `
     vec2 pull = vec2(vnoise(P * 1.1), vnoise(P * 1.53 + 4.3)) * .026;
     vec2 cut = vec2(P.x * sign(n.z), P.y);
     vec2 arm = mat2(.971, -.239*side, .239*side,.971) * P.xy;
-    vec4 band = texture2D(uFabric, (cut + pull) / uTile);
+    // Follow the direction of a turned welt. Its yarn doesn't run
+    // directly across the opening from the surrounding body.
+    vec2 pocket = vec2(vPrint.x, P.y > 12. ? P.y : dot(P.xy,vec2(.642*side,.767)));
+    // In the body the measured print coordinates are also the
+    // developed cloth. This keeps the weave attached through folds.
+    vec2 face = part == 128. ? pocket : part == 0. ? vPrint*vec2(1.,-1.) : cut;
+    vec4 band = texture2D(uFabric, (face + pull) / uTile);
     vec4 tube = texture2D(uFabric, (arm * vec2(sign(n.z), 1.) + pull) / uTile);
     vec4 outer = texture2D(uFabric, (P.zy * vec2(-sign(n.x), 1.) + pull) / uTile);
     vec4 crest = texture2D(uFabric, (P.xz + pull) / uTile);
@@ -126,7 +142,7 @@ const FRAG_COLOR = /* glsl */ `
   float footprint = max(length(dFdx(vObj)), length(dFdy(vObj)));
   float yarn = vnoise(vObj * vec3(3.5, 31., 4.) + 14.) - .5;
   #ifdef WORK_JACKET
-    float dry = (cloth.a - .5) * 1.23 + (cloth.b - .5) * 1.96;
+    float dry = (cloth.a - .5) * 1.17 + (cloth.b - .5) * 1.39;
   #else
     float dry = (cloth.a - .5) * .41 + (cloth.b - .5) * .36;
   #endif
@@ -145,12 +161,11 @@ const FRAG_COLOR = /* glsl */ `
   vec3 sew = textureGrad(uDetail, dq + vec2(vObjN.z < 0. ? .5 : 0., 0.), dFdx(dq), dFdy(dq)).rgb - .5;
   float sewOn = uBox.w * smoothstep(.08, .32, abs(normalize(vObjN).z));
   #ifdef WORK_JACKET
-    // The reverse of the jacket has no zipper tape or pocket openings.
-    // Body sewing and the back sleeve run cannot transfer between
-    // panels even when one layer is draped directly over another.
-    bool armSeam = n.z < 0. && ax > 8.75 && P.y > 3. && P.y < 20.;
-    bool rearSleeve = sleeve > .5 && n.z < 0. && ax > 9.2 && P.y < 19.;
-    sewOn *= float(rearSleeve || (!armSeam && (part == 0. || part == 144.)));
+    // Continue the projected shoulder seam onto the cap only.
+    // All other sleeve seams use their own unwrapped arm coordinates.
+    float joint = vPrint.y - 23.63 - 1.37*cos(vPrint.x/2.2);
+    bool cap = sleeve > .5 && n.z > 0. && joint > 0.;
+    sewOn *= float(cap || part == 0. || part == 144.);
   #endif
   gSew = vec3(sew.xy * 2.8 * sewOn, 0.); tone *= 1. + sew.z * 1.42 * sewOn;
   if (uDrape > 0.) gSew.xy += tension(vObj) * uDrape * smoothstep(.17,.75,abs(vObjN.z));
@@ -161,22 +176,24 @@ const FRAG_COLOR = /* glsl */ `
   vec3 dyed = diffuseColor.rgb;
   #ifdef WORK_JACKET
     float cord = float(part == 64.);
-    float wc = vPrint.x * 12.9 + .04 * slub;
+    float wc = vPrint.x * 12.9 + .052 * slub;
     float wf = 1. - smoothstep(.24,.62,fwidth(wc));
     float phase = wc * 6.2831853;
     float pile = smoothstep(.01, .81, .5 - .5*cos(phase));
-    float jacketHeight = cord * wf * .004 * pile;
-    dyed = mix(dyed, uTrimColor * mix(.48, .32 + .225 * pile, wf), cord);
+    float jacketHeight = cord * wf * .0065 * pile;
+    dyed = mix(dyed, uTrimColor * mix(.42, .215 + .382 * pile, wf), cord);
     float speckle = vnoise(vObj * vec3(21., 23., 21.) + 4.5) - .5;
-    tone = mix(tone,1. + slub*.24 + sew.z*sewOn,cord);
-    tone += .31 * speckle * (1. - smoothstep(.03,.095,footprint));
-    gWeave *= mix(.67,.22,cord);
+    tone = mix(1. + .065*slub + dry, 1. + slub*.16,cord) * (1. + sew.z*1.57*sewOn);
+    tone += .26 * speckle * (1. - smoothstep(.03,.095,footprint));
+    gWeave *= mix(.53,.27,cord);
     // The nap on a folded edge catches more light than a seam channel.
     // Vary the dye along the yarn and over larger areas of the panel.
     float fleck = vnoise(P*vec3(2.1, 22., 2.) + 31.) - .5;
     float fade = vnoise(P*vec3(.85,1.23,.9) + 1.) - .5;
-    float nap = .22*slub + .24*fleck*(1.-smoothstep(.038,.107,footprint)) + .14*fade;
+    float nap = .073*slub + .17*fleck*(1.-smoothstep(.038,.107,footprint)) + .056*fade;
     float relief = clamp(length(sew.xy)*3.1,0.,1.) * sewOn;
+    // Mill tension creates a shallow wrinkle at the stitch, not across the panel.
+    jacketHeight += .017*relief*(slub+.3*fade);
     tone *= 1. + nap * (1.-.5*cord) + relief * (.19 + .43*slub);
     // Cuff stitching follows the turned edge, including the inside of
     // the arm, independently of the projection used for the shoulder.
@@ -185,24 +202,53 @@ const FRAG_COLOR = /* glsl */ `
     jacketHeight -= .021 * cuff;
     tone *= 1. - .47*cuff;
     // A turned seam runs around each sleeve, even on its outer face.
-    float joint = vPrint.y - 23.75 - 1.37*cos(vPrint.x/2.2);
     float sewDist = min(abs(joint-.104), min(abs(joint-.241),abs(joint-.378)));
-    float pitch = vPrint.x * 10. + .13 * slub;
+    float pitch = vPrint.x * 9.1 + .084 * slub;
     float stitch = (1.-smoothstep(.27,.5,abs(fract(pitch)-.5))) * (1.-smoothstep(.26,.92,fwidth(pitch)));
-    float seam = exp(-520.*joint*joint);
-    float seamRow = exp(-440.*sewDist*sewDist);
-    float running = exp(-2100.*sewDist*sewDist)*stitch;
-    jacketHeight += sleeve * (.018*running-.014*seamRow-.032*seam);
-    tone *= 1. + sleeve * (.34*running-.186*seamRow-.44*seam);
-    float weltThread = exp(-1900.*pow(abs(vPrint.y-.097),2.))*stitch*float(part == 128.);
-    jacketHeight += .011*weltThread;
+    // The rear sleeve seam follows the curved panel from its armhole
+    // all the way to the cuff. All three rows turn with the sleeve.
+    float rear = (vPrint.x-10.367) * 1.13 - .40 + 1.48*smoothstep(9.,23.,vPrint.y);
+    float rearDist = min(abs(rear-.123), min(abs(rear-.266),abs(rear-.409)));
+    float runPitch = vPrint.y*9.13 + .087*slub;
+    float runStitch = (1.-smoothstep(.26,.49,abs(fract(runPitch)-.5))) * (1.-smoothstep(.27,.84,fwidth(runPitch)));
+    float belowJoint = sleeve * (1.-smoothstep(-.05,.05,joint));
+    float seam = exp(-490.*joint*joint)*sleeve + exp(-490.*rear*rear)*belowJoint;
+    float seamRow = exp(-370.*sewDist*sewDist)*sleeve + exp(-370.*rearDist*rearDist)*belowJoint;
+    float running = exp(-1750.*sewDist*sewDist)*stitch*sleeve + exp(-1750.*rearDist*rearDist)*runStitch*belowJoint;
+    float lapped = exp(-15.*pow(abs(rear-.236),2.))*belowJoint;
+    jacketHeight += .017*running-.019*seamRow-.033*seam+.029*lapped;
+    tone *= 1. + .33*running-.28*seamRow-.51*seam+.083*lapped;
+    float weltThread = exp(-1900.*pow(abs(vPrint.y-.097),2.))*stitch*float(part == 128. || part == 160.);
+    // The centre tape has its own coordinates. Both rows follow the
+    // bowing zip right down to the bottom stop.
+    float tapeRow = min(abs(vPrint.y-.27),abs(vPrint.y-.515));
+    float tapeStitch = exp(-1980.*tapeRow*tapeRow)*stitch*float(part == 144.);
+    float cuffPitch = vPrint.x*8.;
+    float cuffThread = exp(-1550.*pow(abs(cuffEdge-.098),2.)) * sleeve
+      * (1.-smoothstep(.26,.5,abs(fract(cuffPitch)-.5))) * (1.-smoothstep(.27,.84,fwidth(cuffPitch)));
+    float cordThread = exp(-1720.*pow(abs(3.-vPrint.y-.107),2.))*stitch*cord;
+    jacketHeight += .014*(weltThread+cuffThread+cordThread+tapeStitch);
+    tone += .37*(cuffThread+cordThread+tapeStitch);
     tone *= 1. + .34*weltThread;
     // Thin raised cord along the leading edge of the folded collar.
     float point = min(vPrint.x, 3.-vPrint.y);
     float topstitch = exp(-925.*pow(abs(point-.108),2.))*cord;
     tone *= 1. - .31 * topstitch;
     jacketHeight -= .012 * topstitch;
-    tone = max(.15,tone);
+    tone *= part == 96. ? .52 : 1.;
+    // Keep a little fibre contrast when an entire thread fits in one
+    // pixel. The second sample follows the panel rather than the screen.
+    vec2 grain = mix(face, arm, sleeve) * vec2(.34,.51) + pull*.29;
+    float fuzz = texture2D(uFabric, grain, -.37).a - .5;
+    tone *= 1. + (.13 + .36*smoothstep(.018,.07,footprint))*fuzz;
+    // Resolve the longer cotton fibres only in the close-up. A separate
+    // crossing angle keeps this fine layer out of phase with the weave.
+    vec2 tuft = mat2(.87,-.49,.49,.87)*grain;
+    float lint = texture2D(uFabric,tuft*vec2(1.91,4.5)).a-.5;
+    tone += lint*(.91-.5*cord)*(1.-smoothstep(.014,.04,footprint));
+    // Less exposed dye contrast on the lightest colour than on walnut.
+    float lightCotton = smoothstep(.22, .55, diffuseColor.g);
+    tone = max(.15, mix(tone,1.,.29*lightCotton*(1.-cord)));
   #endif
   vec3 base = dyed * tone;
   base *= mix(1., mix(.62, 1.20, smoothstep(.30, .66, fib)), uHeather);
@@ -292,12 +338,34 @@ const FRAG_COLOR = /* glsl */ `
 
   float ao = vData.r; ao = mix(.065, 1., pow(ao, 1.18));
   #ifdef WORK_JACKET
-    ao = pow(ao,1.25);
+    ao = pow(ao,1.56);
   #endif
   diffuseColor.rgb = base * mix(ao, 1., .12 * gInk);
   gOutline = vec4(ringCol, ring);
 }
 `;
+
+// Approximate a wide studio source across the terminator. The baked
+// first moment points towards the visible portion of the hemisphere.
+// Its dot product with each lamp moves the contact shadow as we orbit.
+// The distance term is relative to garment centre, independent of zoom.
+const coatLighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+  "vec3 irradiance = dotNL * directLight.color;",
+  /* glsl */ `
+    float cosine = dot(geometryNormal, directLight.direction);
+    // Use the expanded source only in the diffuse term. Specular BRDFs
+    // need zero radiance when the light is below the tangent plane.
+    float wrap = max(.0, .5 * (cosine + sqrt(cosine*cosine + .046)) - .016);
+    float openLight = clamp(1. + 6.1 * dot(vOpen, directLight.direction), .11, 1.12);
+    vec3 offset = mat3(viewMatrix) * (vObj - vec3(0., 13., 0.));
+    float reach = clamp(dot(offset,directLight.direction)/85., -.32, .32);
+    float falloff = 1. / (1. - .98*reach + dot(offset,offset)/7500.);
+    vec3 source = openLight * falloff * directLight.color;
+    vec3 irradiance = dotNL * source;`
+).replace(
+  "reflectedLight.directDiffuse += irradiance * BRDF_Lambert",
+  "reflectedLight.directDiffuse += wrap * source * BRDF_Lambert"
+);
 
 export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle) {
   const m = new THREE.MeshPhysicalMaterial({ color: "#cccccc", roughness: s.roughness, metalness: 0, side: THREE.DoubleSide, sheen: s.sheen, sheenRoughness: 0.55, specularIntensity: s.fabric === "nylon" ? 0.7 : 0.35 });
@@ -312,6 +380,7 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
     sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\n${VERT_HEAD}`).replace("#include <begin_vertex>", `#include <begin_vertex>\n${VERT_BODY}`);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAG_HEAD}\nvec4 gOutline;`)
+      .replace("#include <lights_physical_pars_fragment>", s.cordCollar ? coatLighting : THREE.ShaderChunk.lights_physical_pars_fragment)
       .replace("#include <map_fragment>", FRAG_COLOR)
       // Which side of the cloth we see comes from its shading normal, not the winding:
       // folded slivers in a draped mesh would otherwise light up as inside-out nicks.
