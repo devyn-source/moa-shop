@@ -34,8 +34,9 @@ const closeUps = {
   ],
   "work-jacket": [
     shot("Collar", [0,24.7,1.62], 19,7, 12.8,11.7),
-    shot("Chest zip", [4.85,17.91,3.45], 16,3, 9.6,8.6),
-    shot("Cuff", [-12.6,1.23,-1.6], -164,-4, 12.9,10.7)
+    shot("Shoulder", [8.94,23.08,1.02], 46,15, 10.45,10.35),
+    shot("Chest zip", [4.9,17.91,3.67], 16,3, 9.6,8.6),
+    shot("Cuff", [-12.6,1.23,.85], -164,-4, 12.9,10.7)
   ],
   "track-jacket": [
     shot("Collar", [0,24.1,-1], 22,10, 14,11.3),
@@ -76,10 +77,10 @@ export type Studio3DStyle = {
 };
 
 const V = "15";
-const modelVersion = (slug: string) => slug === "work-jacket" ? "14" : V;
+const modelVersion = (slug: string) => slug === "work-jacket" ? "16" : V;
 const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${modelVersion(slug)}`;
 // Written by ~/projects/moa-express-render/studio3d/detail.py; the numbers are the box it prints.
-const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${slug === "work-jacket" ? "14" : V}`, halfW, bottom, top });
+const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${modelVersion(slug)}`, halfW, bottom, top });
 export const fabricUrl = (style: Studio3DStyle) => style.weave ?? `/studio3d/${style.fabric}.webp?v=${V}`;
 
 export const STUDIO_3D: Record<string, Studio3DStyle> = {

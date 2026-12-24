@@ -563,9 +563,11 @@ body:has(.pdpx-bottombar) .ft { padding-bottom: calc(var(--bar) + 28px); }
 @media (max-width: 900px) {
   .studio-inspect { bottom: calc(51px + env(safe-area-inset-bottom)); }
   .studio-inspect button { font-size: 11px; gap: 5px; }
-  .studio-inspect:has(.inspect-art) { gap: 3vw; }
-  .studio-inspect:has(.inspect-art) button { padding: 0; font-size: clamp(9px,2.65vw,11px); }
-  .studio-inspect:has(.inspect-art) svg { display: none; }
+  .studio-inspect:has(button:nth-child(4)) { gap: 3vw; }
+  .studio-inspect:has(button:nth-child(4)) button { padding: 0; font-size: clamp(9px,2.65vw,11px); }
+  .studio-inspect:has(button:nth-child(4)) svg { display: none; }
+  .studio-inspect:has(button:nth-child(5)) { gap: 0; width: min(98vw, 500px); justify-content: space-evenly; }
+  .studio-inspect:has(button:nth-child(5)) button { font-size: clamp(8px, 2.4vw, 11px); }
   .pdpx-stage.is-expanded .studio-inspect + .pdpx-shotnote { display: none; }
 }
 @media (max-height: 520px) and (min-width: 651px) {

@@ -61,14 +61,40 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
   }
   for (const sign of [-1, 1]) {
     const arm = [...sleeve].filter(i => points[i].x*sign > 0);
+    // The shoulder joins the printable body edge on both sides. A
+    // separate sleeve cap would intersect the shell without sharing a
+    // single point. Check the actual exported positions after meshopt.
+    const join = new Set(arm.map(i => points[i].toArray().join(",")));
+    for (const face of [1,-1]) {
+      const shared = points.filter((p,i) => {
+        const printable = face === 1 ? color.getZ(i) : color.getW(i);
+        return printable > .5 && p.x*sign > 0 && p.y > 19.6 && p.z*face > 0 &&
+          join.has(p.toArray().join(","));
+      });
+      const ys = shared.map(p => p.y);
+      expect(Math.min(...ys)).toBeLessThan(20);
+      expect(Math.max(...ys)).toBeGreaterThan(25);
+      expect(new Set(ys).size).toBeGreaterThan(20);
+    }
+
+    // Visual check of the studio pose only. The wrist sits forward
+    // of the upper arm with an open cuff in side view.
+    const zRange = (height: number) => {
+      const zs = arm.filter(i => Math.abs(along(i)-height) < .003).map(i => points[i].z);
+      const lo = Math.min(...zs), hi = Math.max(...zs);
+      return { centre: (lo+hi)*.5, depth: hi-lo };
+    };
+    const bicep = medium("SLEEVE LENGTH") - 2*1.37 - 1;
+    const wrist = zRange(0);
+    expect(wrist.depth).toBeGreaterThan(2);
+    expect(wrist.centre - zRange(bicep).centre).toBeGreaterThan(2);
+
     function ring(height: number) {
       const row = arm.filter(i => Math.abs(along(i)-height) < .003).sort((a,b) => around(a)-around(b));
       expect(points[row[0]].distanceTo(points[row.at(-1)!])).toBeLessThan(.003);
       return row.slice(1).reduce((sum, i, k) => sum + points[i].distanceTo(points[row[k]]), 0);
     }
     expect(ring(0)).toBeCloseTo(medium("SLEEVE OPENING, CLOSED"), 2);
-    // Inside shoulder joint sits two pitch radii below the outer seam.
-    const bicep = medium("SLEEVE LENGTH") - 2*1.37 - 1;
     expect(ring(bicep)).toBeCloseTo(medium("BICEP, 1 IN BELOW ARMHOLE"), 2);
     const outer = arm.filter(i => Math.abs(around(i)) < .003).sort((a,b) => along(a)-along(b));
     for (const datum of ["SLEEVE CUFF HEIGHT", "SLEEVE LENGTH"]) {

@@ -21,7 +21,7 @@ describe.each(LAUNCH_STYLES)("3D catalogue / %s", slug => {
     const a = cloth.attributes;
     for (const key of ["_BEND","COLOR_0","TEXCOORD_0","NORMAL"])
       expect(accessors[a[key]].count).toBe(accessors[a.POSITION].count);
-    expect(new Set(style.details.map(d => d.label)).size).toBe(3);
+    expect(new Set(style.details.map(d => d.label)).size).toBe(slug === "work-jacket" ? 4 : 3);
   });
 
   it("shows the designer's starting unit price at the minimum", () => {
