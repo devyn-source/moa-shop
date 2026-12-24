@@ -21,7 +21,12 @@ describe.each(LAUNCH_STYLES)("3D catalogue / %s", slug => {
     const a = cloth.attributes;
     for (const key of ["_BEND","COLOR_0","TEXCOORD_0","NORMAL"])
       expect(accessors[a[key]].count).toBe(accessors[a.POSITION].count);
-    expect(new Set(style.details.map(d => d.label)).size).toBe(slug === "work-jacket" ? 4 : 3);
+    expect(new Set(style.details.map(d => d.label)).size).toBe(slug === "work-jacket" ? 5 : 3);
+    if (slug === "work-jacket") {
+      const gusset = style.details.find(d => d.label === "Gusset")!;
+      expect(gusset.target[2]).toBeLessThan(0);
+      expect(Math.abs(gusset.az)).toBeGreaterThan(135);
+    }
   });
 
   it("shows the designer's starting unit price at the minimum", () => {

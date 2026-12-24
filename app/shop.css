@@ -570,12 +570,28 @@ body:has(.pdpx-bottombar) .ft { padding-bottom: calc(var(--bar) + 28px); }
   .studio-inspect:has(button:nth-child(5)) button { font-size: clamp(8px, 2.4vw, 11px); }
   .pdpx-stage.is-expanded .studio-inspect + .pdpx-shotnote { display: none; }
 }
-@media (max-height: 520px) and (min-width: 651px) {
+@media (max-width: 900px) and (min-height: 521px) {
+  .pdpx > .pdpx-stage.is-expanded:has(.studio-inspect) { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .pdpx-stage.is-expanded:has(.studio-inspect) .pdpx-zoom { bottom: -88px; }
+  .studio-inspect { bottom: calc(60px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 901px) and (max-width: 1060px) {
+  .studio-inspect:has(button:nth-child(5)) { gap: 14px; }
+  .studio-inspect:has(button:nth-child(5)) svg { display: none; }
+}
+@media (max-height: 520px) and (min-width: 851px) {
   .studio-inspect { bottom: calc(4px + env(safe-area-inset-bottom)); }
 }
-@media (max-height: 520px) and (max-width: 650px) {
+@media (max-height: 520px) and (max-width: 850px) {
   .pdpx > .pdpx-stage.is-expanded:has(.studio-inspect) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .pdpx-stage.is-expanded:has(.studio-inspect) .pdpx-zoom { bottom: -92px; }
+}
+@media (max-width: 440px) {
+  /* Keep the detail controls in two rows as artwork appears or disappears on rotation. */
+  .studio-inspect:has(button:nth-child(5)) { flex-wrap: wrap; justify-content: center; bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .studio-inspect:has(button:nth-child(5)) button { width: 33.33%; justify-content: center; font-size: 11px; }
+  .pdpx > .pdpx-stage.is-expanded:has(.studio-inspect button:nth-child(5)) { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+  .pdpx-stage.is-expanded:has(.studio-inspect button:nth-child(5)) .pdpx-zoom { bottom: -132px; }
 }
 body:has(.pdpx-stage.is-expanded) :is(.site-header, .pdpx-bottombar) { visibility: hidden; }
 

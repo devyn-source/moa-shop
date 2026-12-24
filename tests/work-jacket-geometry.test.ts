@@ -73,20 +73,36 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
   }
   for (const sign of [-1, 1]) {
     const arm = [...sleeve].filter(i => points[i].x*sign > 0);
-    // The shoulder joins the printable body edge on both sides. A
-    // separate sleeve cap would intersect the shell without sharing a
-    // single point. Check the actual exported positions after meshopt.
+    // Each pleat is a continuous strip sewn between the central body
+    // and sleeve. Check both edges after compression, not just the
+    // outside silhouette. Panel 48 is the folded back gusset.
     const join = new Set(arm.map(i => points[i].toArray().join(",")));
     for (const face of [1,-1]) {
-      const shared = points.filter((p,i) => {
-        const printable = face === 1 ? color.getZ(i) : color.getW(i);
-        return printable > .5 && p.x*sign > 0 && p.y > 19.6 && p.z*face > 0 &&
-          join.has(p.toArray().join(","));
-      });
-      const ys = shared.map(p => p.y);
-      expect(Math.min(...ys)).toBeLessThan(20);
-      expect(Math.max(...ys)).toBeGreaterThan(25);
-      expect(new Set(ys).size).toBeGreaterThan(20);
+      const part = face === 1 ? 16 : 48;
+      const panel = points.filter((p,i) => p.x*sign > 0 && Math.round(color.getY(i)*255) === part);
+      const body = new Set(points.filter((p,i) =>
+        (face === 1 ? color.getZ(i) : color.getW(i)) > .5 && p.x*sign > 0
+      ).map(p => p.toArray().join(",")));
+      for (const edge of [body,join]) {
+        const shared = panel.filter(p => p.y > 19.6 && p.z*face > 0 && edge.has(p.toArray().join(",")));
+        const ys = shared.map(p => p.y);
+        expect(Math.min(...ys)).toBeLessThan(20);
+        expect(Math.max(...ys)).toBeGreaterThan(25);
+        expect(new Set(ys).size).toBeGreaterThan(20);
+      }
+      // Cast through the top lip and return. An underarm poking
+      // through the pleat used to break the line at the bicep.
+      for (const [y,x] of [[17.6,9.49],[18.8,9.45],[19.6,9.4],[21,9.3],[23,9.1],[24,9.01]]) {
+        const ray = new Raycaster(new Vector3(sign*x,y,face*15),new Vector3(0,0,-face));
+        const hits = ray.intersectObject(fabric,false);
+        const layers = hits.map(h => Math.round(color.getY(h.face!.a)*255));
+        expect(layers[0], `face ${face} at ${x}, ${y}`).toBe(part);
+        if (part === 48 && y > 18 && y < 23) {
+          expect(layers.slice(0,3)).toEqual([part,part,32]);
+          expect(hits[1].distance - hits[0].distance).toBeGreaterThan(.06);
+          expect(hits[2].distance - hits[1].distance).toBeGreaterThan(.06);
+        }
+      }
     }
 
     // Visual check of the studio pose only. The wrist sits forward
@@ -123,6 +139,22 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
       const x = edgeAt(y, i => points[i].y).x * sign;
       expect(Math.abs(x-halfWidth)).toBeLessThan(.12);
     }
+
+    // Follow the seam at the cuff mark around the tube. It dips
+    // over the front of the wrist and rises to the rear vent.
+    const cuffAt = (angle: number) => {
+      const face = arm.filter(i => Math.abs(around(i)-angle*2.2) < .003)
+        .sort((a,b) => along(a)-along(b));
+      const stop = medium("SLEEVE CUFF HEIGHT");
+      const above = face.findIndex(i => along(i) >= stop);
+      expect(above).toBeGreaterThan(0);
+      const a = face[above-1], b = face[above];
+      return points[a].clone().lerp(points[b],(stop-along(a))/(along(b)-along(a))).y;
+    };
+    const back = cuffAt(3*Math.PI/2);
+    expect(cuffAt(Math.PI/2)).toBeLessThan(.32);
+    expect(back).toBeGreaterThan(cuffAt(2*Math.PI*66/76) + .25);
+    expect(cuffAt(2*Math.PI*51/76)).toBeGreaterThan(back + .4);
 
     for (const datum of ["SLEEVE CUFF HEIGHT", "SLEEVE LENGTH"]) {
       const stop = medium(datum);

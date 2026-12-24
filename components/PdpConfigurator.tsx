@@ -470,6 +470,10 @@ export function PdpConfigurator({
     setPlateActive(pr.id); setPlateView(pr.view);
   };
   const plateList = plateP.map((q) => ({ ...q, method: plateMethod }));
+  // A close-up can turn the jacket over. Keep the artwork shortcut
+  // in place and return to the printed side for a one-sided design.
+  const artworkSide = plateList.some(p => p.piece === (shownSide === "front" ? 1 : 2))
+    ? shownSide : plateList[0]?.piece === 1 ? "front" : "back";
   const matched = plate?.manifest.studioBlanks?.[variant?.colorHex.toUpperCase()];
   const poster = matched?.[plateView] ?? (plate?.manifest.lead === variant?.colorLabel
     ? plateView === "front" ? plate?.manifest.card : plate?.manifest.cardBack : undefined);
@@ -1407,8 +1411,8 @@ export function PdpConfigurator({
         {failedView ? <p className="pdpx-save-error" role="alert">The {failedView} preview needs to reload. <button type="button" className="pdpx-active-remove" onClick={() => setPlateView(failedView)}>Open {failedView}</button></p> : null}
         {expanded && studio?.details.length ? (
           <div className="studio-inspect" role="group" aria-label={product.displayName + " close-ups"}>
-            {previewReady && plateList.some(p => p.piece === (shownSide === "front" ? 1 : 2)) &&
-              <button className="inspect-art" type="button" onClick={() => studioRef.current?.inspectArt(shownSide)}>Artwork</button>}
+            {previewReady && plateList.length > 0 &&
+              <button className="inspect-art" type="button" onClick={() => studioRef.current?.inspectArt(artworkSide)}>Artwork</button>}
             {studio.details.map((shot) =>
               <button key={shot.label} type="button" onClick={() => studioRef.current?.inspect(shot)}>
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" aria-hidden>
