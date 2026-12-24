@@ -27,8 +27,10 @@ turn = 2 * np.pi
 # Use a wider repeat to avoid lines of identical slubs when fitting
 # the whole jacket on a phone. Fibre colour and height share a twist
 # but vary independently along the length of each strand.
-u = x * 54 + .053 * noise(6, 2) + .09 * noise(19, 14)
-v = y * 46 + .041 * noise(2, 8) + .081 * noise(14, 17)
+# Alternate highlights one pick apart. Both thread counts must be even
+# for the crossing order to continue across the repeat boundary.
+u = x * 50 + .043 * noise(6, 2) + .072 * noise(19, 14)
+v = y * 36 + .035 * noise(2, 8) + .067 * noise(14, 17)
 warp = .5 - .5 * np.cos(turn * u)
 weft = .5 - .5 * np.cos(turn * v)
 crossing = np.sin(np.pi * u) * np.sin(np.pi * v)
@@ -43,9 +45,12 @@ height = thread*lengthwise + (1-thread)*crosswise + fine
 sx = (np.roll(height, 1, 1) - np.roll(height, -1, 1)) * 1.54
 sy = (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 1.54
 norm = np.sqrt(1 + sx**2 + sy**2)
-shade = .5 + .57*(height-height.mean()) + .124*crossing
-dye = .5 + .127*fibre + .067*twist + .081*a + .088*b
-dye += .054*noise(1.8,4.2) + .048*noise(3.2,1.8)
+# The top strand catches a pinpoint highlight. Let the sides fall
+# into a softer valley instead of outlining each yarn as a dark grid.
+glint = np.maximum(0, crossing)**1.65
+shade = .5 + .29*(height-height.mean()) + .42*(glint-glint.mean()) + .235*crossing
+dye = .5 + .163*fibre + .051*twist + .037*a + .087*b
+dye += .048*noise(1.8,4.2) + .038*noise(3.2,1.8)
 packed = np.stack([0.5 + 0.5 * sx / norm, 0.5 + 0.5 * sy / norm, shade, dye], axis=-1)
 output = Path(__file__).resolve().parents[1] / "public/studio3d/jacket-canvas.webp"
 # A bounded palette per component compresses without WebP chroma

@@ -14,6 +14,12 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
   const parts = scene.getObjectsByProperty("isMesh", true) as Mesh[];
   const byMaterial = (name: string) => parts.find(m => !Array.isArray(m.material) && m.material.name === name);
   expect(byMaterial("metal")).toBeDefined();
+  const metal = byMaterial("metal")!.geometry.attributes.color;
+  const shade = Array.from({ length: metal.count }, (_, i) => metal.getX(i));
+  expect(shade.some(v => v < .18)).toBe(true);
+  expect(shade.some(v => v > .93)).toBe(true);
+  expect(shade.every((v,i) =>
+    v === metal.getY(i) && v === metal.getZ(i) && metal.getW(i) === 1)).toBe(true);
   const fabric = byMaterial("fabric")!;
   const { position, color } = fabric.geometry.attributes;
   const triangles = fabric.geometry.index!.array;
@@ -92,12 +98,16 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
       }
       // Cast through the top lip and return. An underarm poking
       // through the pleat used to break the line at the bicep.
-      for (const [y,x] of [[17.6,9.49],[18.8,9.45],[19.6,9.4],[21,9.3],[23,9.1],[24,9.01]]) {
+      const probes = [[17.6,9.49],[18.8,9.45],[19.6,9.4],[21,9.3],[23,9.1],[24,9.01]];
+      // On the back, check the narrow return at both ends of the
+      // gusset as well. A visible outer face can conceal a crossed fold.
+      if (part === 48) probes.push([16.6,9.56], [22,9.31], [24.6,8.98], [25,8.82]);
+      for (const [y,x] of probes) {
         const ray = new Raycaster(new Vector3(sign*x,y,face*15),new Vector3(0,0,-face));
         const hits = ray.intersectObject(fabric,false);
         const layers = hits.map(h => Math.round(color.getY(h.face!.a)*255));
         expect(layers[0], `face ${face} at ${x}, ${y}`).toBe(part);
-        if (part === 48 && y > 18 && y < 23) {
+        if (part === 48) {
           expect(layers.slice(0,3)).toEqual([part,part,32]);
           expect(hits[1].distance - hits[0].distance).toBeGreaterThan(.06);
           expect(hits[2].distance - hits[1].distance).toBeGreaterThan(.06);
@@ -153,6 +163,10 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
     };
     const back = cuffAt(3*Math.PI/2);
     expect(cuffAt(Math.PI/2)).toBeLessThan(.32);
+    // The front rolls under the wrist before it meets the return.
+    const dip = cuffAt(2*Math.PI*22/76);
+    expect(dip).toBeLessThan(cuffAt(2*Math.PI*12/76)-.33);
+    expect(dip).toBeLessThan(cuffAt(2*Math.PI*34/76)-.26);
     expect(back).toBeGreaterThan(cuffAt(2*Math.PI*66/76) + .25);
     expect(cuffAt(2*Math.PI*51/76)).toBeGreaterThan(back + .4);
 

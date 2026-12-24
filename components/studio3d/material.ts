@@ -41,6 +41,17 @@ float exposure = min(1., aBend.w*(255./252.));
 #endif
 #endif
 vPrint = uv; vObj = position; vObjN = normal;
+#ifdef WORK_JACKET
+// Let the pressed edge relax between the zip and the side returns.
+// The stitches move with the cloth. Leave the stops, fasteners and
+// entire printable panel in their measured positions.
+float freeEdge = smoothstep(.21,1.55,abs(position.x))
+  * (1.-smoothstep(6.85,7.46,abs(position.x)))
+  * (1.-smoothstep(2.25,3.41,position.y));
+float hemX = position.x + position.z*.37;
+transformed.y += freeEdge*(.05*sin(hemX*.99)+.025*sin(hemX*2.34)
+  +.014*sin(hemX*5.2+position.y*.68)+.009*cos(hemX*9.3));
+#endif
 `;
 
 const FRAG_HEAD = /* glsl */ `
@@ -134,11 +145,11 @@ const FRAG_COLOR = /* glsl */ `
     // In the body the measured print coordinates are also the
     // developed cloth. This keeps the weave attached through folds.
     vec2 face = part == 128. ? pocket : part == 0. ? vPrint*vec2(1.,-1.) : cut;
-    vec4 band = texture2D(uFabric, (face + pull) / uTile);
-    vec4 tube = texture2D(uFabric, (arm * vec2(sign(n.z), 1.) + pull) / uTile);
-    vec4 outer = texture2D(uFabric, (P.zy * vec2(-sign(n.x), 1.) + pull) / uTile);
-    vec4 crest = texture2D(uFabric, (P.xz + pull) / uTile);
-    vec4 cloth = mix(band, tube, sleeve) * bw.z + outer * bw.x + crest * bw.y;
+    vec2 threadsAt = mix(face,arm * vec2(sign(n.z),1.),sleeve) + pull;
+    vec4 band = texture2D(uFabric, threadsAt / uTile, -.42);
+    vec4 outer = texture2D(uFabric, (P.zy * vec2(-sign(n.x), 1.) + pull) / uTile, -.32);
+    vec4 crest = texture2D(uFabric, (P.xz + pull) / uTile, -.32);
+    vec4 cloth = band * bw.z + outer * bw.x + crest * bw.y;
     vec3 across = normalize(vec3(n.z,0.,-n.x) + vec3(.0001,0.,0.));
     gWeave = across * (cloth.r-.5) + cross(n,across) * (cloth.g-.5);
   #else
@@ -163,7 +174,8 @@ const FRAG_COLOR = /* glsl */ `
   float footprint = max(length(dFdx(vObj)), length(dFdy(vObj)));
   float yarn = vnoise(vObj * vec3(3.5, 31., 4.) + 14.) - .5;
   #ifdef WORK_JACKET
-    float dry = (cloth.a - .5) * 1.17 + (cloth.b - .5) * 1.39;
+    float resolved = 1.-smoothstep(.004,.014,footprint);
+    float dry = (cloth.a - .5) * 1.21 + (cloth.b - .5) * (1.67-.56*resolved);
   #else
     vec3 fibreSample = cut * vec3(.206,.317,.219);
     vec2 clothGrain = mix(fibreSample.xy, fibreSample.zy, bw.x);
@@ -227,40 +239,36 @@ const FRAG_COLOR = /* glsl */ `
     float cord = float(part == 64.);
     // The pile leans along the roll. Use material coordinates across the
     // stand and both points, including the return inside the opening.
-    float wc = vPrint.x * 12.9 + .117*slub + .042*yarn;
+    float wc = vPrint.x * 8. + .091*slub + .031*yarn;
     float napGrain = vnoise(vec3(vPrint * vec2(35.,9.),31.))-.5;
     float pileBend = vnoise(P*vec3(1.8,1.3,2.2))-.5;
-    float wf = 1. - smoothstep(.16,.47,fwidth(wc));
+    float wf = 1. - smoothstep(.29,.59,length(vec2(dFdx(wc),dFdy(wc))));
     float phase = wc * 6.2831853;
     float pile = smoothstep(.01, .81, .5 - .5*cos(phase));
-    float jacketHeight = cord * (.0033 * wf * pile + .004*napGrain + .022*pileBend);
-    vec3 trim = mix(uTrimColor, vec3(dot(uTrimColor,vec3(.2126,.7152,.0722))), .49);
-    dyed = mix(dyed, trim * mix(.315, .185 + .193*pile, wf), cord);
+    float jacketHeight = cord * (.0072 * wf * pile + .005*napGrain + .034*pileBend);
+    vec3 trim = mix(uTrimColor, vec3(dot(uTrimColor,vec3(.2126,.7152,.0722))), .28);
+    dyed = mix(dyed, trim * mix(.40, .215 + .31*pile, wf), cord);
     float speckle = vnoise(vObj * vec3(21., 23., 21.) + 4.5) - .5;
     tone = mix(1. + .043*slub + .94*dry, 1. + slub*.16,cord) * (1. + sew.z*1.57*sewOn);
-    tone += .26 * speckle * (1. - smoothstep(.03,.095,footprint));
-    gWeave *= mix(.71,.26,cord);
-    tone *= 1. + cord*(.24*napGrain*wf + .20*pileBend);
-    // Tiny highlights from the twist of individual strands. Filter the
-    // diagonal grain analytically once a crossing fits within two pixels.
-    vec2 threadsAt = mix(face,arm,sleeve) + pull;
-    float spun = dot(threadsAt,vec2(.84,-.54))*30. + .088*yarn;
-    float fine = sin(spun*6.2831853) * (1.-smoothstep(.22,.53,fwidth(spun))) * (1.-cord);
-    jacketHeight += .00089*fine;
-    tone += .18*fine;
-    // Keep a few uneven warp and weft bundles visible at product scale.
-    // Use the existing cloth sample on the side wall as the sleeve turns.
-    vec4 bundle = texture2D(uFabric, arm * vec2(.41,.56) + pull*.14, -.28);
-    float yarnTone = ((bundle.b-.5)*.38+(bundle.a-.5)*.35)*bw.z;
+    tone += .39 * speckle * (1. - smoothstep(.03,.095,footprint));
+    gWeave *= mix(.92,.26,cord);
+    tone *= 1. + cord*(.45*napGrain*wf + .34*pileBend);
+    // B follows the exposed face at each alternating yarn crossing.
+    // Glints fall away naturally as the weave filters to its average.
+    float fleck = vnoise(P*vec3(2.1, 22., 2.) + 31.) - .5;
+    float crown = max(0.,cloth.b-.50);
+    float glint = crown*crown*(1.-cord)*(1.-.64*resolved);
+    tone += glint*(3.7+3.8*fleck+2.1*slub+2.1*pileBend);
+    jacketHeight += .0021*glint;
+    float yarnTone = (texture2D(uFabric, threadsAt * vec2(.35,.59), -.35).a-.5)*bw.z;
     tone += yarnTone*(1.-cord)*(1.-smoothstep(.055,.115,footprint));
     float sideNap = texture2D(uFabric, P.zy*vec2(.37,.43) + pull*.19, -.24).a-.5;
     tone += sideNap*bw.x*.59*(1.-cord);
     jacketHeight += .0027*yarnTone*(1.-cord);
     // The nap on a folded edge catches more light than a seam channel.
     // Vary the dye along the yarn and over larger areas of the panel.
-    float fleck = vnoise(P*vec3(2.1, 22., 2.) + 31.) - .5;
     float fade = vnoise(P*vec3(.85,1.23,.9) + 1.) - .5;
-    float nap = .074*slub + .23*fleck*(1.-smoothstep(.038,.107,footprint)) + .056*fade;
+    float nap = .151*slub + .36*fleck*(1.-smoothstep(.038,.107,footprint)) + .14*fade;
     float relief = clamp(length(sew.xy)*3.1,0.,1.) * sewOn;
     // Mill tension creates a shallow wrinkle at the stitch, not across the panel.
     jacketHeight += .017*relief*(slub+.3*fade);
@@ -273,8 +281,8 @@ const FRAG_COLOR = /* glsl */ `
     float tapeStress = exp(-3.25*chin*chin) * smoothstep(.35,1.8,P.z);
     float easing = vnoise(P*vec3(2.63,.66,.92)+.39*fade)-.5;
     float rippling = vnoise(P*vec3(.71,2.93,1.08))-.5;
-    jacketHeight += shell * (.079*hemStress*easing + .058*tapeStress*rippling);
-    tone *= 1. + shell*(.077*hemStress + .12*tapeStress)*slub;
+    jacketHeight += shell * (.10*hemStress*easing + .077*tapeStress*rippling);
+    tone *= 1. + shell*(.26*hemStress + .17*tapeStress)*slub;
     tone *= 1. + nap * (1.-.5*cord) + relief * (.19 + .43*slub);
     // Cuff stitching follows the turned edge, including the inside of
     // the arm, independently of the projection used for the shoulder.
@@ -290,7 +298,7 @@ const FRAG_COLOR = /* glsl */ `
     float run = ax-4.3;
     float slopeRun = max(0.,ax-8.);
     float yLine = 27.01 - .255*run - .045*run*run - .19*slopeRun*slopeRun;
-    float crestLine = (yLine-P.y)*inversesqrt(1.+pow(abs(.255+.09*run+.38*slopeRun),2.));
+    float crestLine = (yLine-P.y)*inversesqrt(1.+pow(abs(.255+.09*run+.38*slopeRun),2.)) + .024*slub;
     float shoulder = smoothstep(3.32,4.25,ax)*smoothstep(20.92,22.21,P.y)*smoothstep(.12,.58,P.z)
       * (shell + sleeve*smoothstep(.0,.078,joint));
     float gap = min(abs(crestLine-.105), min(abs(crestLine-.245),abs(crestLine-.385)));
@@ -307,7 +315,7 @@ const FRAG_COLOR = /* glsl */ `
     float stitch = (1.-smoothstep(.27,.5,abs(fract(pitch)-.5))) * (1.-smoothstep(.26,.92,fwidth(pitch)));
     // The rear sleeve seam follows the curved panel from its armhole
     // all the way to the cuff. All three rows turn with the sleeve.
-    float rear = (ax-15.52+.345*P.y)*.95;
+    float rear = (ax-15.52+.345*P.y-.39*smoothstep(11.2,18.9,P.y)+.13*smoothstep(16.2,19.2,P.y))*.95;
     float rearPanel = smoothstep(.15,.68,-sin(vPrint.x / 2.2));
     float rearDist = min(abs(rear-.123), min(abs(rear-.266),abs(rear-.409)));
     float runPitch = vPrint.y*9.13 + .087*slub;
@@ -315,15 +323,21 @@ const FRAG_COLOR = /* glsl */ `
     float drop = clamp(25.4-P.y,0.,8.);
     float fold = ax - (8.89 + .17*drop - .008*drop*drop);
     float creaseWeight = smoothstep(17.64,19.86,P.y)*(1.-smoothstep(24.62,25.56,P.y));
-    // The gusset seam follows the folded strip around the shoulder.
-    float pleat = float(part == 48.) * smoothstep(17.0,17.56,P.y) * (1.-smoothstep(25.,25.49,P.y));
-    float pleatLine = vPrint.x+.218;
+    // The fold flattens over the shoulder. Continue the stitch on the
+    // shared crown until it meets the forward shoulder seam.
+    float overShoulder = smoothstep(24.94,25.62,P.y);
+    float pleat = float(part == 48.) * smoothstep(16.56,17.28,vPrint.y)
+      + float(part == 16.) * (1.-smoothstep(-.05,0.,crestLine)) * overShoulder;
+    float pleatLine = mix(vPrint.x+.218, ax-8.37-.159*P.z*P.z, overShoulder);
     float pleatSeam = exp(-492.*pleatLine*pleatLine)*pleat;
     jacketHeight += pleatSeam*(.02*runStitch-.029);
     tone *= 1.+pleatSeam*(.30*runStitch-.87);
-    tone += pleat*.39*exp(-32.*pow(abs(pleatLine-.136),2.));
+    tone += pleat*.67*exp(-32.*pow(abs(pleatLine-.136),2.));
+    tone -= pleat*overShoulder*.45*exp(-317.*pow(abs(pleatLine-.244),2.));
+    float foldRim = float(part == 16. || part == 48.)*creaseWeight;
+    tone += foldRim*.48*exp(-110.*pow(abs(vPrint.x+.054),2.));
     float exposed = mix(1.,smoothstep(-.12,.115,fold),creaseWeight);
-    float belowJoint = sleeve * rearPanel * exposed * (1.-smoothstep(-.05,.05,joint)) * (1.-smoothstep(18.43,18.72,P.y));
+    float belowJoint = sleeve * rearPanel * exposed * (1.-smoothstep(-.05,.05,joint)) * (1.-smoothstep(19.02,19.34,P.y));
     float armhole = sleeve*exposed*smoothstep(8.76,9.12,ax);
     float seam = exp(-490.*joint*joint)*armhole + exp(-490.*rear*rear)*belowJoint;
     float seamRow = exp(-481.*sewDist*sewDist)*armhole + exp(-370.*rearDist*rearDist)*belowJoint;
@@ -335,7 +349,11 @@ const FRAG_COLOR = /* glsl */ `
     // A narrow catchlight on the lip of the felled seam separates
     // the rows of stitching even on dark colourways.
     tone += .33*(lapped+turned)*(1.-seamRow)*(1.-seam);
-    tone += .26*shoulder*exp(-12.*pow(abs(crestLine-.236),2.))*(1.-topRow)*(1.-ridge);
+    tone += .88*shoulder*exp(-12.*pow(abs(crestLine-.236),2.))*(1.-topRow)*(1.-ridge);
+    // Needle channels stay darker than the thread even under bounce.
+    float channels = (seam + seamRow) + shoulder*(topRow+ridge) + pleatSeam;
+    tone *= 1. - .59*clamp(channels,0.,1.);
+    tone += .28*running + .3*shoulder*topLoop;
     float weltThread = exp(-1900.*pow(abs(vPrint.y-.097),2.))*stitch*float(part == 128. || part == 160.);
     // The centre tape has its own coordinates. Both rows follow the
     // bowing zip right down to the bottom stop.
@@ -346,27 +364,71 @@ const FRAG_COLOR = /* glsl */ `
       * (1.-smoothstep(.26,.5,abs(fract(cuffPitch)-.5))) * (1.-smoothstep(.27,.84,fwidth(cuffPitch)));
     float cordThread = exp(-1720.*pow(abs(3.-vPrint.y-.107),2.))*stitch*cord*smoothstep(-1.6,.12,P.z);
     jacketHeight += .014*(weltThread+cuffThread+tapeStitch) + .006*cordThread;
-    tone += .37*(cuffThread+cordThread+tapeStitch);
-    tone *= 1. + .34*weltThread;
+    tone += .53*(cuffThread+cordThread+tapeStitch);
+    tone *= 1. + .42*weltThread;
+    // Light falls along the rolled lips but leaves the channels dark.
+    tone *= 1. + float(part==144.)*(.54-.76*exp(-593.*tapeRow*tapeRow)+.17*rippling);
+    float welt = float(part==128.);
+    float lip = exp(-377.*pow(abs(vPrint.y-.278),2.));
+    float channel = exp(-530.*pow(abs(vPrint.y-.213),2.));
+    tone *= 1. + welt*(.13+.21*slub-.72*exp(-580.*pow(abs(vPrint.y-.026),2.))+.29*lip-.57*channel);
+    jacketHeight += welt*(.012*lip-.015*channel);
+    // Compression just outside the tape and near the pressed fold.
+    float cf = (ax-.59)*smoothstep(0.,1.,P.z);
+    float pressed = shell*smoothstep(.5,1.6,P.z)*(1.-smoothstep(22.4,23.,P.y));
+    tone *= 1.+pressed*(.23*exp(-3.*cf*cf)-.62*exp(-160.*cf*cf));
     // Thin raised cord along the leading edge of the folded collar.
     float point = min(vPrint.x, 3.-vPrint.y);
     float topstitch = exp(-925.*pow(abs(point-.108),2.))*cord;
     float stitchPos = max(vPrint.x,3.-vPrint.y)*9.1;
     float loop = (1.-smoothstep(.27,.48,abs(fract(stitchPos)-.5)))*(1.-smoothstep(.24,.7,fwidth(stitchPos)));
-    tone *= 1. - (.41-.43*loop) * topstitch;
+    tone *= 1. - (.48-.58*loop) * topstitch;
+    tone += .42*cord*exp(-530.*point*point);
     jacketHeight -= (.013-.009*loop) * topstitch;
     // The underside of the shell seen through the neck sits in the
     // same shadow as the facing, including during the shoulder close-up.
-    if (part == 96.) tone *= .52;
+    if (part == 96.) tone *= .76;
     if (!gl_FrontFacing && (part == 0. || part == 32.)) tone *= .105;
-    // Keep a little fibre contrast when an entire thread fits in one
-    // pixel. The second sample follows the panel rather than the screen.
-    vec2 grain = mix(face, arm, sleeve) * vec2(.34,.51) + pull*.29;
-    float fuzz = texture2D(uFabric, grain, -.37).a - .5;
-    tone *= 1. + (.21 + .42*smoothstep(.018,.07,footprint))*fuzz;
+    vec2 grain = mix(face, arm, sleeve) * vec2(.34,.51) + pull;
+    // A yarn crossing occupies less than one pixel at catalogue size.
+    // Carry aggregate contrast in the longer fibres. Both samples stay
+    // in material space so they remain fixed as the camera turns.
+    vec2 cell = (P.xy + P.z*vec2(.79,.41) + pull)*vec2(.186,.26);
+    float fuzz = texture2D(uFabric, grain, -.46).a - .5;
+    float fly = texture2D(uFabric, cell, -.52).a - texture2D(uFabric,cell,1.33).a;
+    float flecks = .34*fuzz + 1.40*fly;
+    tone *= 1. + (1.-.47*cord)*(.38+.7*smoothstep(.006,.03,footprint))*flecks;
+    // Raised fibres catch a wider reflection on a convex turn than
+    // in the valleys. Use the unperturbed panel normal for that roll.
+    vec3 clothN = normalize(vNormal);
+    vec3 eye = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+    float incidence = abs(dot(eye,clothN));
+    float grazing = pow(1.-min(1.,incidence),1.65);
+    float raised = sleeve + shell + welt;
+    float middle = smoothstep(.5,1.,incidence);
+    float arc = sleeve*(1.-smoothstep(14.,22.,P.y));
+    float finish = (.31*grazing*raised + arc*(.17+.27*(1.-middle)))*vData.r;
+    float darkCanvas = 1.-smoothstep(.12,.51,dyed.g);
+    dyed += (dyed*.5 + vec3(.045)*darkCanvas)*finish;
+    // Keep the sunken picks quieter on bent sleeves, and let the
+    // folded margins reflect some neutral light from the cotton.
     float gathered = sleeve * (1.-smoothstep(2.,6.8,P.y));
-    tone += gathered * (.22*rippling + .24*fleck + .09*fade);
-    jacketHeight += .033*gathered*rippling;
+    float edgeLight = shell*(hemStress+.66*tapeStress) + .84*gathered + lapped + turned
+      + shoulder*exp(-7.*pow(abs(crestLine-.21),2.));
+    dyed += vec3(.013)*darkCanvas*edgeLight*(.78+.76*fade+.49*slub);
+    // A broad reflection across the grain follows the turn of the cloth,
+    // including on the back. Keep this on the shell, beneath the print.
+    vec3 halfDir = normalize(eye+vec3(-.79,.46,.44));
+    float roll = pow(max(0.,dot(clothN,halfDir)),12.);
+    float fibreLight = roll * darkCanvas * vData.r * (1.+.39*slub+.35*fade);
+    dyed += vec3(.029,.028,.026)*fibreLight*(raised+.53*cord);
+    // Small breaks in tension soften the otherwise uniform hem.
+    float pressedBand = (shell+arc)*(1.-smoothstep(.6,3.1,P.y));
+    jacketHeight += pressedBand*.044*(easing+.58*fade);
+    tone += pressedBand*(.2*slub+.19*fade+.26*easing);
+    tone = mix(tone,1.,.12*arc*(1.-min(channels,1.)));
+    tone += gathered * (.26*rippling + .21*fleck + .21*fade);
+    jacketHeight += .047*gathered*rippling;
     // Resolve the longer cotton fibres only in the close-up. A separate
     // crossing angle keeps this fine layer out of phase with the weave.
     vec2 tuft = mat2(.87,-.49,.49,.87)*grain;
@@ -502,7 +564,7 @@ const FRAG_COLOR = /* glsl */ `
   #ifdef WORK_JACKET
     // Diffuse fill over the inside elbow.
     float bounce = sleeve * smoothstep(1.,4.,P.y) * (1.-smoothstep(17.5,21.,P.y));
-    ao = pow(ao,mix(1.39,.88,bounce));
+    ao = pow(ao,mix(1.38,.98,bounce));
   #else
     ao = pow(ao,1.07);
     #ifdef TRACK_JACKET
@@ -526,7 +588,7 @@ const studioLighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
     // need zero radiance when the light is below the tangent plane.
     float wrap = max(.0, .5 * (cosine + sqrt(cosine*cosine + .046)) - .016);
     #ifdef WORK_JACKET
-      float openLight = clamp(1. + 6.1 * dot(vOpen, directLight.direction), .11, 1.12);
+      float openLight = clamp(1. + 5.8 * dot(vOpen, directLight.direction), .11, 1.12);
     #else
       float openLight = clamp(1. + 3.9 * dot(vOpen, directLight.direction), .23, 1.15);
     #endif

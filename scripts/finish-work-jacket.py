@@ -65,6 +65,11 @@ def patch(p, kind=0, ao=1, uv=None, print_side=0, flip=False, metal=False, wrap=
     if uv is None:
         uv = np.zeros((n,w,2))
     col = vec(np.broadcast_to(ao,(n,w)),kind/255, float(print_side==1),float(print_side==-1))
+    if metal:
+        # Bake the occlusion inside the rolled rim and between teeth
+        # into linear colour. The renderer supplies the brass finish.
+        col[:, :, 1:3] = col[:, :, :1]
+        col[:, :, 3] = 1
     batch = hardware if metal else cloth
     batch.append((p.reshape(-1,3),normal.reshape(-1,3),uv.reshape(-1,2),col.reshape(-1,4),faces))
 
@@ -170,7 +175,15 @@ def panel(x,y,side,depth_override=None):
         d += (.041*sin(y*2.1+1)+.022*cos(y*3.42))*bell((y-2.2)/3.2)*bell(x/1.54)
     # The canvas hangs straight in the studio pose.
     # Keep short compression folds at the seam, leaving the back clear.
-    d *= 1 - (.57 if side==1 else .70)*smooth(2.5,5,y)*smooth(26,23,y)
+    d *= 1 - (.39 if side==1 else .57)*smooth(2.5,5,y)*smooth(26,23,y)
+    # Bias tension from the pocket ends runs into the turned hem. Keep
+    # the two hands unequal even when the pocket patterns are mirrored.
+    if side == 1:
+        d += .069*crimp(a,y,(5.09,8.31+.61*hand),2.17+.26*hand,2.43,.43)
+        d -= .054*crimp(a,y,(5.54,8.22+.56*hand),2.19+.21*hand,1.96,.34)
+        d += .052*crimp(x,y,(-2.38,12.35),1.37,5.16,.63)
+        d -= .047*crimp(x,y,(2.44,16.36),2.08,1.51,.28)
+    d += .028*sin(3.14*x+1.6*sin(x*1.72+y*.42)+side)*bell((y-1.86)/1.57)*smooth(10,8,a)
     # Pitch the upper back slightly forward and release the front below
     # the waist. A rigid centreline made the zip hang like a straight rod.
     bias = -.28*bell((y-10.8)/6.8) + .19*bell((y-3.9)/3.4)
@@ -265,10 +278,12 @@ for side in (1,-1):
     patch(pos[mid],0,ao[mid],uv[mid],side,flip=side<0)
     centre_normals = cloth[-1][1].reshape(pos[mid].shape)
     foot[78-fixed:79+fixed] = centre_normals[0] = unit(foot[78-fixed:79+fixed]+centre_normals[0])
+    wing_normals = {}
     for sign in (1,-1):
         edge = np.s_[base:join_row+1,78+cut:] if sign==1 else np.s_[base:join_row+1,:79-cut]
         patch(pos[edge],0,ao[edge],uv[edge],side,flip=side<0)
         wing = cloth[-1][1].reshape(pos[edge].shape)
+        wing_normals[sign] = wing[:,0 if sign==1 else -1]
         foot[edge[1]] = wing[0] = unit(foot[edge[1]]+wing[0])
     # The sleeve joins the outside of the pleat at the last column.
     region = np.s_[join_row:,78-fixed:79+fixed]
@@ -284,13 +299,23 @@ for side in (1,-1):
         # The lip is pressed into the body at the underarm.
         # Roll it round the shoulder to the matching front edge.
         f = smooth(height[0],16.82,height)
-        f *= smooth(25.37,24.2,height) if side==1 else smooth(25.48,25.09,height)
         x_tip = np.interp(height,[15.6,17.35,20.5,23.65,25.38],[9.78,9.68,9.52,9.23,8.85])
         z0 = side*inner[:,2]
         z1 = side*outer[:,2]
         # Follow the roll of the back panel past the natural armhole.
         z_tip = z0 + .17 - .49*smooth(18.38,23.9,height) - .70*smooth(19.27,15.32,height)
         z_tip += .032*sin(height*1.36+hand)*smooth(25,23,height)
+        if side < 0:
+            # Ease along the arc of the shoulder. Near the crown a tiny
+            # change in height covers a large distance across the panel.
+            f *= smooth(0,1.75,z1)
+            # Carry the outside lip clear of the sleeve cap, then press
+            # the lower end into the armhole below the last stitch.
+            z_tip += .144*smooth(21.3,24.15,height) - .099*bell((height-17.84)/.88)
+            minimum = z1 + .091 + .052*smooth(17.42,20,height) - .064*smooth(21.3,24.75,height)
+            z_tip = .5*(z_tip + minimum + np.hypot(z_tip-minimum, .071))
+        else:
+            f *= smooth(25.37,24.2,height)
         # 3D cross section. A returned seam encloses the gusset,
         # with an open recess between it and the lower sleeve panel.
         sx = hand*inner[:,0]
@@ -303,6 +328,13 @@ for side in (1,-1):
         # The turn finishes against the existing sleeve root.
         a[:,-3:] += (hand*outer[:,0]-x_tip)[:,None]*np.array([.25,.69,1])
         zz[:,-5:] += (z1-z0)[:,None]*np.array([.06,.22,.6,.93,1])
+        if side < 0:
+            # As the body turns in under the arm the depth gradient
+            # reverses. Keep the return behind the lip on that turn.
+            lip = zz[:,12]-z1
+            span = a[:,12]-hand*outer[:,0]
+            a[:,13:21] = hand*outer[:,:1] + span[:,None]*np.array([.994,.94,.825,.575,.25,-.032,-.183,-.119])
+            zz[:,13:21] = z1[:,None] + lip[:,None]*np.array([.823,.685,.61,.585,.55,.475,.29,.077])
         # Keep the points where the base and shoulder meet the
         # original shell, including the five pinned divisions.
         u = np.interp(np.arange(len(dx)),[0,4,8,13,17,21],np.linspace(0,1,cut-fixed+1))[None,:]
@@ -314,11 +346,18 @@ for side in (1,-1):
         band[:,0],band[:,-1] = inner,outer
         start = ao[base:,i,None]*(1-u)+ao[base:,j,None]*u
         shade = start*(1-f[:,None]) + f[:,None]*(1-.55*smooth(11,15,np.arange(len(dx)))[None,:])
-        fold_uv = vec(a-x_tip[:,None],height[:,None])
+        across = a-x_tip[:,None]
+        if side < 0:
+            # Unwrap around the lip so the topstitch is sewn just once.
+            across[:,13:] = abs(across[:,13:])
+        fold_uv = vec(across,height[:,None])
         patch(band,48 if side<0 else 16,shade,fold_uv,flip=hand*side<0)
         bn = cloth[-1][1].reshape(band.shape)
         for section,matched in ((bn[:join_row-base+1,0],centre_normals[:,left]),(bn[join_row-base:,0],upper[:,left])):
             section[:] = matched[:] = unit(section+matched)
+        if side < 0:
+            edge_normals = bn[:join_row-base+1,-1]
+            edge_normals[:] = wing_normals[hand][:] = unit(edge_normals + wing_normals[hand])
         upper_normals[:,left] = bn[join_row-base:,-1]
     bodies[side] = pos, upper_normals
     region = np.s_[join_row:,78-cut:79+cut]
@@ -421,7 +460,10 @@ for side in (-1,1):
     # The face bows over the wrist, while the back edge rises to
     # meet the folded vent on the underside. Blend across the outside
     # crease to preserve the tape length along the outer arm.
-    front_cup = (.88*t*t - .49*(1-across) + .72*across*t*t) * smooth(7,2.2,h)
+    # The cuff seam dips across the front, then sweeps up towards the
+    # inner vent. Keep the outside edge pinned at the tape station.
+    front_cup = (1.21*t*t - .68*(1-across) + .52*across*t*t
+                 + .27*bell((across+.25)/.48)*t*t)*smooth(7,2.2,h)
     vent_side = smooth(-.03,-.38,t)
     back_cup = np.interp(across,[-1,-.8,-.60,-.35,0,.35,.62,.86,1],
                           [-3.33,-3.16,-2.92,-2.35,-1.31,-.19,.64,1.16,1.33])
@@ -449,7 +491,12 @@ for side in (-1,1):
              -.083*bell((across-.46+.068*sin(h*.48))/.16))*bell((h-18)/5.1)
     # A supported sleeve has a smooth outside edge. Creasing lives
     # on the inside elbow and cuff, where the cloth folds on itself.
-    pull *= smooth(22,17,h)*(.38-.26*smooth(.4,.96,across))
+    pull *= smooth(22,17,h)*(.54-.42*smooth(.4,.96,across))
+    # Shorter tension folds converge on the vent. Keep the sleeve crown
+    # undisturbed and ease out before the pressed outer crease.
+    vent_tension = (h - 4.63 - side*.32 - .88*t - .73*across + .23*sin(4*theta+side))
+    pull += (.087*bell(vent_tension/.44)-.062*bell((vent_tension-.4)/.29))*bell((across+.53)/.55)
+    pull += .038*sin(8.6*h+3.3*t+.63*sin(7*theta+side))*bell((h-3.)/1.19)*bell((across+.41)/.55)
     pull += .064*sin(5*theta+side+.18*h)*bell((h-3.2)/2.3)
     pull += .055*crease(1.2,.37*side,.4,-.19,.62,.75)
     pull += .046*crease(2.3,-.69,.68,-.38,.07,.89)
@@ -487,11 +534,16 @@ for side in (-1,1):
     # Leave clearance for the inside return of the action pleat.
     # Refit the upper sleeve circumference after easing it forward.
     z += .155*bell((abs(x)-9.39)/1.16)*bell((y-18.65)/1.42)
+    # Round out the fabric at the rear seam below the bicep, where
+    # the outer sleeve turns under the back panel.
+    z -= .457*bell((abs(x)-9.96)/1.27)*bell((y-16.44)/2.23)*smooth(.32,.82,-t)*smooth(18.67,17.36,y)
     z -= .19*bell((abs(x)-11.06)/.82)*bell((y-17.77)/1.62)*smooth(.1,.7,-t)
     z += side*(.026+.064*smooth(13,1,h))
     # Soften the forearm taper where the folded cuff is buttoned.
     x += side*.025*sin(3.79*h+.64*side)*bell((h-1.28)/1.37)*across
     y += .025*sin(3*theta+h*1.14)*bell((h-2)/3)
+    y += (.05*sin(5*theta+side)*t*t - .099*smooth(-.16,-.91,across))*bell(h/1.4)
+    y += .093*bell((across+.984)/.06)*bell(h/.26)
     x += .014*side*sin(h*.86+3*theta+.2*side)*smooth(19,15,y)*(1-across**2)
     y[-1] = join_y
 
@@ -700,7 +752,7 @@ for side in (-1,1):
         surface[:,-2,1:] = surface[:,-1,1:]*.75+surface[:,-3,1:]*.25
     distance = arc(pos,1)[16:17,:]
     # Continuous wale phase at centre back, on both sides of the roll.
-    distance *= (np.round(distance[:,-1:]*12.9)+.5)/(distance[:,-1:]*12.9)
+    distance *= (np.round(distance[:,-1:]*8)+.5)/(distance[:,-1:]*8)
     uv = vec(distance,v*3)
     patch(pos,64,.98-.23*bell((v-.945)/.023)-.14*bell(u/.013),uv,flip=side>0)
     # Share the tangent at the centre. There is no seam down the back.
@@ -722,7 +774,7 @@ for side in (-1,1):
     # Bring the lining forward under the turn so the folded allowance
     # is hidden from the front and the opening reads as a rolled edge.
     stand[:,:,2] += .142*smooth(.51,.79,u)*smooth(0,.065,v)
-    patch(stand,64,.49-.19*smooth(.4,.97,v),vec(uv[:1,:,0]+0*v,3*v),flip=side<0)
+    patch(stand,64,.68-.19*smooth(.4,.97,v),vec(uv[:1,:,0]+0*v,3*v),flip=side<0)
     # Close the seam between the stand and the lining at the upper back.
     u,v = grid(13,35)
     arc_x = fold[0,-35:,0]
@@ -760,11 +812,20 @@ def oval(x,y,z,rx,ry,rz,power=1,segments=17):
 
 def snap(x,y,z,scale=1,tilt=0):
     u,v = grid(12,37)
-    r,h = np.array([[0,.09],[.19,.09],[.23,.074],[.26,.085],[.28,.11],[.32,.11],
-                     [.35,.07],[.36,.035],[.38,.03],[.41,.061],[.43,.025],[.43,-.14]]).T
+    # Crown and rolled crimp. A shallow dish catches the broad source
+    # as a single highlight across the face rather than concentric rings.
+    r,h = np.array([[0,.132],[.13,.126],[.24,.112],[.31,.094],[.34,.079],[.355,.075],
+                     [.366,.096],[.39,.108],[.416,.098],[.428,.072],[.43,.02],[.43,-.14]]).T
+    h = h[:,None]+.009*sin(2*pi*u+x)*r[:,None]
     dx = r[:,None]*cos(2*pi*u)*scale
-    patch(vec(x+dx*cos(tilt)-h[:,None]*sin(tilt),y+r[:,None]*sin(2*pi*u)*scale,
-              z-dx*sin(tilt)-h[:,None]*cos(tilt)),metal=True,wrap=True)
+    shade = np.array([.89,.89,.85,.7,.43,.23,.52,.97,.96,.75,.51,.28])[:,None]
+    shade = shade*(.96+.033*cos(7*u*pi*2+x)+.015*sin(44*pi*u+y))
+    patch(vec(x+dx*cos(tilt)-h*sin(tilt),y+r[:,None]*sin(2*pi*u)*scale,
+              z-dx*sin(tilt)-h*cos(tilt)),ao=shade,metal=True,wrap=True)
+    # The centre row collapses to a single point. Use the crown normal
+    # there so the polar singularity cannot leave a dot in the highlight.
+    normals = hardware[-1][1].reshape(*u.shape,3)
+    normals[0] = unit(normals[1,:-1].mean(axis=0))
 
 
 def teeth(x,y,z,horizontal=False):
@@ -783,9 +844,12 @@ def teeth(x,y,z,horizontal=False):
         dz = np.array([-.03,.008,.027])[:,None]
         p.append(vec(x[i]+dx,y[i]+dy,z[i]+dz))
     # Pack the disconnected teeth without triangles between them.
-    for tooth in p:
+    for i,tooth in enumerate(p):
         tooth[-1] = tooth[-1].mean(0)
-        patch(tooth,metal=True,wrap=True,flip=horizontal)
+        shade = np.array([.12,.47,.78])[:,None]*(.88 + .11*sin(i*2.28))
+        patch(tooth,ao=shade,metal=True,wrap=True,flip=horizontal)
+        normal = hardware[-1][1].reshape(tooth.shape)
+        normal[-1] = unit(normal[-2,:-1].mean(axis=0))
 
 
 def slider(bx,by):
@@ -838,7 +902,7 @@ def welt(ax,ay,bx,by,w,side,chest):
     y = ay+along*dy+s*dx+bend
     border = np.minimum(end,w+waviness-abs(s))
     d = abs(s)
-    gap = .052 if chest else .041+.033*sin(pi*u)
+    gap = .052 if chest else .032+.016*sin(pi*u)
     open_part = smooth(.085,.26,end)
     roll = bell((d-w*.37)/(.19 if chest else .166))
     height = .026+.047*roll*open_part+.021*bell((border-.102)/.085)
@@ -848,7 +912,7 @@ def welt(ax,ay,bx,by,w,side,chest):
     height -= .025*bell((border-.185)/.048)+.054*bell(d/gap)*open_part
     height += .034*bell((end-.103)/.076)+.01
     ao = .99-.29*bell((border-.02)/.032)-.21*bell((border-.186)/.041)
-    ao -= .85*bell(d/(gap+.036))*open_part
+    ao -= .79*bell(d/(gap+.024))*open_part
     ao *= 1-.59*bell((end-.049)/.033)
     # Bartacks compress the rolled ends at the opening.
     ao -= .13*bell((end-.14)/.049)*(.5+.5*cos(s*131.))
@@ -882,6 +946,12 @@ def pocket(side,chest=False):
         slider(bx,by+pocket_curve(bx-.37-ax,side))
 
 
+def zipper_path(v):
+    # Centre the stops. Both turned edges and all teeth share the run.
+    bow = .032*sin(v*13)+.011*sin(v*28)+.035*sin(v*39)*bell(v/.19)
+    return bow + .014*sin(v*81+sin(v*31))*sin(pi*v) + .023*sin(v*92)*bell(v/.23)
+
+
 pocket(1,True)
 for side in (-1,1):
     pocket(side)
@@ -890,13 +960,13 @@ for side in (-1,1):
     snap(sx,sy,sz-.023,.81,side*.285)
     # Centre tape. The lips meet above the teeth.
     u,v = grid(155,28)
-    bow = .026*sin(v*13)+.013*sin(v*28)+.03*sin(v*39)*bell(v/.19)
+    bow = zipper_path(v)
     opening = .006+.082*bell(v/.021)+.048*bell((v-.08)/.062)+.023*bell((v-.99)/.047)
     x = side*(opening+.56*u)+bow
     y = .008+(23.02+.39*u)*v
     z = panel(x,y,1)+.046*smooth(22.6,23.3,y)
     rim = .061+.107*smooth(0,.094,u)+.025*sin(u*3.1)-.119*smooth(.68,1,u)
-    rim += .012*sin(y*5.77+side)*bell((u-.49)/.4)
+    rim += .018*sin(y*5.77+side+sin(y*1.64))*bell((u-.49)/.4)
     rim += .017*sin(y*9+side+.43*sin(y*3.6))*bell((u-.84)/.24)*bell((y-2.1)/3.01)
     rim -= .035*bell((u-.48)/.051)+.035*bell((u-.92)/.052)
     ao = .97-.66*bell(u/.072)-.32*bell((u-.48)/.057)-.42*bell((u-.92)/.055)
@@ -921,7 +991,7 @@ for side in (-1,1):
 
 y = np.linspace(.09,22.87,326)
 v = y/23.02
-teeth(.026*sin(v*13)+.013*sin(v*28)+.03*sin(v*39)*bell(v/.19),y,panel(y*0,y,1)+.068)
+teeth(zipper_path(v),y,panel(zipper_path(v),y,1)+.068)
 slider_y = 22.88
 z = panel(0,slider_y,1)+.232
 oval(0,slider_y,z,.19,.255,.097,.6)
@@ -967,7 +1037,7 @@ def bake():
         if round(color[0,1]*255)==32:
             p = cloth[i][0]
             bounce = smooth(1.,4.,p[:,1])*smooth(21,17,p[:,1])
-            a *= (1.-.77*bounce[:,None])
+            a *= (1.-.50*bounce[:,None])
         color[:,0] *= 1-.81*a[:,0]
         shade[offsets[i]:offsets[i+1]] = a
     return shade[:offsets[len(cloth)],1:]

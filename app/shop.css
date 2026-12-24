@@ -289,6 +289,7 @@
   .pdpx-rail { width: 100%; padding: 10px var(--hx-pad) 110px; }
   .pdpx-stage > .pdpx-stage-toolbar { bottom: 4px; gap: 26px; }
   .pdpx-stage > .pdpx-shotnote { display: none; }
+  .pdpx-stage:not(.is-expanded) .stage3d { bottom: 20px; }
   .pdpx-zoom { bottom: -12px; isolation: isolate; }
   .pdpx-zoom::before { content: ""; position: absolute; right: calc(-1 * var(--hx-pad) - 44px); bottom: -4px; width: 100vw; height: 48px; z-index: -1; background: var(--page); pointer-events: none; }
   .hx-tiles, .cs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

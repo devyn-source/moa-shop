@@ -66,7 +66,10 @@ function useParts(url: string): Parts {
       // Preserve the packed, normalized angular visibility from Blender.
       if (src.attributes._bend) g.setAttribute("aBend", src.attributes._bend);
       g.setIndex(src.index ? new THREE.BufferAttribute(new Uint32Array(src.index.array), 1) : null);
-      if ((mesh.material as THREE.Material).name === "metal") metal = g; else cloth = g;
+      if ((mesh.material as THREE.Material).name === "metal") {
+        g.setAttribute("color", g.attributes.aData);
+        metal = g;
+      } else cloth = g;
     });
     const c = cloth! as THREE.BufferGeometry; c.computeBoundingBox();
 
@@ -207,7 +210,10 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   return (
     <group>
       <mesh name="studio-cloth" ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} onPointerDown={editable && placements.length ? onDown : undefined} onPointerMove={editable && placements.length ? onHover : undefined} onPointerOut={editable && placements.length ? () => { if (!drag) gl.domElement.style.cursor = ""; } : undefined} />
-      {parts.metal ? <mesh geometry={parts.metal} castShadow><meshStandardMaterial color={config.cordCollar ? "#d3c5ac" : "#a9a6a0"} metalness={1} roughness={config.cordCollar ? .235 : .34} envMapIntensity={config.cordCollar ? 1.35 : 1} side={THREE.DoubleSide} /></mesh> : null}
+      {parts.metal ? <mesh geometry={parts.metal} castShadow>
+        <meshStandardMaterial color={config.cordCollar ? "#ceb48c" : "#a9a6a0"} vertexColors={!!config.cordCollar}
+          metalness={1} roughness={config.cordCollar ? .30 : .34} envMapIntensity={config.cordCollar ? 1.12 : 1} side={THREE.DoubleSide} />
+      </mesh> : null}
     </group>
   );
 }
@@ -347,11 +353,12 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
     <>
       <group position={centre}><group ref={rig} name="studio-lights">
         <directionalLight position={[-span*1.42, span*(config.cordCollar ? .81 : .86), span*(config.cordCollar ? .49 : .73)]}
-          intensity={config.cordCollar ? 3.42 : darkShell ? 2.85 : 3.12} color="#fffaf2" />
+          intensity={config.cordCollar ? 3.66 : darkShell ? 2.85 : 3.12} color="#fffaf2" />
         <directionalLight position={[span*1.4,span*.48,-span*.54]}
-          intensity={config.cordCollar ? 2.74 : darkShell ? 2.1 : 2.12} color="#f7f8ff" />
+          intensity={config.cordCollar ? 2.87 : darkShell ? 2.1 : 2.12} color="#f7f8ff" />
+        {config.cordCollar && <directionalLight position={[.72*span,-.63*span,span]} intensity={.45} color="#f8f7ff" />}
       </group></group>
-      <Environment resolution={256} frames={1} environmentIntensity={config.cordCollar ? .177 : darkShell ? .52 : .48}>
+      <Environment resolution={256} frames={1} environmentIntensity={config.cordCollar ? .235 : darkShell ? .52 : .48}>
         <color attach="background" args={["#686665"]} />
         <Lightformer form="rect" intensity={1.65} color="#fffaf3" position={[-4, 3.5, 5]} scale={[6, 5, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={0.76} color="#ffffff" position={[5, 1, 4]} scale={[3, 6, 1]} target={[0, 0, 0]} />
@@ -459,7 +466,8 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
       u.uMeta.value.forEach((m,i) => { m.z = selected[i]; }); u.uGuide.value = guide;
       mesh.material.color.copy(colour); gl.setDrawingBufferSize(size.x, size.y, ratio); invalidate();
     }
-    return new Promise<Blob>((ok, no) => out.toBlob((b) => b ? ok(b) : no(new Error("Could not render this view.")), view ? "image/webp" : "image/png", view && !placements.length ? .87 : .95));
+    const quality = placements.length ? .95 : config.cordCollar ? .91 : .87;
+    return new Promise<Blob>((ok, no) => out.toBlob((b) => b ? ok(b) : no(new Error("Could not render this view.")), view ? "image/webp" : "image/png", quality));
   }, [gl, scene, camera, invalidate, config, hex, placements, artworkFrame]);
 
   useImperativeHandle(handleRef, () => ({
