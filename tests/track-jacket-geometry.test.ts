@@ -32,6 +32,12 @@ it("keeps the finished nylon mesh, print inches and proof lens in register", asy
   }
   const hps = medium("FRONT BODY LENGTH");
   const chestY = hps-medium("ARMHOLE DROP")-1;
+  const box = new Box3().setFromPoints(points.map(q=>q.p));
+  const mid = box.getCenter(new Vector3()), span = box.getSize(new Vector3());
+  // Front photo silhouette, measured from the outside of each sleeve.
+  // These proportions constrain the pose only. Tape checks use the size chart.
+  expect(Math.abs(span.x/span.y - .845)).toBeLessThan(.018);
+  expect(Math.abs(mid.x)).toBeLessThan(.03);
   for (const side of ["front","back"] as const) {
     const panel = points.filter(q => q[side]);
     const centre = panel.filter(q => Math.abs(q.p.x)<.003);
@@ -41,8 +47,6 @@ it("keeps the finished nylon mesh, print inches and proof lens in register", asy
     const row = panel.filter(q => Math.abs(q.p.y-chestY)<.003);
     expect(tape(row,"u")).toBeCloseTo(medium("CHEST, 1 IN BELOW ARMHOLE"),2);
     expect(row.at(-1)!.u-row[0].u).toBeCloseTo(medium("CHEST, 1 IN BELOW ARMHOLE"),2);
-    const box = new Box3().setFromPoints(points.map(q=>q.p));
-    const mid = box.getCenter(new Vector3()), span = box.getSize(new Vector3());
     const lens = manifests[slug].views[side];
     const scale = lens.h/(Math.max(span.x*1.25,span.y)*1.12);
     expect(lens.pxPerIn).toBeCloseTo(scale,4);

@@ -43,7 +43,7 @@ const closeUps = {
     shot("Collar", [0,24.4,0], 22,12, 13,10.5),
     shot("Zip", [0,21.6,4.1], -19,5, 7.1,8.6),
     shot("Pocket", [7.12,8.13,3.68], 26,5, 9,10.5),
-    shot("Cuff", [11.8,2,1.2], 21,-11, 10,9.5)
+    shot("Cuff", [10.5,1.5,1.05], 21,-11, 10,9.5)
   ],
   "dad-hat": [
     shot("Crown", [0,3.08,2.36], -18,15, 4.65,3.45),
@@ -79,7 +79,7 @@ export type Studio3DStyle = {
 };
 
 const V = "15";
-const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "16" : V;
+const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "17" : V;
 const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${modelVersion(slug)}`;
 // Written by ~/projects/moa-express-render/studio3d/detail.py; the numbers are the box it prints.
 const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${modelVersion(slug)}`, halfW, bottom, top });

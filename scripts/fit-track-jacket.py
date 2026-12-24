@@ -32,8 +32,8 @@ armhole = chest+1
 join = 18
 half, cut, neck_col = 88, 60, 25
 ang = np.linspace(-pi/2,pi/2,2*half+1)
-width = curve([0,.18,1.5,3.7,8,12.5,18,26],[7.55,7.67,8.28,8.98,9.04,8.92,8.86,8.86])
-slope = curve([neck,5.6,7,7.86],[26,25.35,24.76,24.14])
+width = curve([0,.18,1.5,3.7,8,12.5,18,26],[7.42,7.53,7.94,8.55,8.71,8.65,8.55,8.55])
+slope = curve([neck,5.6,7,7.53],[26,24.98,24.19,23.83])
 
 
 def hem_pose(y):
@@ -63,7 +63,7 @@ def cross_section(a,y,r,face):
     # Fold back the side panel under the arm. The return takes up
     # cloth instead of inflating the shell to fit the half chest.
     turn = smooth(1.06,1.5,abs(a))
-    x *= 1-(.331+.071*smooth(4,0,y))*turn
+    x *= 1-(.392+.069*smooth(4,0,y))*turn
     z *= 1+.35*turn
     by = np.copy(y)
     if not front:
@@ -100,7 +100,7 @@ for face in (1,-1):
     idx = np.arange(-cut,cut+1)
     phi = np.minimum(abs(idx)/neck_col,1)*pi/2
     fx = np.where(abs(idx)<=neck_col,neck*sin(phi),
-                  neck+(7.86-neck)*(abs(idx)-neck_col)/(cut-neck_col))
+                  neck+(7.53-neck)*(abs(idx)-neck_col)/(cut-neck_col))
     fy = np.where(fx<=neck,length-drop*cos(phi),slope(fx))
 
     # End in a tangent shared between back and front over the shoulder.
@@ -162,7 +162,9 @@ for edge in (slice(0,cut-neck_col),slice(cut+neck_col+1,None)):
 # sleeve. Solve where the wrist falls rather than scaling the body.
 elbow = 6.8
 cuff = spec["CUFF HEIGHT"]
-head = curve([join,21.15,22.52,23.5,24.14],[10.54,9.87,9.34,8.57,7.86])
+# Keep a continuous shoulder slope and let the cuffs hang near the
+# side folds. Re-solve length and circumference for this pose.
+head = curve([join,20.84,22.3,23.12,23.83],[9.94,9.38,8.91,8.36,7.53])
 tilt = .238
 theta = np.linspace(0,2*pi,89)
 pick = 26
@@ -170,12 +172,12 @@ pick = 26
 
 def outline(bottom):
     return curve([bottom,bottom+.12,bottom+.5,bottom+1.12,elbow,chest,join],
-                 [13.34,13.61,13.79,13.74,12.36,11.36,head(join)])
+                 [12.0,12.26,12.42,12.38,11.4,10.57,head(join)])
 
 
 def path_length(bottom):
     cb = length-spec["BACK NECK DROP"]
-    upper = vec([0,7.86],[cb,24.14],0)
+    upper = vec([0,7.53],[cb,23.83],0)
     levels = shell[1][1][:,-1,1]
     crown = vec(head(levels),levels,0)
     h = np.linspace(bottom,join,271)
@@ -187,7 +189,7 @@ bottom = brentq(lambda h:path_length(h)-spec["SLEEVE LENGTH, FROM CB"],-6,2)
 print("outer tape from CB",round(path_length(bottom),3),"cuff datum",round(bottom,3))
 outer = outline(bottom)
 inner = curve([bottom,bottom+.12,bottom+.72,3.,elbow,chest,join],
-              [9.72,9.4,9.13,7.87,7.24,6.14,5.82])
+              [8.54,8.25,8.04,7.44,7.06,6.16,5.31])
 
 
 def ring(t,y,r,hand):
@@ -203,7 +205,7 @@ def ring(t,y,r,hand):
     tuck *= .61+.39*smooth(.02,.53,h)
     x = .5*((1+ca)*outer(y)+(1-ca)*inner(y))+.42*tuck*sin(2*t)
     yy = y+tilt*1.81*ca*smooth(5,0,h)
-    z = (r+tuck)*sa + 1.27*smooth(17,bottom,y)-.27*bell((y-elbow-1)/2.75)
+    z = (r+tuck)*sa + 1.02*smooth(17,bottom,y)-.27*bell((y-elbow-1)/2.75)
     return vec(hand*x,yy,z)
 
 
@@ -282,11 +284,13 @@ for face in (1,-1):
     turn = np.r_[np.zeros(24),.025,.077,np.ones(20)*.104][:,None]
     rise = np.r_[np.zeros(24),.036,.036,np.zeros(20)][:,None]
     ripple = .042*sin(v*10+cos(4*a+face*.56)*1.73)*sin(pi*v)*cos(a)**2
-    variation = -.51*v+.04*sin(4*a+v*2.6)*cos(a)*v+ripple-turn
+    # Roll the front rim just inside the rear stand at each side.
+    taper = .54+.14*sin(a)**6+face*.42*cos(a)*sin(a)**2
+    variation = -taper*v+.04*sin(4*a+v*2.6)*cos(a)*v+ripple-turn
     # The rim runs level at CB, then sweeps smoothly down to the slider.
-    high = length-spec["BACK NECK DROP"]+stand-.94*sin(a)**10
+    high = length-spec["BACK NECK DROP"]+stand-.84*sin(a)**6
     if face>0:
-        high = length+stand-1.94-2.57*cos(a)**1.32
+        high = length+stand-1.84-2.67*cos(a)**1.34
     high += .049*sin(3.82*a)*cos(a)
     height = v*(high-start[:,:,1])+rise
     collar = start+radial*variation[:,:,None]+vec(0,height,0)
@@ -299,8 +303,8 @@ for face in (1,-1):
     # The raised inner edge folds over the back lining.
     collar[-1] = seam
     # Blend the two stand ends into one continuous top edge.
-    target = length+1.06*v+rise+face*(-.082)*(pi/2-abs(a))*v
-    collar[:,:,1] += (target-collar[:,:,1])*smooth(1.36,pi/2,abs(a))*v
+    target = length+1.16*v+rise+face*(-.92)*(pi/2-abs(a))*v
+    collar[:,:,1] += (target-collar[:,:,1])*smooth(1.09,pi/2,abs(a))*v
     collar[:,[0,-1],1] = target[:,[0,-1]]
     if face<0:
         # Turn the inner binding down onto the back. It follows the
