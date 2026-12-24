@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { Box3, Mesh, Vector3 } from "three";
+import { Box3, DoubleSide, Mesh, Raycaster, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { expect, it } from "vitest";
@@ -47,6 +47,18 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
   expect(Math.abs(circumference(.005) - medium("SWEEP"))).toBeLessThan(.015);
   expect(Math.abs(circumference(underarm - 7) - medium("WAIST, 7 IN BELOW ARMHOLE"))).toBeLessThan(.015);
   expect(Math.abs(circumference(underarm - 1) - medium("CHEST, 1 IN BELOW ARMHOLE"))).toBeLessThan(.015);
+
+  // A grazing lining used to leave a dark patch below the back collar.
+  // Shoot from behind the cloth, with both faces visible as in the studio.
+  if (Array.isArray(fabric.material)) throw Error("Expected one cloth material");
+  fabric.material.side = DoubleSide;
+  for (const x of [-1.2, 0, 1.2]) {
+    for (const y of [26.45, 26.98]) {
+      const ray = new Raycaster(new Vector3(x, y, -15), new Vector3(0, 0, 1));
+      const hit = ray.intersectObject(fabric, false)[0];
+      expect(color.getW(hit.face!.a)).toBeGreaterThan(.5);
+    }
+  }
 
   // UVs on the sleeve measure around the tube and along its outside.
   // Exclude the turned-in return, whose UVs are all zero.
@@ -97,6 +109,21 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
     expect(ring(0)).toBeCloseTo(medium("SLEEVE OPENING, CLOSED"), 2);
     expect(ring(bicep)).toBeCloseTo(medium("BICEP, 1 IN BELOW ARMHOLE"), 2);
     const outer = arm.filter(i => Math.abs(around(i)) < .003).sort((a,b) => along(a)-along(b));
+    // Studio pose only. Sample both upper arms against the outline
+    // traced from the front and back at the same collar-to-hem scale.
+    // Hold the attachment high even if sleeve length still passes.
+    function edgeAt(value: number, axis: (i: number) => number) {
+      const k = outer.findIndex(i => axis(i) >= value);
+      const a = outer[k-1], b = outer[k];
+      return points[a].clone().lerp(points[b], (value-axis(a))/(axis(b)-axis(a)));
+    }
+    expect(edgeAt(medium("SLEEVE LENGTH"), along).y).toBeCloseTo(22.36, 1);
+    for (const [y, halfWidth] of [[0,17.48], [8,15.45], [14,13.74], [19.5,12.14],
+      [22.75,11.06], [24,10.14], [25.5,8.82]]) {
+      const x = edgeAt(y, i => points[i].y).x * sign;
+      expect(Math.abs(x-halfWidth)).toBeLessThan(.12);
+    }
+
     for (const datum of ["SLEEVE CUFF HEIGHT", "SLEEVE LENGTH"]) {
       const stop = medium(datum);
       let run = 0;
