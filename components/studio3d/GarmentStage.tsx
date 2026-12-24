@@ -37,7 +37,8 @@ export type GarmentStageProps = {
 };
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
-const fieldOfView = (style: Studio3DStyle) => style.cordCollar ? 14 : 22;
+const clothTextures = (s: Studio3DStyle) => s.detail ? [fabricUrl(s), s.detail.url] : [fabricUrl(s)];
+const fieldOfView = (style: Studio3DStyle) => style.cordCollar || style.fabric === "nylon" ? 14 : 22;
 const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const round8 = (n: number) => Math.round(n * 8) / 8;
 
@@ -82,12 +83,14 @@ type Drag = { id: string; mode: "move" | "size"; du: number; dv: number };
 function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enabled: boolean } | null>; parts: Parts }) {
   const { config, hex, heather, placements, editable, selectedId, badIds, onChange, onSelect, onReady, parts, controls } = props;
   const { gl, camera, invalidate, raycaster } = useThree();
-  const [fabric, sewn] = useTexture([fabricUrl(config), config.detail.url]);
+  const [fabric, sewn] = useTexture(clothTextures(config));
   const uniforms = useMemo(() => {
     fabric.wrapS = fabric.wrapT = THREE.RepeatWrapping; fabric.colorSpace = THREE.NoColorSpace; fabric.anisotropy = 8; fabric.needsUpdate = true;
-    sewn.colorSpace = THREE.NoColorSpace; sewn.anisotropy = 8; sewn.needsUpdate = true;
     const u = garmentUniforms(fabric, config), d = config.detail;
-    u.uDetail.value = sewn; u.uBox.value.set(d.halfW, d.bottom, d.top, 1);
+    if (d && sewn) {
+      sewn.colorSpace = THREE.NoColorSpace; sewn.anisotropy = 8; sewn.needsUpdate = true;
+      u.uDetail.value = sewn; u.uBox.value.set(d.halfW, d.bottom, d.top, 1);
+    }
     return u;
   }, [fabric, sewn, config]);
   const material = useMemo(() => makeGarmentMaterial(uniforms, config), [uniforms, config]);
@@ -211,7 +214,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
     <group>
       <mesh name="studio-cloth" ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} onPointerDown={editable && placements.length ? onDown : undefined} onPointerMove={editable && placements.length ? onHover : undefined} onPointerOut={editable && placements.length ? () => { if (!drag) gl.domElement.style.cursor = ""; } : undefined} />
       {parts.metal ? <mesh geometry={parts.metal} castShadow>
-        <meshStandardMaterial color={config.cordCollar ? "#ceb48c" : "#a9a6a0"} vertexColors={!!config.cordCollar}
+        <meshStandardMaterial color={config.cordCollar ? "#ceb48c" : "#a9a6a0"} vertexColors={!!config.cordCollar || config.fabric === "nylon"}
           metalness={1} roughness={config.cordCollar ? .30 : .34} envMapIntensity={config.cordCollar ? 1.12 : 1} side={THREE.DoubleSide} />
       </mesh> : null}
     </group>
@@ -500,7 +503,7 @@ export default function GarmentStage(props: GarmentStageProps) {
   const lost = useRef(props.onError); lost.current = props.onError;
   return (
     <div className={`stage3d${props.config.backdropShadow ? " has-backdrop" : ""}${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
-      <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear([fabricUrl(props.config),props.config.detail.url]); lost.current?.(); }}><Canvas
+      <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear(clothTextures(props.config)); lost.current?.(); }}><Canvas
         flat frameloop="demand" dpr={[1, 2]} camera={{ fov: fieldOfView(props.config), near: 1, far: 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });

@@ -22,25 +22,25 @@
  "colours": {
   "light": "#C8C8C8"
  },
- "card": "card-35ae0e3931.webp",
+ "card": "card-72c565aaaf.webp",
  "lead": "Walnut",
- "cardBack": "cardback-1dffcd629d.webp",
+ "cardBack": "cardback-802e8f645f.webp",
  "studioBlanks": {
   "#776A5F": {
-   "front": "card-35ae0e3931.webp",
-   "back": "cardback-1dffcd629d.webp"
+   "front": "card-72c565aaaf.webp",
+   "back": "cardback-802e8f645f.webp"
   },
   "#2D2C2F": {
-   "front": "studio-front-d711845702.webp",
-   "back": "studio-back-a1d8021879.webp"
+   "front": "studio-front-92eae89850.webp",
+   "back": "studio-back-6939d6e4d9.webp"
   },
   "#CBC3B4": {
-   "front": "studio-front-2638f80799.webp",
-   "back": "studio-back-e8abf99ad7.webp"
+   "front": "studio-front-1531339e2c.webp",
+   "back": "studio-back-7cfba6a9c9.webp"
   },
   "#264E36": {
-   "front": "studio-front-ddbc194d53.webp",
-   "back": "studio-back-ff67779edf.webp"
+   "front": "studio-front-e8b346638e.webp",
+   "back": "studio-back-1c865a3c04.webp"
   }
  }
 }

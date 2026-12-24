@@ -49,8 +49,30 @@ export function workJacketConflict(x: number, top: number, width: number, height
     return "Move the artwork clear of the hand pocket.";
 }
 
+export function trackJacketConflict(view: PlateView, x: number, top: number, width: number, height: number, clearance: number) {
+  // Bounds of the torso and welts in the draped mesh's print UVs.
+  // The alpha mask also covers the sleeves, stand and hardware.
+  const outer = Math.abs(x) + width / 2 + clearance;
+  const inner = Math.abs(x) - width / 2 - clearance;
+  const bottom = top + height + clearance;
+  if (view === "front" && inner < .4)
+    return "Move the artwork clear of the zipper.";
+  if (top < (view === "front" ? 4 : 1) + clearance && inner < 3.75)
+    return "Move the artwork clear of the collar.";
+  if (outer > (top < 8 ? 8 : 8.5))
+    return "Move the artwork away from the armhole or side seam.";
+  if (view === "front" && bottom > 15.125 && top < 22 + clearance && outer > 6.45)
+    return "Move the artwork clear of the hand pocket.";
+  if (bottom > 22.75)
+    return "Keep the artwork above the gathered hem.";
+}
+
 export function checkPrintBounds(slug: string, view: PlateView, grid: Coverage, clearance: number,
   x: number, top: number, width: number, height: number): PrintCheck {
+  if (slug === "track-jacket") {
+    const reason = trackJacketConflict(view,x,top,width,height,clearance);
+    if (reason) return { ok: false, reason };
+  }
   if (slug === "work-jacket") {
     // The silhouette includes sleeves and the collar. Only torso panels
     // have printable UVs. Limit the box to the narrower upper body.

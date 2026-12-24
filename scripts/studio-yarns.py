@@ -39,7 +39,13 @@ for name,columns,rows,pile in [('jersey',30,36,.13),('fleece',26,30,.28),('wool'
     loop = strand*(.81-.19*np.cos(tau*phase)) + filament
     fuzz = .6*noise(.46,.48)+.30*noise(3,.55)+.16*noise(.4,3)
     dye = fuzz*.184+.075*noise(2,8)+.063*noise(12,1.2)+.04*noise(3.2,2)
-    store(name,loop*(1-pile*.81)+fuzz*pile*.48,dye,1.6)
+    # Fuzzy loose ends break up the course edges. Fleece is brushed
+    # along the wale. Keep the compact jersey loops more sharply defined.
+    tip = np.maximum(0, noise(.71,2.4)-1.28)
+    hair = noise(3.9,.64)*.51+noise(.9,1.38)*.49
+    dye += pile*(.19*hair+.16*tip)
+    strand_height = loop*(1-pile*.71)+fuzz*pile*.40+.10*pile*tip
+    store(name,strand_height,dye,1.64)
 
 for name,cols,rows,step in [('twill',48,42,3),('canvas',46,42,2),('nylon',56,56,2)]:
     u=cols*x+.049*noise(14,4)+.035*noise(6,1)
@@ -54,4 +60,13 @@ for name,cols,rows,step in [('twill',48,42,3),('canvas',46,42,2),('nylon',56,56,
     thread = mask*warp*(.8+.2*weft)+(1-mask)*weft*(.74+.26*warp)
     if step==3:
         thread+=.13*np.cos((u-v-.5)*tau/3)
+    if name=='nylon':
+        # Fine filament yarn has a smaller tonal spread than spun cotton.
+        fibre = .066*noise(.68,.6)+.047*noise(1.3,6.8)+.048*noise(5.9,1.4)
+        thread = .72*thread+.042*noise(.94,1.42)
+    else:
+        # Thick and thin sections run along the individual ends and picks.
+        yarn = mask*noise(15,1.34)+(1-mask)*noise(1.5,13)
+        thread *= 1+.102*yarn
+        fibre += .072*yarn
     store(name,thread+fibre*.22,fibre,1.1 if name=='nylon' else 1.55)

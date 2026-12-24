@@ -6,14 +6,14 @@
    "w": 2400,
    "h": 3000,
    "hpsY": 1293.4,
-   "cfX": 1200.0,
+   "cfX": 1200,
    "pxPerIn": 87.068
   },
   "back": {
    "w": 2400,
    "h": 3000,
    "hpsY": 1293.4,
-   "cfX": 1200.0,
+   "cfX": 1200,
    "pxPerIn": 87.068
   }
  },
@@ -22,9 +22,9 @@
  "colours": {
   "light": "#C8C8C8"
  },
- "card": "card-f368fa3d89.webp",
+ "card": "card-eb839d8a1f.webp",
  "lead": "Natural",
- "cardBack": "cardback-62a1cca321.webp",
+ "cardBack": "cardback-7b33d033a9.webp",
  "studioViews": {
   "front": {
    "w": 2400,
@@ -43,16 +43,16 @@
  },
  "studioBlanks": {
   "#CBC3B4": {
-   "front": "card-f368fa3d89.webp",
-   "back": "cardback-62a1cca321.webp"
+   "front": "card-eb839d8a1f.webp",
+   "back": "cardback-7b33d033a9.webp"
   },
   "#776A5F": {
-   "front": "studio-front-f6e9a5983e.webp",
-   "back": "studio-back-bd557c1357.webp"
+   "front": "studio-front-f3af7e6a00.webp",
+   "back": "studio-back-e3a4a75d56.webp"
   },
   "#2D2C2F": {
-   "front": "studio-front-7631bbde3d.webp",
-   "back": "studio-back-bd41aa0bc6.webp"
+   "front": "studio-front-fb0af3bdd5.webp",
+   "back": "studio-back-f8bffe60f1.webp"
   }
  }
 }

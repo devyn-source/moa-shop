@@ -33,6 +33,23 @@ describe("3D editor and server print boundaries", () => {
   }
   const q: PlatePlacement = { id: "left-chest", artUrl: "test", piece: 1, fromCfIn: 5.25, widthIn: 3.5, belowHpsIn: 11.25 };
   const jacket = studioAreas(printAreas["work-jacket"]);
+  it("keeps both nylon welts and the zip clear without losing the chest and back presets", () => {
+    const areas = studioAreas(printAreas["track-jacket"]);
+    const fit = (x: number, y: number, w: number, back = false) =>
+      checkStudioPlacement("track-jacket", areas, .75, {
+        ...q, piece: back ? 2 : 1, fromCfIn: x, belowHpsIn: y, widthIn: w,
+      }, 1);
+    for (const side of [-1, 1]) {
+      expect(fit(4.5 * side, 7.5, 3.5).ok).toBe(true);
+      expect(fit(6.5 * side, 16, 1).reason).toMatch(/hand pocket/);
+      expect(fit(6.5 * side, 16, 1, true).ok).toBe(true);
+      expect(fit(8.5 * side, 9, 2).reason).toMatch(/armhole/);
+    }
+    expect(fit(1, 8, 1).reason).toMatch(/zipper/);
+    expect(fit(0, .5, 2, true).reason).toMatch(/collar/);
+    expect(fit(0, 6, 11, true).ok).toBe(true);
+    expect(fit(0, 21, 2, true).reason).toMatch(/hem/);
+  });
   it("rejects a zipper overlap on the front only", () => {
     expect(checkStudioPlacement("work-jacket",jacket,.75,q,1).ok).toBe(true);
     expect(checkStudioPlacement("work-jacket",jacket,.75,{ ...q, fromCfIn: 0 },1).reason).toMatch(/zipper/);

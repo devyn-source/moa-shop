@@ -8,7 +8,7 @@ import { getCatalogSpec } from "../garment-spec-store";
 import { isPassportLocked, reviewBurden, workJacketReview } from "../garment-spec";
 import { getProductById, getProductBySlug } from "../store";
 import { routeFactory } from "../factory-routing";
-import { workJacketConflict } from "../print-area";
+import { trackJacketConflict, workJacketConflict } from "../print-area";
 import { presetsFor } from "../presets";
 import { drawTechPack, type PackGraphic } from "./pdf";
 import { plateFor, renderMockup } from "./mockup";
@@ -76,6 +76,10 @@ async function pack(product: CatalogProduct, o: { variantId: string; fabricOptio
     if (!p.method || ![s.widthIn,s.heightIn,s.fromCenterIn,s.belowHpsIn].every(Number.isFinite)) blockers.push(label + " needs a measured placement");
     if (product.slug === "work-jacket" && p.view === "front") {
       const conflict = workJacketConflict(s.fromCenterIn, s.belowHpsIn, s.widthIn, s.heightIn, .75);
+      if (conflict) blockers.push(label + " / " + conflict);
+    }
+    if (product.slug === "track-jacket") {
+      const conflict = trackJacketConflict(p.view, s.fromCenterIn, s.belowHpsIn, s.widthIn, s.heightIn, .75);
       if (conflict) blockers.push(label + " / " + conflict);
     }
     let vector = false;
