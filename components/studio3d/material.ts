@@ -10,7 +10,7 @@ const blank = () => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0
 export type GarmentUniforms = ReturnType<typeof garmentUniforms>;
 export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
   return {
-    uDrape: { value: s.hang && !s.cordCollar ? (s.fabric === "nylon" ? 0.41 : s.fabric === "canvas" ? 0.91 : s.fabric === "fleece" ? 0.72 : 0.84) : 0 },
+    uDrape: { value: s.hang && !s.cordCollar && !s.boxTee ? (s.fabric === "nylon" ? 0.41 : s.fabric === "canvas" ? 0.91 : s.fabric === "fleece" ? 0.72 : 0.84) : 0 },
     uFabric: { value: fabric }, uTile: { value: s.tileIn }, uRelief: { value: s.relief }, uHeather: { value: 0 },
     uDetail: { value: blank() as THREE.Texture }, uBox: { value: new THREE.Vector4(1, 0, 1, 0) }, // sewing detail map: half width, bottom, top (in), on
     uTrimColor: { value: new THREE.Color() }, // corduroy collar
@@ -162,7 +162,18 @@ const FRAG_COLOR = /* glsl */ `
   // mechanically straight wales through folds. All three faces share phase.
   vec3 cut = vObj + .043*vec3(vnoise(vObj*.77), vnoise(vObj*1.13+1.1),vnoise(vObj*.92+19.));
   vec2 plane = cut.xy;
-  #ifdef JERSEY
+  #ifdef TRACK_JACKET
+    // Gently skew the interlaced yarns along the fall of the sleeve.
+    // Map in inches before filtering so highlights move with the shell.
+    vec2 bias = vec2(.23*cut.z+.07*cut.y,-.05*cut.x);
+    plane += bias*smoothstep(8.,11.,abs(cut.x));
+  #elif defined(BOX_TEE)
+    // Each sleeve is cut with its grain along the arm. Use distances
+    // around the sleeve and up from the cuff, including the underside.
+    float teePart = floor(vData.g*255.+.5);
+    vec2 pattern = vPrint + vec2(cut.x-vObj.x,cut.y-vObj.y);
+    plane = teePart == 0. ? pattern*vec2(1.,-1.) : pattern;
+  #elif defined(JERSEY)
     float tilt = sign(cut.x) * .64 * smoothstep(9.1,11.7,abs(cut.x)) * smoothstep(13.,17.,cut.y);
     vec2 pivot = vec2(sign(cut.x)*10.,21.);
     plane = mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt))*(cut.xy-pivot)+pivot;
@@ -200,9 +211,11 @@ const FRAG_COLOR = /* glsl */ `
     float lightDye = smoothstep(.18,.62,diffuseColor.g);
     float dry = ((cloth.a-.5)*1.04 + (cloth.b-.5)*1.07 + fleck*.61)*(1.-lightDye*.57);
     #ifdef TRACK_JACKET
-      // Vary the dye at two scales to break up the repeat in grazing light.
-      dry = .48*dry+.17*fleck;
-      gWeave *= .72;
+      // Fine continuous filaments have little diffuse contrast. Their
+      // crossing slopes and varying gloss read mostly in reflected light.
+      float resolved = 1.-smoothstep(.009,.032,footprint);
+      dry = .64*dry+.24*fleck+.37*resolved*(cloth.b-.5);
+      gWeave *= .91+.19*resolved;
     #endif
     #ifdef RIB_KNIT
       dry *= .53;
@@ -223,6 +236,10 @@ const FRAG_COLOR = /* glsl */ `
     float zipMask = smoothstep(.29,.94,vObj.z)*(1.-smoothstep(.75,.88,abs(vObj.x)));
     float neckMask = smoothstep(21.6,22.1,vObj.y)*(1.-smoothstep(4.,4.5,abs(vObj.x)))
       *smoothstep(-1.6,-.6,vObj.z);
+    // Only the outside face receives the armhole stitching. The
+    // projected map would also hit the return of the same fold.
+    float panelFace = smoothstep(.75,1.35,vObj.z)*smoothstep(.15,.58,vObjN.z);
+    sewOn *= mix(1., panelFace, smoothstep(12.5,14.,vObj.y)*smoothstep(7.,8.,abs(vObj.x)));
     sewOn *= float(vData.g < .001)*(1.-max(zipMask, neckMask));
     sewOn *= 1.-smoothstep(7.9,10.,abs(vObj.x))*(1.-smoothstep(-2.4,-.8,vObj.y));
   #endif
@@ -508,7 +525,13 @@ const FRAG_COLOR = /* glsl */ `
     float row = (1.-smoothstep(.2,.46,abs(fract(across*10.)-.5)))*fine;
     // Vary the finish between broad folds and the compressed nylon.
     float pebble = vnoise(vObj*vec3(23.,31.,22.)+.55*crease)-.5;
-    base *= 1. + (.21*pebble+.13*fleck)*fine;
+    // Long crinkles catch the softbox at a different scale from
+    // the woven yarns. Fade each band before it can shimmer on orbit.
+    float spring = vnoise(vObj*vec3(7.8,2.8,6.5)+vec3(crease,wrinkle,fold)*.78)-.5;
+    float threadFace = dot(cloth.rg-.5,vec2(.81,-.59));
+    float filament = (.92*threadFace+.39*(cloth.b-.5))*resolved;
+    base *= 1. + (.22*pebble+.19*fleck)*fine + .078*spring;
+    gHeight += .008*spring*fine+.0021*pebble*resolved;
     gHeight += body*((.009+.014*gather)*crease+.017*wrinkle+.084*fold*gather);
     float pinch = exp(-330.*(end-.49)*(end-.49))*elbow;
     float stand = neckMask*smoothstep(.29,.33,x)*body;
@@ -527,7 +550,8 @@ const FRAG_COLOR = /* glsl */ `
     base *= 1.-.43*line+.27*line*twine+.09*roll+.15*pucker;
     gHeight += .017*rib-.013*pinch-.008*stitch+.005*stitch*row;
     base *= 1.+.077*crease+.089*wrinkle+.18*rib-.28*pinch-.052*band-.26*stitch+.19*stitch*row;
-    gRough = clamp(gRough+.073*wrinkle+.06*crease+.035*band,.48,.79);
+    gRough = clamp(gRough-.046+.085*wrinkle+.082*crease+.047*band
+                  -.106*filament+.092*spring*fine+.051*pebble*fine,.445,.79);
     if (panel == 96.) {
       float lip = exp(-1750.*(x-.136)*(x-.136));
       base *= .25+.35*smoothstep(.06,.14,x)+.28*lip;
@@ -605,9 +629,39 @@ const FRAG_COLOR = /* glsl */ `
       base *= 1.+wear+.60*fleck;
       base += .0046*darkDye*hemTurn;
       gHeight += .006*fleck+.013*stress*slub;
-    #else
-      base *= 1.+.057*slub+.066*crimp*stress+.19*fleck;
-      gHeight += .003*fleck+.014*hemTurn*crimp;
+    #elif defined(BOX_TEE)
+      float collar = float(teePart==64.);
+      float bodyPanel = float(teePart==0.);
+      float turned = bodyPanel + float(teePart==32.);
+      float edge = mix(vPrint.y,vObj.y,bodyPanel)+.009*crimp;
+      float close = 1.-smoothstep(.025,.072,footprint);
+      // Two parallel runs of thread indent the folded jersey. Follow
+      // the pattern pieces around both the front and back of the arm.
+      float lane = abs(edge-.91)-.048;
+      float indent = exp(-890.*lane*lane)*turned;
+      float run = abs(fract((vPrint.x+.006*yarn)*10.)-.5);
+      float thread = exp(-2850.*lane*lane)*(1.-smoothstep(.3,.49,run))*turned;
+      float ridge = exp(-118.*(edge-.81)*(edge-.81))*turned;
+      float tuck = exp(-41.*(edge-.92)*(edge-.92))*turned;
+      float ribs = vPrint.x*9.5+.042*crimp;
+      float ribWave = cos(6.2831853*ribs)*(1.-smoothstep(.28,.64,fwidth(ribs)));
+      float ribKnit = (ribWave-.23*(2.*ribWave*ribWave-1.))*collar;
+      float seam = exp(-389.*vPrint.y*vPrint.y)*collar;
+      float tape = (27.26+.027*vObj.x*vObj.x-vObj.y);
+      float tapeEdge = exp(-640.*(tape-.428)*(tape-.428))*bodyPanel*
+          smoothstep(.1,1.,-vObj.z)*(1.-smoothstep(3.2,4.,ax));
+      float groove = exp(-84.*(vPrint.y-.15)*(vPrint.y-.15))*collar;
+      gHeight += .003*fleck+.009*crimp*tuck+.016*ridge
+             +close*(.008*thread-.014*indent)+.0047*close*ribKnit-.013*seam+.012*groove;
+      base *= 1.+.055*slub+.056*crimp*stress+.34*fleck
+              +.09*ridge-.31*indent+.27*thread*close
+              +.089*ribKnit*close-.42*seam+.061*groove-.079*collar-.23*tapeEdge;
+      // Light falls off inside the open sleeve, neck and bottom turn.
+      float lining = 1.-smoothstep(-.49,-.025,dot(normalize(vNormal),normalize(vViewPosition)));
+      base *= 1.-.72*lining;
+      base *= 1.-.12*float(teePart==96.);
+      gWeave *= 1.-.38*collar;
+      gRough = min(.988,gRough+.038*collar);
     #endif
   #endif
   #ifdef RIB_KNIT
@@ -690,7 +744,7 @@ const studioLighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
     #else
       float openLight = clamp(1. + 3.9 * dot(vOpen, directLight.direction), .23, 1.15);
     #endif
-    #if defined(WORK_JACKET) || defined(TRACK_JACKET)
+    #if defined(WORK_JACKET) || defined(TRACK_JACKET) || defined(BOX_TEE)
       vec3 offset = mat3(viewMatrix) * (vObj - vec3(0., 13., 0.));
     #else
       float halfSpan = (uBox.z - uBox.y)*.5;
@@ -710,6 +764,7 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
   m.defines ??= {};
   if (s.cordCollar) m.defines.WORK_JACKET = 1;
   else if (s.fabric === "canvas") m.defines.CANVAS_BAG = 1;
+  if (s.boxTee) m.defines.BOX_TEE = 1;
   if (s.fabric === "jersey") m.defines.JERSEY = 1;
   if (s.model.includes("vintage-cut-tee")) m.defines.VINTAGE_CUT = 1;
   if (s.fabric === "wool") m.defines.RIB_KNIT = 1;

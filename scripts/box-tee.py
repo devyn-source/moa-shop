@@ -1,0 +1,249 @@
+"""TEE101, in inches. Python 3, numpy, scipy and gltf-transform on PATH.
+python3 scripts/box-tee.py --dest /tmp/tee
+node scripts/studio-visibility.mjs /tmp/tee/models heavyweight-tee
+
+The silhouette and folds are a pose. All pattern measurements are from
+the shop chart. Never grade or write back a specification from this mesh.
+"""
+import argparse
+import json
+from pathlib import Path
+import numpy as np
+from scipy.optimize import brentq
+from studio_mesh import arc, bell, cloth, cos, export_model, patch, pi, sin, smooth, unit, vec
+
+slug = "heavyweight-tee"
+chart = json.loads((Path(__file__).parents[1]/"lib/garment-specs.generated.json").read_text())[slug]["sizeChart"]
+m = {r["name"]: r["bySize"]["M"] for r in chart["poms"] if not r.get("_assumed")}
+length = m["BODY LENGTH"]
+neck = m["NECK WIDTH"]/2
+rib = m["COLLAR HEIGHT"]
+drop = m["FRONT NECK DROP"]
+chest = m["CHEST, 1 IN BELOW ARMHOLE"]
+sweep = m["SWEEP"]
+cap = length-2.38
+# The straight run across the front turns around a soft corner on each side.
+# The balance of the measured width sits in the side returns.
+radius = 1.43
+span = 10.02
+tip = span+.12
+shoulder = m["SHOULDER WIDTH"]/2
+# Continue the shoulder over the turn onto the upper arm. Count the
+# developed length to the shoulder join before measuring the sleeve.
+angle = .659
+shoulder_run = np.hypot(tip-neck, length-.6-cap)
+overhang = shoulder-neck-shoulder_run
+pit = cap-overhang*sin(angle)-m["ARMHOLE DROP"]
+lower = np.linspace(0,pit,119)[:-1]
+upper = np.linspace(0,1,83)
+levels = np.r_[lower, pit+(cap-pit)*upper][:,None]
+a = np.linspace(-pi/2,pi/2,95)
+edge = np.linspace(0,1,70)[1:]
+grid = np.r_[-edge[::-1]-1,sin(a),1+edge][None,:]
+
+
+def drape(x,y,side):
+    # Broad slack along the side seams, shallow diagonal tension off
+    # the underarm, and easing at the two layers of the turned hem.
+    ax = abs(x)
+    bias = .26*sin(x*.58+side)+.12*sin(y*.37+side)
+    crease = ax-8.35-.49*sin(y*.22+.3*x)-.18*bias
+    flank = (.14*bell((crease+.31)/.5)-.18*bell((crease-.35)/.48))
+    pull = y-pit+1.19*(9.3-ax)+bias
+    hem = (.061*cos(3.3*x+.89*y)+.046*sin(x*1.27-y*.68))*bell(y/1.5)
+    return (.083*sin(.69*x+.19*y+side)+.054*cos(.8*x-.24*y+1.7*side)
+            +.025*sin(1.5*x+.31*y+side)*sin(.51*y)
+            +flank*(.21+.44*bell((y-16)/7)) + hem
+            +.054*bell((ax-8.)/2.1)*(bell(pull/.72)-bell((pull-.72)/.5)))
+
+
+def panel(side):
+    y = levels
+    q = smooth(pit,cap,y)
+    # Local top boundary runs down the crew neck, over the shoulder
+    # point and out to the dropped sleeve head in a single grid.
+    k = np.maximum(0,abs(grid)-1)
+    d = (sweep+(chest-sweep)*smooth(0,pit-1,y))/2
+    w = span-.085*(1-smooth(0,pit-1,y))+.12*q
+    corner = w-radius
+    # Half of a racetrack section. Use more vertices near the turn.
+    t = k*(d-neck)
+    flat = corner-neck
+    theta = np.clip((t-flat)/radius,0,pi/2)
+    xx = np.minimum(t,flat)+radius*sin(theta)
+    # Expand the final two narrow neck columns below the join. This
+    # avoids long slivers and gives the print area well-shaped triangles.
+    centre = grid.clip(-1,1)
+    a_grid = np.arcsin(centre)
+    neck_x = neck*(centre+.31*(2*a_grid/pi-centre)*(1-smooth(cap-3.,cap,y)))
+    x = neck_x+np.sign(grid)*xx
+    z0 = d-corner-radius*(pi/2-1)
+    z = z0-radius*(1-cos(theta))-np.maximum(0,t-flat-pi/2*radius)
+    rise = np.clip((y-pit)/(cap-pit),0,1)
+    def shoulder_line(f):
+        return length-.6-(length-.6-cap)*(.83*f+.17*f*f)
+    top = shoulder_line(k)
+    front = side>0
+    down = drop if front else 1.74
+    curve = np.sqrt(np.maximum(0,1-grid*grid))
+    top -= (down-.6)*curve
+    unroll = smooth(pit,cap,y)
+    yp = y+(top-cap)*unroll
+    # Open the armhole with a curved edge which is also the first row
+    # of the sleeve. Ease back to a closed side seam below the arm.
+    seam = 1.86*sin(pi*rise)**.66
+    blend = smooth(0,.48,rise)
+    x = x*(1-blend)+(neck_x+np.sign(grid)*k*(tip-neck))*blend
+    xp = x-.18*np.sign(grid)*sin(pi*rise)**2*smooth(.59,1.,k)
+    # Shoulder roll and inner neck return.
+    zfull = z0*(1-.18*smooth(pit,cap,yp))
+    zfull = zfull + drape(xp,yp,side)
+    # Evaluate the distance to the shoulder in *physical* coordinates.
+    # Using lattice row here makes an unwanted dart at either neck point.
+    reference = shoulder_line((np.sqrt(xp*xp+.25)-np.hypot(neck,.5))/(np.hypot(tip,.5)-np.hypot(neck,.5)))
+    below = np.maximum(0,reference-yp)
+    zfull *= np.sqrt(1-np.exp(-below*.74))
+    zfull *= 1.-.028*bell((abs(xp)-9.39)/.51)*sin(pi*rise)**2
+    z = z/z0*zfull
+    z = z*(1-blend)+blend*zfull
+    z += (seam-blend*zfull)*smooth(.75,1.,k)
+    z[-1,abs(grid[0])>=1] = 0.
+    # Tuck the body just under the folded sleeve head, retaining a
+    # clean armhole line and a slightly compressed edge in the jersey.
+    z += sin(pi*rise)**2*(.044*bell((k-.916)/.041)-.045*bell((k-.986)/.029))
+    if not front:
+        # Turn of the neck tape inside the back collar.
+        line = length-down+.46*(xp/neck)**2-yp
+        z -= (.065*bell((line-.195)/.17)+.019*bell((line-.43)/.059))*smooth(neck,neck-.83,abs(xp))
+    # Ease the turned hem without opening the side seam.
+    z += (.021*bell((yp-.91)/.15)-.02*bell((yp-.99)/.06))*smooth(1,.92,k)
+    z[:len(lower)+1,[0,-1]] = 0.
+    z *= 1-.025*smooth(.12,0,yp)
+    yp = yp + (.042*sin(x*.85)+.016*cos(2.15*x+.09))*bell(yp/1.5)
+    # Fit a tape around the actual folds instead of making the
+    # orthographic projection as wide as an unwrapped body panel.
+    for _ in range(3):
+        run = arc(vec(xp,yp,z),1)[:,-1:]
+        # Measure on complete horizontal rows only. Through the
+        # armhole the section is open and cannot be fitted as a loop.
+        sample = np.argmin(abs(levels[:,0]-(pit-1)))
+        delta = (2*d-run)*.5
+        adjust = delta[0]+(delta[sample]-delta[0])*smooth(0,pit-1,y)
+        z += adjust*smooth(1,.89,k)*smooth(cap,pit-1,yp)
+    p = vec(xp,yp,side*z)
+    # Measure across each developed row. Keep vertical distances from
+    # high point shoulder, independent of the curved neckline above.
+    u = arc(p[:,:,[0,2]],1)
+    u = u-u[:,u.shape[1]//2,None]
+    u = u*(1-smooth(17.,22.,yp))+xp*smooth(17.,22.,yp)
+    patch(p,uv=vec(side*u,length-yp),print_side=side,flip=not front)
+    # Match normals at the closed edges so the back doesn't look folded
+    # from cardboard. Leave an edge at the sewn armhole.
+    normals = cloth[-1][1].reshape(p.shape)
+    for i in [0,-1]:
+        normals[:len(lower),i] = vec(np.sign(xp[0,i]),0,0)
+    normals[-1,abs(grid[0])>=1] = unit(vec(np.sign(xp[-1,abs(grid[0])>=1])*.27,1.,0.))
+    return p, normals[0]
+
+
+def finish(edge, inward, up, kind, flip):
+    # Continue all the way around the cut edge and a short way inside.
+    angle = np.linspace(0,pi,7)[:,None,None]
+    n = inward[None,:,:]
+    lip = edge+.034*(1-cos(angle))*n-.034*sin(angle)*up
+    p = np.concatenate([lip,lip[-1:]+.13*up,lip[-1:]+.27*up])
+    patch(p,kind,.78,vec(arc(p,1),arc(p,0)),flip=flip)
+
+
+def collar(body,side):
+    outer = body[-1,abs(grid[0])<=1]
+    u = np.linspace(0,1,22)[:,None]
+    lift = .6+.4*cos(a)
+    x = (neck-rib*u)*sin(a)
+    y = outer[:,1]+rib*lift*u
+    z = outer[:,2]*(1-.13*u)
+    z += side*cos(a)*(.056*sin(pi*u)**.6+.043*smooth(0,.18,u)+.012*sin(a*16+side)*sin(pi*u))
+    z[0] = outer[:,2]
+    p = vec(x,y,z)
+    # Ribs follow the arc on the face of the collar, without the
+    # extra distance around the back of the wearer's neck.
+    walk = arc(p[:,:,[0,1]],1)[0]
+    patch(p,64,.87,vec(np.broadcast_to(walk,y.shape),u*rib),flip=side<0)
+    # Unite the folded lip over the two neck points.
+    normal = cloth[-1][1].reshape(p.shape)
+    normal[:,0] = unit(vec(-.6,1,0))
+    normal[:,-1] = unit(vec(.6,1,0))
+    finish(p[-1],-normal[-1],unit(p[-2]-p[-1]),96,side<0)
+
+
+def arm(body,sign,side):
+    # The shoulder- and under-arm curves share nodes with the torso.
+    start = body[len(lower):, -1 if sign>0 else 0]
+    t = upper[None,:]
+    v = np.linspace(0,1,79)[:,None]
+    sleeve_length = m["SLEEVE LENGTH"]+overhang
+    arm_axis = vec(sign*cos(angle),-sin(angle),0)
+    across = vec(sign*sin(angle),cos(angle),0)
+    end = start[-1]+sleeve_length*arm_axis
+    # Make the cuff an open oval, measuring along the actual turned
+    # edge instead of treating the screen width as half circumference.
+    def ring(height, girth):
+        def curve(depth):
+            return (height*.5*(-1-cos(pi*t))[...,None]*across+
+                    vec(0.,0.,side*depth*sin(pi*t)))
+        depth = brentq(lambda z: arc(curve(z),1)[0,-1]-girth,.01,3)
+        return curve(depth)
+
+    opening = ring(6.91,m["SLEEVE OPENING"])
+    bicep = ring(7.57,m["BICEP"])
+    shape = bicep+(opening-bicep)*smooth(.49,1,v[:,:,None])
+    middle = start[-1]+sleeve_length*arm_axis*v[:,:,None]+shape
+    # Keep the top edge on the measured tape and draw the underarm
+    # straight into the corner without an extra notch at the join.
+    s = smooth(0,.46,v)
+    root = start[None]-middle[0]
+    p = middle + root*(1-s[:,:,None])
+    dp = start[0]+v*(end+opening[0,0]-start[0])-p[:,0]
+    p += dp[:,None]*bell(t/.33)[:,:,None]
+    # The sleeve head carries the seam out from the side return.
+    run = sleeve_length*v - overhang + 1.08*(1-t)
+    ease = -.03*bell(run/.106)+.024*bell((run-.17)/.14)
+    p[:,:,2] += side*ease*sin(pi*t)**.51*smooth(0,.028,v)
+    phase = (t-.52)*6.+v*1.7+sign*.63+side*cos(pi*v)
+    p[:,:,2] += side*(.087*sin(phase)+.044*sin(phase*2.7))*sin(pi*t)*sin(pi*v)
+    # Relax the perfectly straight top line near the seam.
+    p += (.055*sin(pi*v)*cos(pi*t)*sin(4.1*v+sign*.31))[:,:,None]*across
+    # Fit the bicep where the sleeve has cleared the armhole. Vary
+    # depth only, so the underarm stays straight and the cuff stays put.
+    station = round(.615*(len(v)-1))
+    window = sin(pi*v)**2*p[:,:,2]
+    def residual(scale):
+        section = p[station].copy()
+        section[:,2] += scale*window[station]
+        return arc(section[None],1)[0,-1]-m["BICEP"]
+    p[:,:,2] += brentq(residual,-.9,1.)*window
+    along = arc(p,0)
+    around = arc(p,1)
+    uv = vec(around,along[-1:]-along)
+    flip = sign==side
+    patch(p,32,1.,uv,flip=flip)
+    normals = cloth[-1][1].reshape(p.shape)
+    normals[:,0] = -across
+    normals[:,-1] = across
+    finish(p[-1],-normals[-1],np.broadcast_to(-arm_axis,normals[-1].shape),96,flip)
+
+
+def build():
+    for side in (1,-1):
+        body, hem = panel(side)
+        collar(body,side)
+        finish(body[0],-hem,vec(0.,1.,0.),96,side>0)
+        for sign in (1,-1):
+            arm(body,sign,side)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dest",type=Path,required=True)
+    build()
+    export_model(parser.parse_args().dest,slug)

@@ -32,10 +32,26 @@ it("keeps the finished nylon mesh, print inches and proof lens in register", asy
   expect(Math.abs(span.x/span.y - .845)).toBeLessThan(.018);
   expect(Math.abs(mid.x)).toBeLessThan(.03);
 
+  const index = cloth.geometry.index!;
+  // A single vertex with an active flag can put part of a graphic
+  // on the outer sleeve as the UVs interpolate through the chest.
+  let wraps = 0, leaks = 0;
+  for (let i = 0; i < index.count; i += 3) {
+    const tri = [0,1,2].map(j => points[index.getX(i+j)]);
+    if (tri.some((a,j) => {
+      const b = tri[(j+1)%3];
+      return Math.abs(a.u-b.u) > 2*a.p.distanceTo(b.p)+.1;
+    })) {
+      wraps++;
+      if (tri.some(p => p.front || p.back)) leaks++;
+    }
+  }
+  expect(wraps).toBeGreaterThan(0);
+  expect(leaks).toBe(0);
+
   // The recovered shell is triangulated, with no regular rows at the
   // placement coordinates. Interpolate the actual triangle under each
   // corner just as the shader does, including the reversed back side.
-  const index = cloth.geometry.index!;
   function onSurface(side: "front" | "back", u: number, v: number) {
     for (let i = 0; i < index.count; i += 3) {
       const a = points[index.getX(i)], b = points[index.getX(i+1)], c = points[index.getX(i+2)];

@@ -133,7 +133,20 @@ normal = unit(normal*(1-joint[:,None])+rim*joint[:,None])
 col = data[:,8:].copy()
 col[:,0] = col[:,0]*(1-joint)+.55*joint
 col[:,1] *= 32/255  # elastic cuffs
-cloth.append((p,normal,data[:,6:8],col,faces))
+# The hanging scan wraps from positive front inches to negative back
+# inches over the shoulder. Interpolating across that jump reproduces
+# a sliver of the chest graphic on the sleeve. Clear both print flags
+# on all three corners, including the unprinted edge around the torso.
+# Retain continuous normals and the original developed UVs.
+uv = data[:,6:8]
+# Compare with the edge in space. Flat chest triangles can themselves
+# span several inches, while a wrap traverses the width in one edge.
+edges = np.roll(faces, -1, axis=1)
+du = abs(uv[faces,0]-uv[edges,0])
+distance = np.linalg.norm(p[faces]-p[edges],axis=2)
+jump = np.any(du > 2*distance+.08,axis=1)
+col[np.unique(faces[jump]),2:] = 0
+cloth.append((p,normal,uv,col,faces))
 
 # Follow the centre of the original shell. Sample the front face so the
 # zipper rides over the chest fold and turns back under the stand.

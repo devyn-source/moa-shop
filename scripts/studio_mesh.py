@@ -1,4 +1,4 @@
-"""Inch-space pattern grids and meshopt export for the studio jackets."""
+"""Inch-space pattern grids and meshopt export for the studio garments."""
 import json
 import struct
 import subprocess
@@ -116,6 +116,8 @@ def export_model(dest, slug, bend=None):
 
 
     for i,batch in enumerate([cloth,hardware]):
+        if not batch:
+            continue
         p,n,uv,c,tri = zip(*batch)
         offsets = np.cumsum([0]+list(map(len,p)))
         indices = np.concatenate([f+offset for f,offset in zip(tri,offsets)]).ravel()

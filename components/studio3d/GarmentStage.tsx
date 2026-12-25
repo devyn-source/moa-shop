@@ -38,7 +38,7 @@ export type GarmentStageProps = {
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
 const clothTextures = (s: Studio3DStyle) => s.detail ? [fabricUrl(s), s.detail.url] : [fabricUrl(s)];
-const fieldOfView = (style: Studio3DStyle) => style.fabric === "nylon" ? 10 : style.cordCollar ? 14 : 22;
+const fieldOfView = (style: Studio3DStyle) => style.fabric === "nylon" || style.boxTee ? 10 : style.cordCollar ? 14 : 22;
 const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const round8 = (n: number) => Math.round(n * 8) / 8;
 
@@ -469,7 +469,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
       u.uMeta.value.forEach((m,i) => { m.z = selected[i]; }); u.uGuide.value = guide;
       mesh.material.color.copy(colour); gl.setDrawingBufferSize(size.x, size.y, ratio); invalidate();
     }
-    const quality = placements.length ? .95 : config.cordCollar ? .91 : .87;
+    const quality = placements.length || config.boxTee || config.fabric === "nylon" ? .95 : config.cordCollar ? .91 : .87;
     return new Promise<Blob>((ok, no) => out.toBlob((b) => b ? ok(b) : no(new Error("Could not render this view.")), view ? "image/webp" : "image/png", quality));
   }, [gl, scene, camera, invalidate, config, hex, placements, artworkFrame]);
 

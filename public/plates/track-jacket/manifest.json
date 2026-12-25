@@ -18,29 +18,29 @@
   }
  },
  "base": "light",
- "v": "66ed3d1851",
+ "v": "996af7bdbb",
  "colours": {
   "light": "#C8C8C8"
  },
- "card": "card-a7299ddf07.webp",
+ "card": "card-5017cdf867.webp",
  "lead": "Jet Black",
- "cardBack": "cardback-0699d2d9cf.webp",
+ "cardBack": "cardback-370804e690.webp",
  "studioBlanks": {
   "#2D2C2F": {
-   "front": "card-a7299ddf07.webp",
-   "back": "cardback-0699d2d9cf.webp"
+   "front": "card-5017cdf867.webp",
+   "back": "cardback-370804e690.webp"
   },
   "#263556": {
-   "front": "studio-front-4cca3ce401.webp",
-   "back": "studio-back-5a44e092bd.webp"
+   "front": "studio-front-98a35696c5.webp",
+   "back": "studio-back-b7d7f3ebb1.webp"
   },
   "#3C3F4A": {
-   "front": "studio-front-5c1542755b.webp",
-   "back": "studio-back-d6d5ef4772.webp"
+   "front": "studio-front-477b8b52b8.webp",
+   "back": "studio-back-5efdba4c30.webp"
   },
   "#264E36": {
-   "front": "studio-front-a6d65e99e4.webp",
-   "back": "studio-back-00c803080c.webp"
+   "front": "studio-front-3eb9033a8d.webp",
+   "back": "studio-back-24203653f8.webp"
   }
  }
 }

@@ -69,6 +69,16 @@ export function trackJacketConflict(view: PlateView, x: number, top: number, wid
 
 export function checkPrintBounds(slug: string, view: PlateView, grid: Coverage, clearance: number,
   x: number, top: number, width: number, height: number): PrintCheck {
+  if (slug === "heavyweight-tee") {
+    // The capture includes the collar and the outstretched sleeves.
+    // These bounds follow the printable body panels in box-tee.py.
+    if (Math.abs(x) + width / 2 + clearance > 9.875)
+      return { ok: false, reason: "Move the artwork away from the armhole or side seam." };
+    if (top < (view === "front" ? 4.5 : 1.75) + clearance && Math.abs(x) - width / 2 < 4.125 + clearance)
+      return { ok: false, reason: "Move the artwork clear of the collar." };
+    if (top + height + clearance > 28)
+      return { ok: false, reason: "Keep the artwork above the hem." };
+  }
   if (slug === "track-jacket") {
     const reason = trackJacketConflict(view,x,top,width,height,clearance);
     if (reason) return { ok: false, reason };

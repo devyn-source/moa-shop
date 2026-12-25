@@ -33,6 +33,24 @@ describe("3D editor and server print boundaries", () => {
   }
   const q: PlatePlacement = { id: "left-chest", artUrl: "test", piece: 1, fromCfIn: 5.25, widthIn: 3.5, belowHpsIn: 11.25 };
   const jacket = studioAreas(printAreas["work-jacket"]);
+  it("keeps the box tee print on the torso and below the appropriate neck seam", () => {
+    const tee = studioAreas(printAreas["heavyweight-tee"]);
+    const fit = (x: number, y: number, w: number, back = false) =>
+      checkStudioPlacement("heavyweight-tee", tee, .75, {
+        ...q, piece: back ? 2 : 1, fromCfIn: x, belowHpsIn: y, widthIn: w,
+      }, 1);
+    expect(fit(0, 7.5, 12).ok).toBe(true);
+    expect(fit(0, 4, 12, true).ok).toBe(true);
+    expect(fit(0, 3.75, 3, true).ok).toBe(true);
+    expect(fit(0, 3.75, 3).reason).toMatch(/collar/);
+    expect(fit(0, 1, 3, true).reason).toMatch(/collar/);
+    expect(fit(0, 24, 4).reason).toMatch(/hem/);
+    for (const side of [-1, 1]) {
+      expect(fit(side * 4, 7, 3.5).ok).toBe(true);
+      expect(fit(side * 10, 8, 2).reason).toMatch(/armhole/);
+      expect(fit(side * 10, 8, 2, true).reason).toMatch(/armhole/);
+    }
+  });
   it("keeps both nylon welts and the zip clear without losing the chest and back presets", () => {
     const areas = studioAreas(printAreas["track-jacket"]);
     const fit = (x: number, y: number, w: number, back = false) =>
