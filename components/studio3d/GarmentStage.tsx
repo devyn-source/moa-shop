@@ -38,7 +38,7 @@ export type GarmentStageProps = {
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
 const clothTextures = (s: Studio3DStyle) => s.detail ? [fabricUrl(s), s.detail.url] : [fabricUrl(s)];
-const fieldOfView = (style: Studio3DStyle) => style.cordCollar || style.fabric === "nylon" ? 14 : 22;
+const fieldOfView = (style: Studio3DStyle) => style.fabric === "nylon" ? 10 : style.cordCollar ? 14 : 22;
 const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const round8 = (n: number) => Math.round(n * 8) / 8;
 
@@ -214,8 +214,8 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
     <group>
       <mesh name="studio-cloth" ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} onPointerDown={editable && placements.length ? onDown : undefined} onPointerMove={editable && placements.length ? onHover : undefined} onPointerOut={editable && placements.length ? () => { if (!drag) gl.domElement.style.cursor = ""; } : undefined} />
       {parts.metal ? <mesh geometry={parts.metal} castShadow>
-        <meshStandardMaterial color={config.cordCollar ? "#ceb48c" : "#a9a6a0"} vertexColors={!!config.cordCollar || config.fabric === "nylon"}
-          metalness={1} roughness={config.cordCollar ? .30 : .34} envMapIntensity={config.cordCollar ? 1.12 : 1} side={THREE.DoubleSide} />
+        <meshStandardMaterial color={config.cordCollar ? "#ceb48c" : config.fabric === "nylon" ? "#e3e1da" : "#a9a6a0"} vertexColors={!!config.cordCollar || config.fabric === "nylon"}
+          metalness={1} roughness={config.cordCollar ? .30 : config.fabric === "nylon" ? .25 : .34} envMapIntensity={config.cordCollar ? 1.12 : 1} side={THREE.DoubleSide} />
       </mesh> : null}
     </group>
   );
@@ -367,7 +367,7 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
         <Lightformer form="rect" intensity={0.76} color="#ffffff" position={[5, 1, 4]} scale={[3, 6, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={2.6} color="#ffffff" position={[6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={2.0} color="#ffffff" position={[-6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
-        {config.cordCollar && <>
+        {(config.cordCollar || darkShell) && <>
           <Lightformer form="rect" intensity={6.4} color="#fffdf8" position={[-1.35, 1.2, 6]} scale={[.65, 5.4, 1]} target={[0, 0, 0]} />
           <Lightformer form="rect" intensity={4.3} color="#f3f6ff" position={[3, -.9, 5]} scale={[.42, 6.2, 1]} target={[0, 0, 0]} />
         </>}

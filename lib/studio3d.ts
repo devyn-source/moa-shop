@@ -40,10 +40,10 @@ const closeUps = {
     shot("Cuff", [-12.6,1.23,.85], -164,-4, 12.9,10.7)
   ],
   "track-jacket": [
-    shot("Collar", [0,24.4,0], 22,12, 13,10.5),
-    shot("Zip", [0,21.6,4.1], -19,5, 7.1,8.6),
-    shot("Pocket", [7.12,8.13,3.68], 26,5, 9,10.5),
-    shot("Cuff", [10.5,1.5,1.05], 21,-11, 10,9.5)
+    shot("Collar", [0,24.87,-.4], 23,14, 13,10.5),
+    shot("Zip", [0,24.7,2.18], -16,4, 6.4,6.8),
+    shot("Drawcord", [7.3,-1.27,1.2], 24,1, 10.5,10),
+    shot("Cuff", [11.83,-1.56,1.54], 19,-13, 9,8.7)
   ],
   "dad-hat": [
     shot("Crown", [0,3.08,2.36], -18,15, 4.65,3.45),
@@ -79,7 +79,7 @@ export type Studio3DStyle = {
 };
 
 const V = "15";
-const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "17" : V;
+const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "18" : V;
 const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${modelVersion(slug)}`;
 // Written by ~/projects/moa-express-render/studio3d/detail.py; the numbers are the box it prints.
 const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${modelVersion(slug)}`, halfW, bottom, top });
@@ -90,7 +90,7 @@ export const STUDIO_3D: Record<string, Studio3DStyle> = {
   "vintage-cut-tee": { details: closeUps["vintage-cut-tee"], model: url("vintage-cut-tee"), detail: sewn("vintage-cut-tee", 17, -1, 27), fabric: "jersey", tileIn: 1.30, relief: 0.81, roughness: 0.94, sheen: 0.35, backdropShadow: true, hang: true },
   "heavyweight-hoodie": { details: closeUps["heavyweight-hoodie"], model: url("heavyweight-hoodie"), detail: sewn("heavyweight-hoodie", 19, -2, 33), fabric: "fleece", tileIn: 1.18, relief: 0.79, roughness: 0.95, sheen: 0.45, backdropShadow: true, hang: true },
   "work-jacket": { details: closeUps["work-jacket"], model: url("work-jacket"), detail: sewn("work-jacket", 19, -4, 31), fabric: "canvas", weave: "/studio3d/jacket-canvas.webp?v=3", tileIn: 1.26, relief: 0.91, roughness: 0.88, sheen: 0.47, backdropShadow: true, hang: true, cordCollar: true, polar: 90 },
-  "track-jacket": { details: closeUps["track-jacket"], model: url("track-jacket"), fabric: "nylon", tileIn: 1.32, relief: 0.59, roughness: 0.59, sheen: 0.11, polar: 90, backdropShadow: true, hang: true },
+  "track-jacket": { details: closeUps["track-jacket"], model: url("track-jacket"), detail: sewn("track-jacket", 15, -5, 29), fabric: "nylon", tileIn: 1.32, relief: 0.53, roughness: 0.66, sheen: 0.13, polar: 90, backdropShadow: true, hang: true },
   "dad-hat": { details: closeUps["dad-hat"], model: url("dad-hat"), detail: sewn("dad-hat", 4, -1, 6), fabric: "twill", tileIn: 1.28, relief: 0.86, roughness: 0.88, sheen: 0.2, polar: 74 },
   "rib-knit-beanie": { details: closeUps["rib-knit-beanie"], model: url("rib-knit-beanie"), detail: sewn("rib-knit-beanie", 6, -1, 10), fabric: "wool", tileIn: .91, relief: 0.69, roughness: 0.96, sheen: 0.6, polar: 84 },
   "standard-tote": { details: closeUps["standard-tote"], model: url("standard-tote"), detail: sewn("standard-tote", 10, -1, 29), fabric: "canvas", tileIn: 1.61, relief: 0.90, roughness: 0.92, sheen: 0.15, polar: 82 },

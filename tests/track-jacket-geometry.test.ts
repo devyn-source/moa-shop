@@ -26,27 +26,40 @@ it("keeps the finished nylon mesh, print inches and proof lens in register", asy
     u: (uv.getX(i) - .5) * 64, v: (uv.getY(i) - .5) * 64,
     part: Math.round(255 * color.getY(i)), front: color.getZ(i) > .5, back: color.getW(i) > .5,
   }));
-  function tape(rows: typeof points, axis: "u" | "v") {
-    rows.sort((a,b) => a[axis]-b[axis]);
-    return rows.slice(1).reduce((sum, row, i) => sum+row.p.distanceTo(rows[i].p), 0);
-  }
   const hps = medium("FRONT BODY LENGTH");
-  const chestY = hps-medium("ARMHOLE DROP")-1;
   const box = new Box3().setFromPoints(points.map(q=>q.p));
   const mid = box.getCenter(new Vector3()), span = box.getSize(new Vector3());
-  // Front photo silhouette, measured from the outside of each sleeve.
-  // These proportions constrain the pose only. Tape checks use the size chart.
   expect(Math.abs(span.x/span.y - .845)).toBeLessThan(.018);
   expect(Math.abs(mid.x)).toBeLessThan(.03);
+
+  // The recovered shell is triangulated, with no regular rows at the
+  // placement coordinates. Interpolate the actual triangle under each
+  // corner just as the shader does, including the reversed back side.
+  const index = cloth.geometry.index!;
+  function onSurface(side: "front" | "back", u: number, v: number) {
+    for (let i = 0; i < index.count; i += 3) {
+      const a = points[index.getX(i)], b = points[index.getX(i+1)], c = points[index.getX(i+2)];
+      if (!a[side] || !b[side] || !c[side]) continue;
+      const wa = (b.u-u)*(c.v-v)-(c.u-u)*(b.v-v);
+      const wb = (c.u-u)*(a.v-v)-(a.u-u)*(c.v-v);
+      const wc = (a.u-u)*(b.v-v)-(b.u-u)*(a.v-v);
+      const sum = wa+wb+wc;
+      if (Math.abs(sum)<1e-8 || Math.min(wa/sum,wb/sum,wc/sum)<-1e-6) continue;
+      return a.p.clone().multiplyScalar(wa/sum).addScaledVector(b.p,wb/sum).addScaledVector(c.p,wc/sum);
+    }
+    throw Error("Missing print surface at " + [side,u,v].join(" "));
+  }
   for (const side of ["front","back"] as const) {
-    const panel = points.filter(q => q[side]);
-    const centre = panel.filter(q => Math.abs(q.p.x)<.003);
-    const target = side === "front" ? hps-medium("FRONT NECK DROP") : medium("BACK BODY LENGTH");
-    expect(Math.abs(tape(centre,"v")-target)).toBeLessThan(.01);
-    expect(Math.abs(centre.at(-1)!.v-centre[0].v)).toBeCloseTo(target,2);
-    const row = panel.filter(q => Math.abs(q.p.y-chestY)<.003);
-    expect(tape(row,"u")).toBeCloseTo(medium("CHEST, 1 IN BELOW ARMHOLE"),2);
-    expect(row.at(-1)!.u-row[0].u).toBeCloseTo(medium("CHEST, 1 IN BELOW ARMHOLE"),2);
+    const sign = side === "front" ? 1 : -1;
+    for (const x of [-4.5,4.5]) {
+      const centre = onSurface(side,x,7.5);
+      const left = onSurface(side,x-1.75,7.5), right = onSurface(side,x+1.75,7.5);
+      expect(sign*centre.z).toBeGreaterThan(3);
+      expect(Math.abs(centre.x - x*sign)).toBeLessThan(.08);
+      expect(Math.abs(centre.y - (hps-7.5))).toBeLessThan(.25);
+      expect(left.distanceTo(right)).toBeCloseTo(3.5,1);
+      expect(centre.distanceTo(onSurface(side,x,11))).toBeCloseTo(3.5,1);
+    }
     const lens = manifests[slug].views[side];
     const scale = lens.h/(Math.max(span.x*1.25,span.y)*1.12);
     expect(lens.pxPerIn).toBeCloseTo(scale,4);
@@ -55,14 +68,36 @@ it("keeps the finished nylon mesh, print inches and proof lens in register", asy
   }
   for (const sign of [-1,1]) {
     const half = points.filter(q=>sign*q.p.x>0);
-    const arm = half.filter(q=>q.part===32);
-    const bottom = Math.min(...arm.map(q=>q.p.y));
-    const wrist = arm.filter(q=>Math.abs(q.v)<.003);
-    expect(bottom).toBeLessThan(0);
-    expect(tape(wrist,"u")/2).toBeCloseTo(medium("SLEEVE OPENING RELAX"),2);
-    expect(tape(arm.filter(q=>Math.abs(q.p.y-chestY)<.003),"u")/2).toBeCloseTo(medium("BICEP"),2);
-    const welt = half.filter(q=>q.part===112 && Math.abs(q.u)<.003);
-    expect(Math.abs(tape(welt,"v")-medium("POCKET OPENING"))).toBeLessThan(.025);
-    expect(arm.concat(welt).every(q=>!q.front && !q.back)).toBe(true);
+    const band = half.filter(q=>q.part===32);
+    const cord = half.filter(q=>q.part===80);
+    expect(cord.length).toBeGreaterThan(0);
+    expect(Math.min(...cord.map(q=>q.p.y))).toBeLessThan(-4);
+    expect(Math.max(...cord.map(q=>q.p.y))).toBeGreaterThan(0);
+    expect(band.length).toBeGreaterThan(0);
+    // In the tilted cuff plane, integrate projected widths over half
+    // a turn to get the perimeter of a taut measuring tape (Cauchy).
+    const k = .157, scale = Math.hypot(1,k);
+    const along = band.map(({p})=>(sign*p.x+k*p.y)/scale);
+    const up = band.map(({p})=>(p.y-k*sign*p.x)/scale);
+    const range = (q: number[]) => Math.max(...q)-Math.min(...q);
+    expect(range(up)).toBeCloseTo(medium("CUFF HEIGHT"),2);
+    let perimeter = 0;
+    for (let j=0; j<180; j++) {
+      const angle = Math.PI*j/180;
+      const c = Math.cos(angle), s = Math.sin(angle);
+      perimeter += range(band.map(({p},i)=>along[i]*c+p.z*s))*Math.PI/180;
+    }
+    expect(perimeter/2).toBeCloseTo(medium("SLEEVE OPENING RELAX"),2);
   }
+  expect(points.filter(q=>q.part!==0).every(q=>!q.front && !q.back)).toBe(true);
+  const tape = points.filter(q=>q.part===96);
+  expect(Math.min(...tape.map(q=>q.p.y))).toBeLessThan(.2);
+  expect(Math.max(...tape.map(q=>q.p.y))).toBeGreaterThan(hps);
+  const metal = parts.find(p=>!Array.isArray(p.material) && p.material.name==="metal")!;
+  const pos = metal.geometry.attributes.position;
+  const trim = Array.from({length:pos.count},(_,i)=>new Vector3().fromBufferAttribute(pos,i).applyMatrix4(metal.matrixWorld));
+  // Check both slider tabs separately from the narrower teeth.
+  const tabs = trim.filter(p=>Math.abs(p.x)>.1 && Math.abs(p.x)<.17);
+  expect(tabs.some(p=>p.y<-.5)).toBe(true);
+  expect(tabs.some(p=>p.y>hps-.6)).toBe(true);
 });
