@@ -81,7 +81,7 @@ export type Studio3DStyle = {
 };
 
 const V = "15";
-const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "19" : slug === "vintage-cut-tee" ? "18" : ["heavyweight-tee", "standard-tote"].includes(slug) ? "16" : V;
+const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "19" : slug === "vintage-cut-tee" ? "18" : slug === "standard-tote" ? "17" : slug === "heavyweight-tee" ? "16" : V;
 const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${modelVersion(slug)}`;
 // Written by ~/projects/moa-express-render/studio3d/detail.py; the numbers are the box it prints.
 const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${modelVersion(slug)}`, halfW, bottom, top });

@@ -835,6 +835,10 @@ const FRAG_COLOR = /* glsl */ `
     float seam = band*abs(vPrint.y-.138)+rimPanel*edge+slip*abs(pocket-.345);
     float track = 1.-smoothstep(15.03,15.14,vObj.y);
     float bar = min(abs(vObj.y-14.93),abs(vObj.y-12.77));
+    // Cross-box stitches where each handle leaves the body.
+    float anchor = abs(vObj.y-13.85);
+    float crossSeam = abs(1.36*across - anchor);
+    bar = min(bar,mix(crossSeam,8.,smoothstep(1.06,1.09,anchor)));
     seam += tape*mix(9.,min(abs(across-.79),bar),track)+(1.-band-rimPanel-slip-tape)*9.;
     float phase = mix(vPrint.x,vPrint.y,tape*step(abs(across-.79),bar))*8.7+.034*yarn;
     float detail = 1.-smoothstep(.35,.89,fwidth(phase));
@@ -842,18 +846,20 @@ const FRAG_COLOR = /* glsl */ `
     float thread = exp(-2600.*seam*seam)*(1.-smoothstep(.23,.5,abs(fract(phase)-.5)))*detail;
     float lip = exp(-300.*(across-.87)*(across-.87))*tape;
     float pinch = exp(-7.*(abs(vObj.x)-5.27)*(abs(vObj.x)-5.27))*face;
-    float striation = vPrint.x*19.5;
+    float striation = vPrint.x*16.3;
     float weave = cos(6.283185*striation)*(1.-smoothstep(.3,.64,fwidth(striation)));
     float pick = sin(vPrint.y*113.1)*(1.-smoothstep(.3,.64,fwidth(vPrint.y*18.)));
-    float warp = tape*(weave*.12+pick*.064+weave*pick*.18);
+    float warp = tape*(weave*.182+pick*.092+weave*pick*.235);
     float crease = vnoise(vec3(vObj.x*1.8,vObj.y*1.28,vObj.z)+slub*.3)-.5;
-    float slack = .14*band+.065*(rimPanel+pinch);
+    float slack = .071*band+.058*(rimPanel+pinch);
     gHeight += .019*thread-.012*row+.012*lip+.005*warp+.0036*fleck+slack*crease*.37;
-    gWeave *= .86+tape*.12;
+    gWeave *= .55+tape*.39;
     float natural = smoothstep(.29,.49,diffuseColor.g);
-    base = mix(base,dyed,natural*.43);
-    base *= 1.+.29*thread-.212*row+.071*lip+warp+.24*fleck+slack*crease-.077*tape;
-    base *= mix(vec3(1.),vec3(1.79,1.76,1.68),natural);
+    base = mix(base,dyed,natural*.68);
+    float pocketEdge = exp(-28.*(vPrint.y-4.10)*(vPrint.y-4.10));
+    base *= 1.-.105*face*pocketEdge*(1.-smoothstep(3.21,3.60,abs(vObj.x)));
+    base *= 1.+.29*thread-.212*row+.071*lip+warp+.125*fleck+slack*crease-(.189-.075*smoothstep(12.75,17.,vObj.y))*tape;
+    base *= mix(vec3(1.),vec3(1.778,1.721,1.639),natural);
     // Reduced bounce on the inside of the open bag.
     float lining = 1.-smoothstep(-.64,-.06,dot(normalize(vNormal),normalize(vViewPosition)));
     base *= 1.-.54*lining*(face+rimPanel+band+slip);
@@ -1062,7 +1068,18 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
         #ifdef CANVAS_BAG
           // A broad bounce card softens the shade on pale canvas.
           float fill = smoothstep(.24,.49,diffuseColor.g);
-          outgoingLight = mix(outgoingLight, .70*outgoingLight+.34*diffuseColor.rgb, fill);
+          // Retain the weave in the brightest folds of the unbleached face.
+          vec3 bounce = .712*outgoingLight+.292*diffuseColor.rgb;
+          float vert = smoothstep(2.,16.,vObj.y);
+          float flank = smoothstep(1.1,7.,vObj.x*sign(vObj.z));
+          bounce *= mix(vec3(.99,.968,.973),vec3(.906,.921,.977),flank);
+          float web = float(abs(vData.g*255.-64.)<.5);
+          bounce *= mix(vec3(1.),vec3(.998,.976,.976),web);
+          float upper = smoothstep(19.,22.75,vObj.y);
+          bounce *= .954+.056*vert+.013*(1.-web)-.149*upper*web;
+          bounce *= 1.+.061*clamp(vObj.x*sign(vObj.z)/4.55,-1.,1.);
+          bounce = min(bounce,vec3(.918))+.082*(1.-exp(-max(bounce-.918,vec3(0.))/.105));
+          outgoingLight = mix(outgoingLight,bounce,fill);
         #endif
         #ifdef TRACK_JACKET
           // Broad reflected fill softens the deepest compression folds.

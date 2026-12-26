@@ -61,6 +61,24 @@ def point(x, y, side, lift=0.):
     z = d + (soft+edge*(fold+flank)+tension)*smooth(0,1.3,y)+ripple
     z += edge*(.038*sin(1.12*y-bias)+.027*cos(1.62*y+bias))*bell((y-8)/6)
     z -= .04*bell((ax-web_centre)/.97)*smooth(1.5,3.,y)
+    # The rim is held up by the straps. Below each bar tack the slack
+    # falls on the bias, especially in the span above the open pocket.
+    pull = x - side*.22*(H-y)
+    z += (.303*bell((pull+2.19)/.914) - .196*bell((pull+.91)/1.08)
+          + .098*bell((pull-1.42)/.98))*bell((y-H+2.75)/2.29)
+    z += (.145*bell((ax-5.74-.18*(H-y))/.61)
+          - .097*bell((ax-6.44-.27*(H-y))/.47))*bell((y-H+1.54)/2.68)
+    z += .158*bell((ax-6.47)/1.56)*sin(.75*y+.68*x+.6*side)*bell((y-8.2)/5.3)
+    z += .024*bell((y-1.03-.18*x*side)/.81)*sin(1.5*x+.61*y)
+    # Light diagonal buckling in the free panel between the webbing.
+    pocket_fold = y-9.28+.168*x*side-.12*sin(.82*x)
+    z += (.095*bell(pocket_fold/.47) - .045*bell((pocket_fold-.71)/.48))*bell((x+1.78*side)/2.1)
+    side_fold = y - 8.28+.72*(x*side+6.03)
+    z += (.152*bell(side_fold/.77)-.043*bell((side_fold-.66)/.45))*bell((x*side+6.73)/1.61)
+    # The bottom panel is doubled. Only the lower outside corners
+    # collapse against the base seam.
+    z += .106*bell((y-1.06-.34*(ax-7.))*1.96)*bell((ax-7.31)/1.67)
+    z -= .157*bell((ax-8.12)/1.18)*bell((y-1.18+.4*side*x/8.)/.7)
     # Ease into the sides and turn the base under.
     z *= cos(k)
     z -= (.23*bell((u-.66)/.21)*smooth(.5,3,y)*smooth(17,12,y))*sin(pi*u)
@@ -114,7 +132,7 @@ def slip(side):
     y = low+np.linspace(0,1,90)[:,None]*(top-low)
     sag = smooth(3.54,1.85,abs(x))
     distance = top-y
-    lift = .038+sag*(.036+.092*smooth(6.,12.32,y)+.032*sin(x*1.32+side*.7+y*.6))*smooth(0,1.7,y-low)
+    lift = .038+sag*(.036+.214*smooth(6.,12.32,y)+.032*sin(x*1.32+side*.7+y*.6))*smooth(0,1.7,y-low)
     lift += .019*bell((distance-.18)/.19)-.016*bell((distance-.345)/.048)
     p = point(x,y,side,lift)
     patch(p,SLIP,1.,vec(x*side,H-y),print_side=side,flip=side<0)
@@ -149,7 +167,7 @@ def handles(side):
         v = np.linspace(0,1,117)[:,None]
         y = low+v*(rim(x,side)-low)
         z = .083+.084*smooth(H-1.45,H-.95,y)
-        z += .027*bell((abs(u)-.84)/.08)+.012*cos(u*4)*sin(2.*y+side)
+        z += .032*bell((abs(u)-.84)/.08)+.014*cos(u*4)*sin(1.59*y+side)
         return point(x,y,side,z)
     left, right = anchor(-1),anchor(1)
     # Pinch each handle over the grip. Rotate one half of the webbing
@@ -162,13 +180,19 @@ def handles(side):
         return CubicSpline(np.r_[-np.array(knots)[:0:-1],knots],
                            np.r_[(-1 if odd else 1)*y[:0:-1],y])(t)
     x = path([0,1.22,2.15,2.97,3.39,3.97,web_centre],True)
+    x -= .078*np.sign(t)*bell((a-.293)/.231)*smooth(.06,.225,a)
     y = path([23.65,23.24,22.19,20.92,19.64,18.35,H])
     z = path([.22,.31,.52,.76,1.13,1.21,1.25])
     x += side*.072*sin(5.1*t+.8)
     y += .023*side+.042*sin(3.8*t+side)
+    # The cloth from the far loop leans inwards before meeting the
+    # folded grip. Give the two handles independent tension and depth.
+    x -= (.755 if side<0 else .090)*bell((t-.855)/.336)*smooth(1.,.922,a)*smooth(.12,.39,a)
+    x += (.119 if side<0 else .226)*bell((t+.735)/.286)*smooth(1.,.8,a)*smooth(.12,.39,a)
+    z += .111*bell((a-.44)/.21)*smooth(.1,.24,a)
     tangent = unit(vec(np.gradient(x,axis=0),np.gradient(y,axis=0),0))
     out = vec(-tangent[...,1],tangent[...,0],0)
-    fold = smooth(.672,.43,a+.018*sin(t*9+side))
+    fold = smooth(.637,.443,a+.017*sin(t*9+side))
     radius = .071
     angle = 2.97*fold
     theta = np.minimum(angle,np.maximum(0,-u/radius))
@@ -176,8 +200,10 @@ def handles(side):
     width = np.maximum(u,0.)-radius*sin(theta)-tail*cos(angle)
     depth = -radius*(1-cos(theta))-tail*sin(angle)
     tilt = .13*sin(6*t+side)*smooth(1,.66,a)+.38*fold
+    tilt += (.962+.058*sin(t*7.+side))*bell((a-.333)/.267)*smooth(.07,.238,a)*smooth(.632,.423,a)
     across = width*cos(tilt)-depth*sin(tilt)
     lift = width*sin(tilt)+depth*cos(tilt)
+    across += (.79-across)*.198*bell(a/.179)*smooth(.791,.48,u)
     arch = vec(x,y,side*(z+lift))+out*across[...,None]
     arch += ((left[-1]-arch[0])*smooth(-.72,-1,t)[...,None]
              +(right[-1]-arch[-1])*smooth(.72,1,t)[...,None])

@@ -11,7 +11,7 @@ import * as THREE from "three";
 import type { PlatePlacement, PlateView } from "@/lib/plates";
 import { fabricUrl, type Studio3DStyle, type StudioDetail } from "@/lib/studio3d";
 import { trimShade } from "@/lib/trim-shade";
-import { capBounds, capContact, capElevation, capOutline, lightSamples } from "./sample-studio";
+import { capBounds, capContact, capElevation, capOutline, lightSamples, toteContact } from "./sample-studio";
 import { artTextures, garmentUniforms, makeGarmentMaterial, MAX_ART } from "./material";
 
 type MoveCamera = (factor: number, fit?: PlateView, detailView?: StudioDetail) => void;
@@ -222,8 +222,10 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   );
 }
 
-function VisorContact({ floor }: { floor:number }) {
-  const shadow = useMemo(() => capContact(floor), [floor]);
+const canvasTote = (s: Studio3DStyle) => s.fabric === "canvas" && !s.sample && !s.cordCollar;
+
+function FloorContact({ floor, tote }: { floor:number; tote:boolean }) {
+  const shadow = useMemo(() => tote ? toteContact(floor) : capContact(floor), [floor,tote]);
   useEffect(() => () => {
     shadow.geometry.dispose();
     shadow.material.dispose();
@@ -236,9 +238,11 @@ function VisorContact({ floor }: { floor:number }) {
 function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expanded, onDetail }: Pick<GarmentStageProps,"expanded"|"onDetail"> & { spin?: boolean; config: Studio3DStyle; cap?: THREE.BufferGeometry; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<MoveCamera> }) {
   const { camera, size, scene, invalidate, gl } = useThree();
   const rig = useRef<THREE.Group>(null);
+  const bag = canvasTote(config);
+  const softLight = config.sample || bag;
   useLayoutEffect(() => {
-    if (config.sample && rig.current) return lightSamples(gl,scene,rig.current);
-  }, [config.sample, gl, scene]);
+    if (softLight && rig.current) return lightSamples(gl,scene,rig.current);
+  }, [softLight, gl, scene]);
 
   const outline = useMemo(() => cap && capOutline(cap,box.getCenter(new THREE.Vector3())), [cap,box]);
   const { centre, dist } = useMemo(() => {
@@ -391,7 +395,7 @@ function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expand
   const span = box.getSize(new THREE.Vector3()).length() * 0.6;
   return (
     <>
-      {config.sample ? <group ref={rig} name="studio-lights" /> : <>
+      {softLight ? <group ref={rig} name="studio-lights" scale-x={bag ? -1 : 1} /> : <>
       <group position={centre}><group ref={rig} name="studio-lights">
         <directionalLight position={[-span*1.42, span*(config.cordCollar ? .81 : .86), span*(config.cordCollar ? .49 : .73)]}
           intensity={config.cordCollar ? 3.66 : darkShell ? 2.85 : 3.12} color="#fffaf2" />
@@ -424,12 +428,13 @@ function Scene(props: GarmentStageProps & { zoomRef: React.RefObject<MoveCamera>
   const parts = useParts(props.config.model);
   const controls = useRef<any>(null);
   const s = parts.box.getSize(new THREE.Vector3());
+  const bag = canvasTote(props.config);
   return (
     <>
       <Garment {...props} parts={parts} controls={controls} />
-      {props.config.sample && props.config.fabric === "twill" && <VisorContact floor={parts.box.min.y} />}
+      {(bag || (props.config.sample && props.config.fabric === "twill")) && <FloorContact floor={parts.box.min.y} tote={bag} />}
       <Rig config={props.config} box={parts.box} cap={props.config.sample && props.config.fabric === "twill" ? parts.cloth : undefined} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} spin={props.spin} expanded={props.expanded} onDetail={props.onDetail} />
-      {!props.config.backdropShadow && <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={0.32} scale={Math.max(s.x, s.z) * 1.7} blur={2.55} far={Math.min(s.y*.5,3.2)} resolution={512} color="#2a221a" />}
+      {!bag && !props.config.backdropShadow && <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={0.32} scale={Math.max(s.x, s.z) * 1.7} blur={2.55} far={Math.min(s.y*.5,3.2)} resolution={512} color="#2a221a" />}
     </>
   );
 }

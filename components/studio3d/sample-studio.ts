@@ -97,3 +97,43 @@ export function capContact(floor: number) {
   shadow.name = "Visor contact";
   return shadow;
 }
+
+// A soft contact patch under the boxed bottom. The short edge rolls up
+// at each gusset. At eye level give the floor just enough perspective
+// for the contact to remain visible through the orthographic proof lens.
+export function toteContact(floor: number) {
+  const plane = new THREE.PlaneGeometry(23.6,9.4);
+  plane.rotateX(-Math.PI/2);
+  plane.translate(0, floor+.045, 0);
+  const mat = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false,
+    vertexShader:`
+      varying vec2 at;
+      varying float cover;
+      void main() {
+        at = position.xz;
+        vec3 eye = vec3(modelViewMatrix[0].z,modelViewMatrix[1].z,modelViewMatrix[2].z);
+        float reach = dot(at,eye.xz);
+        vec4 v = modelViewMatrix * vec4(position,1.);
+        float span = dot(abs(eye.xz),vec2(9.1,2.37));
+        v.y -= reach * (.176 / max(2.37,span)) * (1. - smoothstep(.012,.11,abs(eye.y)));
+        cover = smoothstep(-.064,0.,eye.y);
+        gl_Position = projectionMatrix * v;
+      }`,
+    fragmentShader:`
+      varying vec2 at;
+      varying float cover;
+      void main(){
+        vec2 corner = abs(at) - vec2(7.3,1.28);
+        float d = length(max(corner,0.)) + min(max(corner.x,corner.y),0.);
+        float contact = 1.-smoothstep(-.49,1.47,d);
+        float soft = 1.-smoothstep(.064,3.27,d);
+        float light = .92-.63*smoothstep(5.86,9.23,abs(at.x));
+        gl_FragColor = vec4(.041,.019,.006,cover * light * (.73*contact+.22*soft));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const shadow = new THREE.Mesh(plane,mat);
+  shadow.name = "Boxed base contact";
+  return shadow;
+}

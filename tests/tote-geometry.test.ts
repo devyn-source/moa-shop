@@ -27,6 +27,17 @@ it("registers the two tote pockets to the rim and masks both straps, the base an
   expect(straps.length).toBeGreaterThan(1000);
   expect(Math.min(...straps.map(q => Math.abs(q.p.x)))).toBeCloseTo(3.38,1);
   expect(points.every(q => q.part === 0 || q.part === 48 ? q.front !== q.back : !q.front && !q.back)).toBe(true);
+  // Above the rim the back loop should show inside the front one.
+  // Check both edges to catch accidental strap narrowing in projection.
+  const lifted = points.filter(q => q.part === 64 && q.p.y > bodyHeight);
+  expect(lifted.every(q => Math.abs(q.p.z) > .025)).toBe(true);
+  const band = lifted.filter(q => q.p.x > 0 && Math.abs(q.p.y - bodyHeight - .82) < .074);
+  const near = band.filter(q => q.p.z > 0).map(q => q.p.x);
+  const far = band.filter(q => q.p.z < 0).map(q => q.p.x);
+  expect(near.length).toBeGreaterThan(10);
+  expect(far.length).toBeGreaterThan(10);
+  expect(Math.min(...near) - Math.min(...far)).toBeGreaterThan(.34);
+  expect(Math.max(...near) - Math.max(...far)).toBeGreaterThan(.28);
   for (const side of ["front","back"] as const) {
     const pocket = points.filter(q => q[side] && q.part === 48);
     expect(pocket.length).toBeGreaterThan(1000);
