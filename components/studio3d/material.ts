@@ -24,6 +24,9 @@ export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
 const VERT_HEAD = /* glsl */ `
 attribute vec4 aBend;
 varying vec3 vOpen;
+#ifdef VINTAGE_CUT
+  varying float vArmSeam;
+#endif
 attribute vec4 aData; varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
 `;
 const VERT_BODY = /* glsl */ `
@@ -39,6 +42,10 @@ float exposure = min(1., aBend.w*(255./252.));
 #else
   vData.r = mix(aData.r, exposure, .29);
 #endif
+#endif
+#ifdef VINTAGE_CUT
+  vArmSeam = aData.r - .5;
+  if (abs(aData.g*255.-32.)<.5) vData.r = mix(1.,exposure,.29);
 #endif
 vPrint = uv; vObj = position; vObjN = normal;
 #ifdef WORK_JACKET
@@ -57,6 +64,9 @@ transformed.y += freeEdge*(.05*sin(hemX*.99)+.025*sin(hemX*2.34)
 const FRAG_HEAD = /* glsl */ `
 varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
 varying vec3 vOpen;
+#ifdef VINTAGE_CUT
+  varying float vArmSeam;
+#endif
 uniform sampler2D uFabric, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uDrape, uTile, uRelief, uHeather, uGuide;
 uniform sampler2D uArt[${MAX_ART}]; uniform sampler2D uMask[${MAX_ART}];
 uniform vec4 uRect[${MAX_ART}]; uniform vec4 uMeta[${MAX_ART}];
@@ -691,11 +701,23 @@ const FRAG_COLOR = /* glsl */ `
         float lane = edge-fold;
         float nap = vnoise(vec3(pattern.x*1.04,pattern.y*13.,.3))-.5;
         float ends = vnoise(vec3(pattern.x*.68,pattern.y*29.,2.6))-.5;
-        float spun = nap*.22+ends*.28*(1.-smoothstep(.018,.046,footprint));
+        float spun = nap*.035+ends*.045*(1.-smoothstep(.018,.046,footprint));
         float wear = exp(-5.*edge*edge)+.5*stress;
-        base *= 1.+turned*(spun+.11*wear+.08*fleck);
-        base += turned*.003*darkDye*(.7+wear+spun);
+        base *= 1.+turned*(spun+.069*wear+.04*fleck);
+        base += turned*.00055*darkDye*wear;
         gHeight += turned*(spun*.028+.009*stress*slub);
+        // The folded edge rolls away under the single needle line.
+        float press = exp(-232.*lane*lane)*turned;
+        float curl = exp(-112.*(lane+.145)*(lane+.145))*turned;
+        base *= 1.-.14*press+.058*curl;
+        gHeight += .011*curl-.008*press;
+        // Follow the actual armhole on both faces. Keep this off the print UVs.
+        float dArm = vArmSeam+.009*crimp;
+        float widthArm = max(.041,.53*fwidth(dArm));
+        float inset = exp(-pow(abs(dArm)/widthArm,2.))*float(teePart==32.)
+          *smoothstep(14.,18.,vObj.y)*min(1.,.05/widthArm);
+        base *= 1.-.44*inset;
+        gHeight -= .017*inset;
         float tapeY = 25.01;
       #else
         float fold = .91;

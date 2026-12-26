@@ -54,18 +54,26 @@ def drape(x,y,side):
         # with diagonal pull towards the underarm. Both faces use the
         # same pattern and rib construction, with independent folds.
         ax = abs(x)
-        flare = .3*sin(.38*y+side*.8)+.13*cos(.54*y)
-        bottom = .10*cos(x*2.71+y*.23)+.07*sin(x*1.1+.37*y+side)
+        drift = .15*sin(.38*y+side*.8)+.095*cos(.54*y+.61*x)
         pleats = np.zeros_like(x)
         for centre,slope,high,width,amount in [
-                (-6.83,-.10,6.5,.64,.15),(-2.41,-.11,9.,.63,.16),
-                (.11,.035,12.,.66,.18),(3.2,.09,9.,.62,.15),(6.85,.095,9.,.53,.16)]:
-            q = (x-centre-y*slope+flare+.19*sin(y*.63+centre+side))/width
-            pleats += amount*(.74*bell((q-1.31)/1.3)-bell(q))*bell((y-high*.38)/(high*.59))
-        line = ax-(span-(y-pit)*.061)+.2*sin(x*.7+side)
-        crease = (.14*bell((line+.63)/.79)-.23*bell(line/.29))*bell((y-pit-4.3)/4.6)
-        return (.053*sin(.67*x+.12*y+side)+.047*cos(.87*x-.17*y+side)
-                +.021*sin(1.3*x+.32*y+side)*cos(.29*y)+pleats+.28*crease+.5*bottom*bell(y/2.7))
+                (-6.83,-.09,6.5,.68,.15),(-3.9,.17,8.,.82,.10),
+                (.42,-.022,11.,.69,.14),(3.98,-.14,7.,.77,.115),(6.64,.076,8.,.62,.13)]:
+            q = (x-centre-y*slope+drift+.12*sin(y*.58+centre+side))/width
+            pleats += amount*(.72*bell((q-1.44)/1.3)-bell(q))*bell((y-high*.29)/(high*.61))
+        # The side return hangs from the shoulder. The front picks up
+        # a little tension diagonally from each sleeve, at different heights.
+        bias = .35*sin(.57*x+side)+.19*cos(.37*y+side*x*.18)
+        line = ax-6.57+.38*sin(.28*y+.26*x+side)-.21*bias
+        fall = (.122*bell((line+.49)/.58)-.154*bell((line-.24)/.48))
+        dart = y-pit+1.14*(7.43-ax)+bias+.13*x*side
+        pull = (.085*bell(dart/.84)-.06*bell((dart-.79)/.52))*bell((ax-6.6)/1.95)
+        tuck = ax-6.36+.16*(y-21.)+.18*sin(.91*y+x*.53)
+        roll = (.085*bell((tuck-.45)/.48)-.088*bell(tuck/.35))*bell((y-21.9)/3.3)
+        hem = (.055*cos(x*3.03+y*.7)+.048*sin(x*1.35-.64*y+side))*bell(y/1.65)
+        return (.078*sin(.66*x+.15*y+side)+.052*cos(.86*x-.21*y+1.65*side)
+                +.025*sin(1.53*x+.3*y+side)*cos(.46*y)+pleats+roll+pull+hem
+                +fall*(.16+.55*bell((y-16)/6.85)))
     # Broad slack along the side seams, shallow diagonal tension off
     # the underarm, and easing at the two layers of the turned hem.
     ax = abs(x)
@@ -148,7 +156,8 @@ def panel(side):
     z *= 1-.025*smooth(.12,0,yp)
     wave = .042*sin(x*.85)+.016*cos(2.15*x+.09)
     if vintage:
-        wave += .027*cos(1.62*x)+.021*sin(x*3.12)+.05*bell(x/5.)*sin(x*3.6)
+        wave += .03*cos(1.46*x)+.012*sin(x*3.11)+.032*bell((x-3)/3.)*sin(x*3.3)
+        z += (.014*bell((yp-fold+.11)/.14)-.011*bell((yp-fold)/.072))*smooth(1,.92,k)
     yp = yp + wave*bell(yp/1.5)
     # Fit a tape around the actual folds instead of making the
     # orthographic projection as wide as an unwrapped body panel.
@@ -224,7 +233,7 @@ def arm(body,sign,side):
         depth = brentq(lambda z: arc(curve(z),1)[0,-1]-girth,.01,3)
         return curve(depth)
 
-    opening = ring(6.29 if vintage else 6.91,m["SLEEVE OPENING"])
+    opening = ring(6.52 if vintage else 6.91,m["SLEEVE OPENING"])
     bicep = ring(6.99 if vintage else 7.57,m["BICEP"])
     shape = bicep+(opening-bicep)*smooth(.49,1,v[:,:,None])
     middle = start[-1]+sleeve_length*arm_axis*v[:,:,None]+shape
@@ -246,7 +255,7 @@ def arm(body,sign,side):
     # The sleeve head carries the seam out from the side return.
     run = sleeve_length*v - overhang + 1.08*(1-t)
     if vintage:
-        run = sleeve_length*v-overhang*(t**2.3)
+        run = sleeve_length*v-overhang*(t**1.69)
     ease = -.03*bell(run/.106)+.024*bell((run-.17)/.14)
     p[:,:,2] += side*ease*sin(pi*t)**.51*smooth(0,.028,v)
     phase = (t-.52)*6.+v*1.7+sign*.63+side*cos(pi*v)
@@ -260,7 +269,13 @@ def arm(body,sign,side):
     if vintage:
         # The underarm seam tucks into the return of the shirt.
         # Keep the lip open and pitch it slightly towards the front.
-        p[:,:,1] += 4.12*sin(pi*v)**1.3*(1-t)**2.25
+        p[:,:,1] += 1.85*sin(pi*v)**1.3*(1-t)**2.25
+        # Set-in sleeve, with shallow ripples travelling away from the join.
+        grain = 13.*t-3.2*v+.53*side+.64*sign
+        slack = .134*sin(grain)+.046*cos(1.81*grain+1.4*v)
+        p[:,:,2] += side*slack*sin(pi*t)*sin(pi*v)*bell((v-.3)/.43)
+        p[:,:,2] -= side*.048*bell(run/.14)*sin(pi*t)*smooth(0,.04,v)
+        p += (.046*sin(6.7*v+sign)*sin(pi*v)*t**3)[:,:,None]*across
     # Fit the bicep where the sleeve has cleared the armhole. Vary
     # depth only, so the underarm stays straight and the cuff stays put.
     station = round(.615*(len(v)-1))
@@ -272,11 +287,16 @@ def arm(body,sign,side):
     p[:,:,2] += brentq(residual,-.9,1.5 if vintage else 1.)*window
     if vintage:
         p[:,:,2] += .76*v**1.6
+        # Ease the underarm into the side return before the turned edge.
+        p[:,:,0] -= sign*.23*sin(pi*v)*(1-t)**2
     along = arc(p,0)
     around = arc(p,1)
     uv = vec(around,along[-1:]-along)
     flip = sign==side
-    patch(p,32,1.,uv,flip=flip)
+    # The sleeve reserves its red attribute for distance to the curved
+    # armscye, in a one-inch band. Visibility is baked separately.
+    shade = np.clip(.5+run,0.,1.) if vintage else 1.
+    patch(p,32,shade,uv,flip=flip)
     normals = cloth[-1][1].reshape(p.shape)
     normals[:,0] = -across
     normals[:,-1] = across

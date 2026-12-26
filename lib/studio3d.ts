@@ -23,9 +23,9 @@ const closeUps = {
     shot("Hem", [-4.3,2.45,2.6], -13,0, 12,8)
   ],
   "vintage-cut-tee": [
-    shot("Collar", [0,24.2,1.25], 12,10, 12.9,9.8),
-    shot("Sleeve", [12.05,18.3,1.95], 31,3, 11.7,12.6),
-    shot("Hem", [4.2,2.6,2.35], 16,2, 11,8)
+    shot("Collar", [0,24.2,3.5], 12,10, 12.9,9.8),
+    shot("Sleeve", [10,17,3.3], 31,3, 11.7,12.6),
+    shot("Hem", [4.2,2.6,4.2], 16,2, 11,8)
   ],
   "heavyweight-hoodie": [
     shot("Hood", [0,27.8,.9], 22,12, 17.9,14.4),
@@ -81,7 +81,7 @@ export type Studio3DStyle = {
 };
 
 const V = "15";
-const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "19" : slug === "vintage-cut-tee" ? "17" : ["heavyweight-tee", "standard-tote"].includes(slug) ? "16" : V;
+const modelVersion = (slug: string) => slug === "work-jacket" ? "19" : slug === "track-jacket" ? "19" : slug === "vintage-cut-tee" ? "18" : ["heavyweight-tee", "standard-tote"].includes(slug) ? "16" : V;
 const url = (slug: string) => `/studio3d/models/${slug}.glb?v=${modelVersion(slug)}`;
 // Written by ~/projects/moa-express-render/studio3d/detail.py; the numbers are the box it prints.
 const sewn = (slug: string, halfW: number, bottom: number, top: number) => ({ url: `/studio3d/detail/${slug}.webp?v=${modelVersion(slug)}`, halfW, bottom, top });
@@ -89,7 +89,7 @@ export const fabricUrl = (style: Studio3DStyle) => style.weave ?? `/studio3d/${s
 
 export const STUDIO_3D: Record<string, Studio3DStyle> = {
   "heavyweight-tee": { details: closeUps["heavyweight-tee"], model: url("heavyweight-tee"), boxTee: true, polar: 90, fabric: "jersey", tileIn: 1.06, relief: 0.62, roughness: 0.92, sheen: 0.35, backdropShadow: true, hang: true },
-  "vintage-cut-tee": { details: closeUps["vintage-cut-tee"], model: url("vintage-cut-tee"), boxTee: true, polar: 90, fabric: "jersey", tileIn: 1.08, relief: 0.62, roughness: 0.92, sheen: 0.35, backdropShadow: true, hang: true },
+  "vintage-cut-tee": { details: closeUps["vintage-cut-tee"], model: url("vintage-cut-tee"), boxTee: true, polar: 90, fabric: "jersey", tileIn: 1.06, relief: 0.62, roughness: 0.92, sheen: 0.35, backdropShadow: true, hang: true },
   "heavyweight-hoodie": { details: closeUps["heavyweight-hoodie"], model: url("heavyweight-hoodie"), detail: sewn("heavyweight-hoodie", 19, -2, 33), fabric: "fleece", tileIn: 1.18, relief: 0.79, roughness: 0.95, sheen: 0.45, backdropShadow: true, hang: true },
   "work-jacket": { details: closeUps["work-jacket"], model: url("work-jacket"), detail: sewn("work-jacket", 19, -4, 31), fabric: "canvas", weave: "/studio3d/jacket-canvas.webp?v=3", tileIn: 1.26, relief: 0.91, roughness: 0.88, sheen: 0.47, backdropShadow: true, hang: true, cordCollar: true, polar: 90 },
   "track-jacket": { details: closeUps["track-jacket"], model: url("track-jacket"), detail: sewn("track-jacket", 15, -5, 29), fabric: "nylon", tileIn: 1.32, relief: 0.53, roughness: 0.66, sheen: 0.13, polar: 90, backdropShadow: true, hang: true },
