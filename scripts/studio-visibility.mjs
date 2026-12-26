@@ -9,7 +9,10 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Vector3, Matrix3 } from 'three';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
-const input = process.argv[2], output = 'public/studio3d/models';
+const input = process.argv[2];
+// studio-cap.py and studio-outerwear.py emit the same meshopt streams
+// as the regular styles. Only the destination changes for these samples.
+const development = new Set(['five-panel-snapback','quarter-zip','hooded-petrol-jacket']);
 if (!input) throw Error('Specify the folder containing the original unbaked GLBs');
 const defaultStyles = ['heavyweight-hoodie','heavyweight-tee','vintage-cut-tee','track-jacket','dad-hat','standard-tote','rib-knit-beanie'];
 const blender = process.env.BLENDER || '/Applications/Blender.app/Contents/MacOS/Blender';
@@ -19,6 +22,7 @@ const u32 = n => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b; };
 const pad = (b,fill=0) => Buffer.concat([b,Buffer.alloc((4-b.length%4)%4,fill)]);
 
 for(const style of process.argv.length>3 ? process.argv.slice(3) : defaultStyles){
+  const output = development.has(style) ? 'public/studio3d/development' : 'public/studio3d/models';
   const original = readFileSync(join(input,style+'.glb'));
   const end = 20+original.readUInt32LE(12);
   const json = JSON.parse(original.toString('utf8',20,end));

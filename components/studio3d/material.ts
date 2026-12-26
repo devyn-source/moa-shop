@@ -40,7 +40,12 @@ float exposure = min(1., aBend.w*(255./252.));
   float rim = smoothstep(19.,24.,position.y);
   vData.r = mix(aData.r, max(.12,exposure), .46 + .46*rim);
 #else
-  vData.r = mix(aData.r, exposure, .29);
+  #if defined(LINED_CANVAS)
+    float inside = float(abs(aData.g*255.-72.)<.5);
+    vData.r = mix(aData.r * mix(1., exposure,.367),mix(aData.r,exposure,.29),inside);
+  #else
+    vData.r = mix(aData.r, exposure, .29);
+  #endif
 #endif
 #endif
 #ifdef VINTAGE_CUT
@@ -579,48 +584,221 @@ const FRAG_COLOR = /* glsl */ `
       gRough = .74;
     }
   #endif
-  #ifdef PREVIEW_NEW
+  #if defined(STAND_COLLAR) || defined(LINED_CANVAS)
+    // Distances along the seam and perpendicular to it are authored on
+    // the cut pieces. This keeps the rows in place as the sleeve turns.
     float panel = floor(vData.g*255.+.5);
+    float ax = abs(vObj.x);
+    float detail = 1.-smoothstep(.027,.084,footprint);
+    float fiber = vnoise(cut*vec3(34.,42.,38.)+5.1)-.5;
     float rib = float(panel==12.);
-    float ribFreq = vPrint.x*9.;
-    float ribs = cos(ribFreq*6.2831853)*(1.-smoothstep(.37,.75,fwidth(ribFreq)));
-    float press = exp(-120.*(vPrint.y-.165)*(vPrint.y-.165));
-    float dark = smoothstep(.08,.62,diffuseColor.g);
-    base *= 1.+fleck*.35+slub*.094+rib*(.24*ribs-.21-.24*press);
-    gHeight += .006*slub+.007*fleck+.007*rib*ribs;
-    if(panel==72.){
-        vec2 d=abs(fract((vPrint+.11*slub)/2.49)-.5);
-        vec2 plaid = smoothstep(.215,.23,d)+.29*smoothstep(.383,.39,d)-.26*smoothstep(.415,.42,d);
-        base*=.047+.08*plaid.x+.08*plaid.y+.21*plaid.x*plaid.y;
-    }
-    if(panel==52.)base*=.76+.41*dark;
-    if(panel==88.)base*=.48;
-    #ifdef TWILL_CAP
-      float edge = length(vec2(vObj.x/3.84,(vObj.z-3.5)/3.45));
-      float seamRow = (edge-.59)*22.;
-      float visor = smoothstep(3.86,4.14,vObj.z)*smoothstep(.48,.72,edge);
-      float visorStitch = visor*exp(-90.*pow(abs(fract(seamRow)-.5),2.))*(1.-smoothstep(.25,.6,fwidth(seamRow)));
-      base *= 1.-.27*visorStitch;
-      gHeight-=.009*visorStitch;
+    float front = step(.0,vObj.z);
+    float join = float(panel==32. || panel==52.);
+    float facing = float(panel==56.);
+    float neck = float(panel==52.);
+    float crossD = vPrint.y+.012*slub;
+    float centerRib = 0.;
+    #ifdef LINED_CANVAS
+      centerRib = rib*front*(1.-smoothstep(3.,3.04,ax));
+      rib -= centerRib;
+      float threadD = min(min(abs(crossD+.099),abs(crossD+.203)),abs(crossD+.301));
+      float teeth = abs(vPrint.x);
+      float edge = min(abs(teeth-.377),abs(teeth-.53));
+      float grainX = 7.96;
+      float twill = sin((cut.y*.41+cut.x*.88)*113.+slub*.46);
+      float mottled = vnoise(1.6*cut+2.)-.5;
+      vec3 shake = .59*vec3(slub,fiber,yarn);
+      float crumple = vnoise(cut*vec3(2.44,1.1,2.42)+shake*.21+2.45)-.5;
+      float creases = 1.-smoothstep(.1,3.51,abs(vObj.y-2.1));
+      float wrinkles = max(creases,float(panel==32.)*smoothstep(12.61,17.5,vObj.y));
+      float placket = float(panel==56.);
+      float pucker = max(wrinkles,max(placket,float(panel==64.)));
+      float stress = vnoise(cut*vec3(3.95,1.57,2.6)+17.84+slub*.16)-.5;
+      base = mix(diffuseColor.rgb,base,.429);
+      base *= 1.+.048*mottled+.043*fiber+.082*fleck+.012*twill*detail;
+      base *= mix(vec3(1.),vec3(1.027,1.153,1.529),lightDye);
+      base *= 1.-rib*.096+.081*stress*pucker;
+      base *= 1.+placket*mix(.062,.224,lightDye);
+      // Contact under the cords, grommets and placket return.
+      float drawcord = smoothstep(15.58,16.29,vObj.y)*(1.-smoothstep(23.47,23.83,vObj.y));
+      float run = 1.76-.068*(vObj.y-16.)+.102*cos(vObj.y*.69)-.117*smoothstep(21.,23.2,vObj.y);
+      float cordShadow = drawcord*front*exp(-52.*pow(abs(ax-run),2.));
+      base *= 1.-.623*cordShadow*float(panel==0. || panel==64.);
+      base *= 1.-.584*placket*exp(-1630.*teeth*teeth);
+      gHeight+=.012*crumple+.009*pucker*stress+.010*placket*stress;
+      gWeave *= .64;
+      gHeight += .006*mottled+.004*slub+.0013*fiber;
+      // Straight grain through the pocket. Two rows of lockstitch
+      // turn together along each curved hand opening.
+      float seamAt = 5.;
+      float along = vPrint.y;
+      float smallRoll = 0.;
+      if(panel==48.){
+        float crossEdge = min(vPrint.x,vPrint.y);
+        seamAt = min(abs(crossEdge-.085),abs(crossEdge-.32));
+        smallRoll = exp(-486.*pow(abs(crossEdge-.021),2.));
+        along = mix(vObj.x,vPrint.y,step(vPrint.x,vPrint.y));
+        base *= 1.-.095*smallRoll;
+      }
+      if(panel==64.){
+        float crownD = vPrint.y+.013*slub;
+        float lineD = abs(vPrint.x-1.14+.026*slub);
+        seamAt = min(lineD, min(abs(crownD),abs(abs(crownD)-.117)));
+        smallRoll = exp(-448.*lineD*lineD)+.74*exp(-310.*crownD*crownD);
+        along = mix(vPrint.x,vPrint.y,step(lineD,abs(crownD)));
+        gHeight += .027*slub*(1.-smoothstep(.25,1.18,vPrint.x));
+      }
+      if(panel==68.){
+        base *= 1.11+.10*slub;
+        gHeight += .016*slub;
+      }
+      if(panel==72.){
+        // Brushed blanket with alternating warp and weft and the
+        // irregular nap visible along the overcheck.
+        vec2 st = vPrint*vec2(.237,.155)+vec2(.514,.584);
+        st += .014*vec2(fiber+slub,yarn-fiber)+.007*vec2(fleck,yarn);
+        vec2 grid = abs(fract(st)-.5);
+        vec2 stripe = 1.-smoothstep(.224,.267,grid);
+        vec2 pick = smoothstep(.159,.182,grid)*(1.-smoothstep(.19,.208,grid));
+        float lint = vnoise(cut*vec3(14.,15.,13.)+12.)-.5;
+        float wool = .78+.86*lint+.91*fiber+.86*fleck+.28*slub;
+        float check = .006+.103*stripe.x+.031*stripe.y+.229*stripe.x*stripe.y;
+        float downturn = 1.-.55*smoothstep(.86,2.99,abs(vObj.x+.29))+.84*smoothstep(3.,4.55,abs(vObj.x));
+        downturn *= 1.-.75*exp(-4.67*pow(abs(abs(vObj.x)+.34*(30.-vObj.y)-2.98),2.));
+        downturn *= 1.-.42*smoothstep(29.9,31.7,vObj.y);
+        check *= downturn;
+        base = vec3(1.,.766,.645)*wool*(check+.015*(pick.x+pick.y));
+        gHeight += .015*lint+.012*fiber;
+        gRough=.995;
+      }
+      if(panel==74.)base=vec3(.005,.003,.002);
+      if(panel==0. || panel==12. || panel==48.){
+        // A small contact crease along the projecting canvas facing.
+        float creaseAt = abs(ax-.634+.022*cos(2.69*vObj.y));
+        base *= 1.-.26*front*exp(-109.*creaseAt*creaseAt);
+      }
+      if(panel==44.){
+        float braid = sin(6.2831853*(vPrint.y*19.+vPrint.x*7.));
+        base *= .689+.092*braid+.129*yarn;
+        gHeight += .0032*braid;
+      }
+      float sewLine = exp(-1820.*seamAt*seamAt);
+      float stepAlong = 1.-smoothstep(.23,.47,abs(fract(along*9.1+.012*yarn)-.50));
+      gHeight += .012*sewLine*(stepAlong-.27)-.015*smallRoll;
+      base *= 1.-.129*smallRoll+sewLine*(.542*stepAlong-.408);
+      // Self-fabric guard continues between the side ribs.
+      float stripEdge = exp(-289.*pow(abs(ax-2.908),2.))*centerRib;
+      float hoodEdge = float(panel==64.)*(1.-smoothstep(.04,.46,vPrint.x));
+      base *= 1.+.18*hoodEdge*stress;
+      gHeight += .027*hoodEdge*stress;
+      base *= 1.-.32*stripEdge;
+      base *= mix(vec3(1.),vec3(.983,.941,.884),rib*lightDye);
+      gHeight -= .011*stripEdge;
+    #else
+      float threadD = abs(crossD+mix(.109,-.11,neck));
+      float teeth = abs(vPrint.x);
+      float roundD = length(vec2(teeth,max(vPrint.y-6.88,0.)));
+      float edge = abs(roundD-.253);
+      float grainX = 11.55;
+      base = mix(diffuseColor.rgb,base,.69-.22*lightDye);
+      base *= 1.+(.079*fiber+.22*fleck)*(1.-.56*lightDye);
+      float midnight = smoothstep(.012,.048,diffuseColor.b-diffuseColor.g);
+      base *= mix(vec3(.93),vec3(.629,.702,.646),midnight);
+      base *= 1.-.346*facing*(1.-smoothstep(.021,.135,teeth));
+      gHeight += .003*slub+.002*fiber;
+      if(panel==70.){
+        // Natural cotton thermal lining, including the turned edge.
+        vec2 uv = vPrint*vec2(8.93,11.6)+.049*vec2(fiber,yarn);
+        vec2 cell = .5+.5*cos(6.2831853*uv);
+        float waffle = (cell.x+cell.y-1.)*detail;
+        base = vec3(1.08,.985,.845)*(1.+.053*waffle+.11*fiber+.236*fleck);
+        gWeave *= .48;
+        gHeight = .0023*waffle+.0011*fiber;
+      }
     #endif
-    if(panel==35.||panel==44.)base*=1.+.14*sin(137.*vPrint.y);
-    gHeight+=.009*slub+.008*fleck;
+    #ifdef STAND_COLLAR
+      float pressLine = exp(-565.*pow(abs(roundD-.306),2.))*facing;
+      base *= 1.-.32*pressLine-.29*neck*(1.-smoothstep(.022,.136,vPrint.y));
+      gHeight -= .012*pressLine;
+      float throatShadow = smoothstep(23.2,25.3,vObj.y)*(1.-smoothstep(.15,3.27,ax));
+      base *= 1.-neck*front*throatShadow*.35;
+    #endif
+    float seam = join*exp(-695.*crossD*crossD);
+    float seamRow = join*exp(-1870.*threadD*threadD);
+    float tapeRow = facing*exp(-1890.*edge*edge);
+    float stitch = 1.-smoothstep(.29,.48,abs(fract((mix(vPrint.x,vPrint.y,facing)+.003*yarn)*9.)-.5));
+    float needleRows = (seamRow+tapeRow)*(.6+.4*detail);
+    float groove = facing*(1.-smoothstep(.056,.113,teeth));
+    float shoulder = float(panel==0.)*(1.-smoothstep(.03,.091,abs(vPrint.y)));
+    float ribFreq = vPrint.x*grainX+.048*slub;
+    // The normal's finite difference aliases before the colour does.
+    // Fade each term before its period reaches the pixel limit.
+    float ribPitch = fwidth(ribFreq);
+    float wale = cos(ribFreq*6.2831853)*(1.-smoothstep(.22,.46,ribPitch));
+    float press = exp(-330.*(vPrint.y-.08)*(vPrint.y-.08));
+    #ifdef LINED_CANVAS
+      groove *= .25;
+    #endif
+    base *= 1.-.27*seam+(.31*stitch-.31)*needleRows-.19*groove-.16*shoulder;
+    base *= 1.+rib*(.181*wale-.074-.13*press);
+    base *= 1.-.48*float(panel==88.);
+    // Soft indirect illumination inside the sleeve and below the rib.
+    if (!gl_FrontFacing && (panel==0. || panel==12. || panel==32.)) {
+      base *= .106+.094*exp(-.61*max(vObj.y,0.));
+    }
+    gHeight += (detail*.013*needleRows*(stitch-.5)-.011*seam-.013*groove
+              +.0056*rib*wale*(1.-smoothstep(.172,.321,ribPitch))-.009*shoulder);
+    gRough = clamp(.936+.062*dry-.095*needleRows-.04*rib,.70,.99);
   #endif
-  #ifdef TWILL_CAP
+  #if defined(TWILL_CAP) && defined(PREVIEW_NEW)
+    // Crown and bill have their own sewing coordinates. The front
+    // is a single, uninterrupted panel all the way to the button.
+    float panel = floor(vData.g*255.+.5);
+    float visor = float(panel==24. || panel==28.);
+    float crown = float(panel==0.);
+    float plastic = float(panel==62.);
+    float stitchD = abs(vPrint.x-.096);
+    // The lockstitch guide is offset from the arc at the tip,
+    // then fades into the crown binding at the two ends.
+    float fromTip = 6.375-vObj.z-.047*vObj.x*vObj.x-.0042*pow(abs(vObj.x),4.);
+    float row = (fromTip-.37)/.216;
+    float rows = abs(fract(row+.5)-.5)*.216;
+    float vis = (1.-smoothstep(5.07,5.26,row))*smoothstep(-.26,-.09,row)*(1.-smoothstep(2.52,3.22,abs(vObj.x)));
+    float thread = 1.-smoothstep(.009,.022,abs(fract(mix(vPrint.y,vObj.x,visor)*8.8)-.5)*.05);
+    float detail = 1.-smoothstep(.052,.106,footprint);
+    float seam = exp(-670.*vPrint.x*vPrint.x)*crown;
+    float stitches = visor*vis*exp(-2320.*rows*rows)+crown*exp(-5200.*stitchD*stitchD);
+    float a = atan(cut.x,cut.z+.0001);
+    float grainU = mix(cut.x,3.86*a,crown);
+    float fibre = vnoise(cut*vec3(46.,47.,49.)+.23)-.50;
+    float twill = (grainU*.94+cut.y*.347+slub*.008)*21.+.168*fibre;
+    float bill = dot(cut.xz,vec2(.93,.37))*24.;
+    float freq = mix(twill,bill,visor);
+    float woven = cos(6.2831853*freq)*(1.-smoothstep(.32,.61,fwidth(freq)));
+    float fade = vnoise(cut*vec3(2.4,5.,2.6)+6.)-.5;
+    float yarnContrast = mix(.87,.40,lightDye);
+    base = mix(base,diffuseColor.rgb,.54*lightDye);
+    base *= 1.+yarnContrast*(.322*woven+.76*fleck+.237*fade+.64*fibre)-.105*seam
+              +stitches*detail*(1.08*thread-.18);
+    gHeight += yarnContrast*(.004*woven+.003*fleck)-.004*seam+.005*detail*stitches*(thread-.47);
+    float darkTwill = 1.-smoothstep(.014,.031,diffuseColor.g);
+    base *= 1.-.47*darkTwill;
+    base *= 1.-.51*float(panel==88.);
+    base *= 1.-mix(.426,.087,lightDye)*visor;
+    base += vec3(.0037,.0039,.0042)*stitches*detail*thread*(1.-lightDye);
+    base += vec3(.00117)*woven*darkTwill*crown;
+    base = mix(base,diffuseColor.rgb*.58,plastic);
+    gRough = mix(.91-.085*abs(woven)-.11*stitches,.51,plastic);
+    gWeave *= 1.-plastic;
+    gHeight *= 1.-plastic;
+  #elif defined(TWILL_CAP)
     // Follow the six curved gores of the existing crown. These are the
     // ellipse, seam offsets and stitch pitch used in studio3d/proc.py.
     vec2 ringPos = vObj.xz / vec2(3.42,3.75);
     ringPos.y /= 1. + .03 * clamp((vObj.y - .6) / 4.05,0.,1.) * max(0.,normalize(ringPos + .00001).y);
     float theta = atan(ringPos.x, ringPos.y + 1e-6);
     float radius = length(ringPos) * 3.585;
-    // The five-panel pattern has no centre-front seam.
-    #ifdef PREVIEW_NEW
-      ringPos = vObj.xz / vec2(3.57,3.88);
-      theta = atan(ringPos.x, ringPos.y + 1e-6);
-      float across = (fract(theta * .795775) - .5) * 1.256637 * radius;
-    #else
-      float across = (fract(theta * .95493 + .5) - .5) * 1.047198 * radius;
-    #endif
+    float across = (fract(theta * .95493 + .5) - .5) * 1.047198 * radius;
     float arc = abs(across);
     float crown = (1. - smoothstep(1.,1.03,length(ringPos))) * smoothstep(.36,.83,radius);
     float gap = abs(arc - .10);
@@ -855,7 +1033,12 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
   if (s.model.includes("vintage-cut-tee")) m.defines.VINTAGE_CUT = 1;
   if (s.fabric === "wool") m.defines.RIB_KNIT = 1;
   if (s.fabric === "nylon") m.defines.TRACK_JACKET = 1;
-  if (s.sample) m.defines.PREVIEW_NEW = 1;
+  if (s.sample) {
+    m.defines.PREVIEW_NEW = 1;
+    if (s.fabric === "fleece") m.defines.STAND_COLLAR = 1;
+    if (s.fabric === "canvas") m.defines.LINED_CANVAS = 1;
+    m.specularIntensity = s.fabric === "twill" ? .085 : .16;
+  }
   if (s.fabric === "twill") m.defines.TWILL_CAP = 1;
   if (s.fabric === "fleece" && !s.sample) m.defines.BRUSHED_FLEECE = 1;
   m.userData.cloth = uniforms;
@@ -887,6 +1070,25 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
           float dye = 1.-smoothstep(.03,.15,diffuseColor.g);
           float bounce = smoothstep(.16,.83,vData.r);
           outgoingLight = mix(outgoingLight, .78*outgoingLight+.19*diffuseColor.rgb*bounce, dye);
+        #endif
+        #ifdef LINED_CANVAS
+          float lining = float(abs(vData.g*255.-72.)<.5 || abs(vData.g*255.-74.)<.5);
+          float khaki = smoothstep(.17,.37,diffuseColor.g);
+          float sideFill = .041*clamp(vObj.x/12.,-.8,1.)-.041*clamp((vObj.y-10.)/15.,-.7,1.);
+          sideFill += float(abs(vData.g*255.-32.)<.5)*(.068-.022*clamp(vObj.x/8.,-1.,1.));
+          sideFill+=.086*float(abs(vData.g*255.-12.)<.5);
+          float flank = 1.-smoothstep(.18,.76,vData.r);
+          float castShade = (1.-.365*flank)*(.647+.353*smoothstep(.12,.69,vData.r));
+          vec3 bounce = diffuseColor.rgb*(.467+.133*khaki+sideFill)*castShade;
+          float innerFace = float(!gl_FrontFacing && (abs(vData.g*255.-12.)<.5 || vData.g<.001 || abs(vData.g*255.-32.)<.5));
+          outgoingLight = mix(.765*outgoingLight+bounce*.969*(1.-.9*innerFace), outgoingLight,lining);
+        #endif
+        #if defined(PREVIEW_NEW) && defined(TWILL_CAP)
+          float twillFace = float(abs(vData.g*255.)<.5);
+          float peakTip = float(abs(vData.g*255.-44.)<.5)*smoothstep(4.,5.7,vObj.z);
+          outgoingLight = .935*outgoingLight+(.133+.042*twillFace)*diffuseColor.rgb;
+          outgoingLight += .0052*peakTip*smoothstep(-.43,.18,normal.y);
+          outgoingLight *= 1.-.22*(1.-smoothstep(.04,.22,vPrint.y))*twillFace;
         #endif
         outgoingLight = mix(outgoingLight, gOutline.rgb, gOutline.a);
         #include <opaque_fragment>

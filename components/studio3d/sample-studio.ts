@@ -1,0 +1,99 @@
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+
+// The review viewer, collection plates and turntable share the same lamps
+// and reflection map. Keep their exposure independent of the artwork editor.
+export function lightSamples(gl: THREE.WebGLRenderer, scene: THREE.Scene, rig: THREE.Group) {
+  const room = new RoomEnvironment();
+  const generator = new THREE.PMREMGenerator(gl);
+  const reflection = generator.fromScene(room, .04);
+  generator.dispose();
+  room.dispose();
+  const map = scene.environment, intensity = scene.environmentIntensity;
+  scene.environment = reflection.texture;
+  scene.environmentIntensity = .145;
+  const lamps = [
+    [0xfffaf2, 3.02, -1.42, .86, .73],
+    [0xf7f8ff, 2.24, 1.4, .48, -.54],
+    [0xfbf7f3, .22, .6, -.27, 1],
+  ].map(([colour, power, x, y, z]) => {
+    const light = new THREE.DirectionalLight(colour, power);
+    light.position.set(x,y,z);
+    rig.add(light);
+    return light;
+  });
+  return () => {
+    scene.environment = map;
+    scene.environmentIntensity = intensity;
+    reflection.dispose();
+    rig.remove(...lamps);
+    lamps.forEach(light => light.dispose());
+  };
+}
+
+// The lower rear sight line keeps the inside binding behind the snap.
+// The higher front view shows the edge stitching along the bill.
+export function capElevation(yaw: number) {
+  const front = Math.cos(yaw);
+  return 11.4 + (front > 0 ? 2.2 : -10.15) * front * front;
+}
+
+// The bill reaches several inches past the crown. Project a subset of the
+// actual shell so the cap fits on a narrow screen without shrinking the front.
+export function capOutline(geometry: THREE.BufferGeometry, centre: THREE.Vector3) {
+  const p = geometry.getAttribute("position");
+  const xyz = new Float32Array(Math.ceil(p.count / 16) * 3);
+  for (let i=0, j=0; i<p.count; i+=16) {
+    xyz[j++] = p.getX(i) - centre.x;
+    xyz[j++] = p.getY(i) - centre.y;
+    xyz[j++] = p.getZ(i) - centre.z;
+  }
+  return xyz;
+}
+
+export function capBounds(points: Float32Array, azimuth: number, elevation: number) {
+  const ca = Math.cos(azimuth), sa = Math.sin(azimuth);
+  const ce = Math.cos(elevation), se = Math.sin(elevation);
+  let left=Infinity, right=-Infinity, top=-Infinity, bottom=Infinity;
+  for (let i=0; i<points.length; i+=3) {
+    const x = ca*points[i] - sa*points[i+2];
+    const y = ce*points[i+1] - se*(sa*points[i] + ca*points[i+2]);
+    left = Math.min(left,x); right = Math.max(right,x);
+    bottom = Math.min(bottom,y); top = Math.max(top,y);
+  }
+  return {width:right-left, height:top-bottom, x:(left+right)/2, y:(top+bottom)/2};
+}
+
+// The visor rests on its two outer corners. A soft footprint on the
+// studio floor follows the turntable. It vanishes when seen from below.
+export function capContact(floor: number) {
+  const plane = new THREE.PlaneGeometry(11,14);
+  plane.rotateX(-Math.PI/2);
+  // The hem of the crown and the leading edge rest on the same plane.
+  plane.translate(0, floor - .018, 1.5);
+  const mat = new THREE.ShaderMaterial({
+    transparent:true, depthWrite:false,
+    vertexShader:`
+      varying vec2 at;
+      void main(){
+        at = position.xz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 at;
+      void main(){
+        float x = abs(at.x);
+        float front = 5.746 + .16*x - .022*x*x - .00675*x*x*x*x;
+        float edge = max(x-3.225,at.y-front);
+        float reach = smoothstep(1.24,4.29,at.y);
+        float penumbra = mix(.424,.171,smoothstep(1.,3.,x));
+        float bill = (1.-smoothstep(-.131,penumbra,edge))*reach;
+        float crown = 1.-smoothstep(2.85,3.937,length(at));
+        gl_FragColor = vec4(.008,.007,.007,bill*(.81+.19*smoothstep(0.,2.32,x))+.875*crown*(1.-bill));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const shadow = new THREE.Mesh(plane,mat);
+  shadow.name = "Visor contact";
+  return shadow;
+}

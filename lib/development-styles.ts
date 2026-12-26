@@ -15,23 +15,23 @@ export const developments: DevelopmentStyle[] = [
   {slug:"five-panel-snapback",code:"CAP101",name:"Five Panel Snapback",fabric:"twill",
    description:"Cotton twill with a single front panel, a gently curved peak and an adjustable snap closure.",
    fit:"One size",colours:[black,["Bone","#D6D1C0"],navy,forest],
-   details:[detail("Crown",[0,2.3,3.2],24,10,6),detail("Peak",[0,0,5],-15,34,7),detail("Closure",[0,.48,-3.46],168,4,5)]},
+   details:[detail("Crown",[0,2.06,3.32],24,10,6.4),detail("Peak",[0,.03,4.86],-15,34,8.3),detail("Closure",[0,.54,-3.42],168,4,5.4)]},
   {slug:"hooded-petrol-jacket",code:"HJK101",name:"Hooded Canvas Jacket",fabric:"canvas",
-   description:"A cropped canvas jacket with a plaid lining, metal zip, split pouch pocket and deep rib waistband.",
+   description:"A cropped canvas jacket with a plaid lining, brass zip, split pouch pocket and ribbed waistband.",
    fit:"Size M",colours:[["Khaki","#C9AE8B"],black,forest,navy],
-   details:[detail("Hood",[0,27.4,2],14,9,16),detail("Zip",[0,19,3],-12,0,10),detail("Pocket",[5,6,2.7],9,0,11)]},
+   details:[detail("Hood",[0,28.16,2],14,9,16.8),detail("Zip",[0,21,4.6],-12,0,10.2),detail("Pocket",[3.73,5.38,4.3],9,0,12)]},
   {slug:"quarter-zip",code:"QZP101",name:"Oversized Quarter Zip",fabric:"fleece",
-   description:"Brushed French terry with dropped shoulders, a stand collar and ribbed cuffs and hem.",
-   fit:"Size M",colours:[["Vintage Black","#373538"],["Bone","#D6D1C0"],navy,forest],
-   details:[detail("Collar",[0,25,2.5],18,13,12),detail("Zip",[0,21,2.2],-9,0,10),detail("Cuff",[12,0,1.7],26,0,9)]}
+   description:"A fleece pullover with a thermal-lined stand collar, inset metal quarter zip, dropped shoulders and rib-knit cuffs and hem.",
+   fit:"Size M",colours:[navy,["Bone","#D6D1C0"],["Vintage Black","#373538"],forest],
+   details:[detail("Collar",[0,25.45,1.2],18,13,11.5),detail("Zip",[0,21.32,2.67],-9,0,10),detail("Cuff",[12,.31,1.1],26,0,7.72)]}
 ];
 export function previewConfig(s: DevelopmentStyle): Studio3DStyle {
-  return {sample:true,details:s.details,model:"/studio3d/development/"+s.slug+".glb?v=1",
-    fabric:s.fabric, tileIn:1.25,relief:.83,roughness:.91,sheen:.26,polar:s.fabric==="twill"?80:90,backdropShadow:true};
+  return {sample:true,details:s.details,model:"/studio3d/development/"+s.slug+".glb?v=2",
+    fabric:s.fabric, tileIn:s.fabric==="twill"?1.02:1.25,relief:s.fabric==="twill"?.52:.64,roughness:.91,sheen:s.fabric==="twill"?.07:.16,polar:s.fabric==="twill"?76.4:90,backdropShadow:true};
 }
 export function previewCard(s: DevelopmentStyle) {
   const colours = s.colours.map(([label,hex])=>{
-    const root="/studio3d/development/"+s.code+"-"+hex.slice(1);
+    const root="/studio3d/development/"+s.code+"-"+hex.slice(1)+"-v2";
     return {label,hex,front:root+"-front.webp",back:root+"-back.webp",href:"/preview/"+s.slug+"?colour="+hex.slice(1)};
   });
   return {slug:s.slug,name:s.name,lead:0,colours,front:colours[0].front,back:colours[0].back,preview:true as const};

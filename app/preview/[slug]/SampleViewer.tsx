@@ -2,7 +2,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import dynamic from "next/dynamic";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type DevelopmentStyle, previewCard, previewConfig } from "@/lib/development-styles";
 import type { StageHandle } from "@/components/studio3d/GarmentStage";
 import type { PlateView } from "@/lib/plates";
@@ -15,7 +15,17 @@ export default function SampleViewer({style,initial}:{style:DevelopmentStyle; in
   const [colour,setColour] = useState(initial);
   const [side,setSide] = useState<PlateView>("front");
   const [ready,setReady] = useState(false);
-  const [failed,setFailed] = useState(false);
+  // Avoid mounting the WebGL stage on machines that cannot create a context.
+  // Swatches and the two pre-rendered angles remain usable without it.
+  const [interactive,setInteractive] = useState(false);
+  useEffect(() => {
+    try {
+      const context = document.createElement("canvas").getContext("webgl2");
+      if (!context) return;
+      context.getExtension("WEBGL_lose_context")?.loseContext();
+      setInteractive(true);
+    } catch { /* The prerendered plates are already visible. */ }
+  }, []);
   const [error,setError] = useState("");
   const card = previewCard(style), chosen = card.colours[colour];
   async function download() {
@@ -33,10 +43,10 @@ export default function SampleViewer({style,initial}:{style:DevelopmentStyle; in
   return <main className={css.layout}>
     <section className={css.viewer} aria-label="Style preview">
       <div className={css.bar}><span>{chosen.label}{ready?" · Drag to turn":""}</span><Link href="/shop">All styles</Link></div>
-      <div className={css.stage}>
-        {!ready && <Image src={chosen[side]} alt={style.name+" / "+side} fill priority sizes="(max-width:760px) 100vw, 67vw" style={{objectFit:"contain"}}/>}
-        {!failed && <Stage config={config} placements={[]} view={side} hex={chosen.hex} handleRef={ref} label={style.name+", "+chosen.label}
-          onReady={()=>setReady(true)} onError={()=>{setReady(false);setFailed(true)}} onFacing={setSide}/>}
+      <div className={css.stage} data-sample={style.fabric} data-side={side}>
+        {!ready && <Image className={css.plate} src={chosen[side]} alt={style.name+" / "+side} width={1440} height={1550} priority unoptimized/>}
+        {interactive && <Stage config={config} placements={[]} view={side} hex={chosen.hex} handleRef={ref} label={style.name+", "+chosen.label}
+          onReady={()=>setReady(true)} onError={()=>{setReady(false);setInteractive(false)}} onFacing={setSide}/>}
       </div>
       <div className={css.bar}>
         {(["front","back"] as const).map(v=><button key={v} aria-pressed={side===v} onClick={()=>{setSide(v);ref.current?.fit(v)}}>{v}</button>)}
