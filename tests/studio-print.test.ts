@@ -33,6 +33,17 @@ describe("3D editor and server print boundaries", () => {
   }
   const q: PlatePlacement = { id: "left-chest", artUrl: "test", piece: 1, fromCfIn: 5.25, widthIn: 3.5, belowHpsIn: 11.25 };
   const jacket = studioAreas(printAreas["work-jacket"]);
+  it("keeps vintage prints inside the steeper set-in sleeves on both sides", () => {
+    const slug = "vintage-cut-tee";
+    const grid = studioAreas(printAreas[slug]);
+    for (const piece of [1, 2] as const) {
+      const fit = (x: number, w: number) => checkStudioPlacement(slug, grid, .75,
+        { ...q, piece, fromCfIn: x, belowHpsIn: 7.5, widthIn: w }, 1);
+      expect(fit(0, 12).ok).toBe(true);
+      expect(fit(4, 3.5).ok).toBe(true);
+      expect(fit(-6, 3.5).ok).toBe(false);
+    }
+  });
   it("keeps the box tee print on the torso and below the appropriate neck seam", () => {
     const tee = studioAreas(printAreas["heavyweight-tee"]);
     const fit = (x: number, y: number, w: number, back = false) =>

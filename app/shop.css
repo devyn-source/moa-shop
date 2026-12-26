@@ -98,6 +98,10 @@
 .tile-colours button:hover:not([aria-pressed=true]) i { transform: scale(1.18); }
 .hx-tile-img { position: relative; aspect-ratio: .88; border-radius: 0; background: none; overflow: visible; }
 .hx-tile-img img { position: absolute; inset: 0; transition: transform 600ms var(--ease), opacity 300ms ease; }
+/* Match the visible height of the Heavyweight Tee in this grid.
+   The bag includes handles. Leave the proof and product cameras alone. */
+.hx-tile[data-style="standard-tote"] .hx-tile-img { scale: .668; }
+.hx-tile[data-style="vintage-cut-tee"] .hx-tile-img { scale: .82; }
 .hx-tile-img .is-back, .hx-tile-img.show-back .is-front { opacity: 0; }
 .hx-tile-img.show-back .is-back { opacity: 1; }
 .hx-tile-img img, .hs-poster { filter: drop-shadow(3px 7px 6px rgba(36,24,16,.15)); }

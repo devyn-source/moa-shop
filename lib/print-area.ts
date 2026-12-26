@@ -73,7 +73,7 @@ export function checkPrintBounds(slug: string, view: PlateView, grid: Coverage, 
   if (slug === "heavyweight-tee" || vintage) {
     // The capture includes the collar and the outstretched sleeves.
     // These bounds follow the printable body panels in box-tee.py.
-    if (Math.abs(x) + width / 2 + clearance > (vintage ? 9.4 : 9.875))
+    if (Math.abs(x) + width / 2 + clearance > (vintage ? 7.5 : 9.875))
       return { ok: false, reason: "Move the artwork away from the armhole or side seam." };
     if (top < (view === "front" ? (vintage ? 4.125 : 4.5) : 1.75) + clearance && Math.abs(x) - width / 2 < 4.125 + clearance)
       return { ok: false, reason: "Move the artwork clear of the collar." };

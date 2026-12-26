@@ -27,7 +27,7 @@ it.each(["heavyweight-tee", "vintage-cut-tee"] as const)("fits %s, artwork and p
   const mid = box.getCenter(new Vector3()), size = box.getSize(new Vector3());
   const length = medium("BODY LENGTH");
   expect(size.y).toBeCloseTo(length, 0);
-  expect(size.x / size.y).toBeCloseTo(1.21, 1);
+  expect(size.x / size.y).toBeCloseTo(slug === "vintage-cut-tee" ? 1 : 1.21, 1);
   expect(points.every(q => q.part === 0 ? q.front !== q.back : !q.front && !q.back)).toBe(true);
   const neck = points.filter(q => q.part === 64);
   expect(Math.max(...neck.map(q => Math.abs(q.p.x))) * 2).toBeCloseTo(medium("NECK WIDTH"), 2);

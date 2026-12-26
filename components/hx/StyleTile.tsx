@@ -15,7 +15,7 @@ export function StyleTile({ card, order }: { card: StyleCard; order: number }) {
   const front = colour?.front ?? card.front, back = colour?.back ?? card.back;
   const href = picked === undefined ? `/p/${card.slug}` : colour.href;
   return (
-    <article className="hx-tile" aria-label={card.name} data-reveal style={{ "--lp-i": order % 3 } as CSSProperties}>
+    <article className="hx-tile" data-style={card.slug} aria-label={card.name} data-reveal style={{ "--lp-i": order % 3 } as CSSProperties}>
       <Link className="tile-link" href={href} prefetch={false}>
         <span className={`hx-tile-img${back ? " has-back" : ""}${reverse ? " show-back" : ""}`}>
           {front && <Image className="is-front" src={front} alt="" width={800} height={1000} sizes={sizes} />}
