@@ -1,0 +1,60 @@
+"use client";
+import Link from "next/link";
+import Image from "next/image";
+import dynamic from "next/dynamic";
+import { useMemo, useRef, useState } from "react";
+import { type DevelopmentStyle, previewCard, previewConfig } from "@/lib/development-styles";
+import type { StageHandle } from "@/components/studio3d/GarmentStage";
+import type { PlateView } from "@/lib/plates";
+import css from "./viewer.module.css";
+
+const Stage = dynamic(() => import("@/components/studio3d/GarmentStage"), { ssr:false });
+export default function SampleViewer({style,initial}:{style:DevelopmentStyle; initial:number}) {
+  const config = useMemo(()=>previewConfig(style),[style]);
+  const ref = useRef<StageHandle>(null);
+  const [colour,setColour] = useState(initial);
+  const [side,setSide] = useState<PlateView>("front");
+  const [ready,setReady] = useState(false);
+  const [failed,setFailed] = useState(false);
+  const [error,setError] = useState("");
+  const card = previewCard(style), chosen = card.colours[colour];
+  async function download() {
+    try {
+      setError("");
+      const blob = await ref.current?.exportPng();
+      if (!blob) return;
+      const a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download=style.code+"-"+chosen.label+"-"+side+".png";
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    } catch { setError("Reset to the front or back view and try again."); }
+  }
+  return <main className={css.layout}>
+    <section className={css.viewer} aria-label="Style preview">
+      <div className={css.bar}><span>{chosen.label}{ready?" · Drag to turn":""}</span><Link href="/shop">All styles</Link></div>
+      <div className={css.stage}>
+        {!ready && <Image src={chosen[side]} alt={style.name+" / "+side} fill priority sizes="(max-width:760px) 100vw, 67vw" style={{objectFit:"contain"}}/>}
+        {!failed && <Stage config={config} placements={[]} view={side} hex={chosen.hex} handleRef={ref} label={style.name+", "+chosen.label}
+          onReady={()=>setReady(true)} onError={()=>{setReady(false);setFailed(true)}} onFacing={setSide}/>}
+      </div>
+      <div className={css.bar}>
+        {(["front","back"] as const).map(v=><button key={v} aria-pressed={side===v} onClick={()=>{setSide(v);ref.current?.fit(v)}}>{v}</button>)}
+        {ready && <><button aria-label="Zoom in" className={css.zoom} onClick={()=>ref.current?.zoom(.75)}>+</button>
+        <button aria-label="Zoom out" className={css.zoom} onClick={()=>ref.current?.zoom(1.35)}>−</button>
+        <button onClick={download}>Download</button></>}
+      </div>
+    </section>
+    <section className={css.info}>
+      <div>Style {style.code} / {style.fit}</div><h1>{style.name}</h1>
+      <p>{style.description}</p>
+      <h2>Colour</h2>
+      <div className={css.swatches}>{card.colours.map((v,i)=>
+        <button key={v.hex} aria-pressed={colour===i} onClick={()=>setColour(i)}><i style={{background:v.hex}}/>{v.label}</button>)}</div>
+      {ready && <><h2>Details</h2><div className={css.bar}>{style.details.map(d=>
+        <button key={d.label} onClick={()=>ref.current?.inspect(d)}>{d.label}</button>)}</div></>}
+      {error && <p role="alert">{error}</p>}
+      <p className={css.status}>Development sample / Preview only</p>
+    </section>
+  </main>;
+}

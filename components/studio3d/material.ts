@@ -12,7 +12,7 @@ export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
   return {
     uDrape: { value: s.hang && !s.cordCollar && !s.boxTee ? (s.fabric === "nylon" ? 0.41 : s.fabric === "canvas" ? 0.91 : s.fabric === "fleece" ? 0.72 : 0.84) : 0 },
     uFabric: { value: fabric }, uTile: { value: s.tileIn }, uRelief: { value: s.relief }, uHeather: { value: 0 },
-    uDetail: { value: blank() as THREE.Texture }, uBox: { value: new THREE.Vector4(1, 0, 1, 0) }, // sewing detail map: half width, bottom, top (in), on
+    uDetail: { value: blank() as THREE.Texture }, uBox: { value: s.sample ? new THREE.Vector4(18,-4,s.fabric === "twill" ? 8 : 32,0) : new THREE.Vector4(1, 0, 1, 0) }, // sewing detail map: half width, bottom, top (in), on
     uTrimColor: { value: new THREE.Color() }, // corduroy collar
     uArt: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] }, uMask: { value: Array.from({ length: MAX_ART }, blank) as THREE.Texture[] },
     uRect: { value: Array.from({ length: MAX_ART }, () => new THREE.Vector4(0, 0, 1, 1)) }, // centre u, top v, width, height (in)
@@ -569,6 +569,33 @@ const FRAG_COLOR = /* glsl */ `
       gRough = .74;
     }
   #endif
+  #ifdef PREVIEW_NEW
+    float panel = floor(vData.g*255.+.5);
+    float rib = float(panel==12.);
+    float ribFreq = vPrint.x*9.;
+    float ribs = cos(ribFreq*6.2831853)*(1.-smoothstep(.37,.75,fwidth(ribFreq)));
+    float press = exp(-120.*(vPrint.y-.165)*(vPrint.y-.165));
+    float dark = smoothstep(.08,.62,diffuseColor.g);
+    base *= 1.+fleck*.35+slub*.094+rib*(.24*ribs-.21-.24*press);
+    gHeight += .006*slub+.007*fleck+.007*rib*ribs;
+    if(panel==72.){
+        vec2 d=abs(fract((vPrint+.11*slub)/2.49)-.5);
+        vec2 plaid = smoothstep(.215,.23,d)+.29*smoothstep(.383,.39,d)-.26*smoothstep(.415,.42,d);
+        base*=.047+.08*plaid.x+.08*plaid.y+.21*plaid.x*plaid.y;
+    }
+    if(panel==52.)base*=.76+.41*dark;
+    if(panel==88.)base*=.48;
+    #ifdef TWILL_CAP
+      float edge = length(vec2(vObj.x/3.84,(vObj.z-3.5)/3.45));
+      float seamRow = (edge-.59)*22.;
+      float visor = smoothstep(3.86,4.14,vObj.z)*smoothstep(.48,.72,edge);
+      float visorStitch = visor*exp(-90.*pow(abs(fract(seamRow)-.5),2.))*(1.-smoothstep(.25,.6,fwidth(seamRow)));
+      base *= 1.-.27*visorStitch;
+      gHeight-=.009*visorStitch;
+    #endif
+    if(panel==35.||panel==44.)base*=1.+.14*sin(137.*vPrint.y);
+    gHeight+=.009*slub+.008*fleck;
+  #endif
   #ifdef TWILL_CAP
     // Follow the six curved gores of the existing crown. These are the
     // ellipse, seam offsets and stitch pitch used in studio3d/proc.py.
@@ -576,7 +603,15 @@ const FRAG_COLOR = /* glsl */ `
     ringPos.y /= 1. + .03 * clamp((vObj.y - .6) / 4.05,0.,1.) * max(0.,normalize(ringPos + .00001).y);
     float theta = atan(ringPos.x, ringPos.y + 1e-6);
     float radius = length(ringPos) * 3.585;
-    float arc = abs(fract(theta * .95493 + .5) - .5) * 1.047198 * radius;
+    // The five-panel pattern has no centre-front seam.
+    #ifdef PREVIEW_NEW
+      ringPos = vObj.xz / vec2(3.57,3.88);
+      theta = atan(ringPos.x, ringPos.y + 1e-6);
+      float across = (fract(theta * .795775) - .5) * 1.256637 * radius;
+    #else
+      float across = (fract(theta * .95493 + .5) - .5) * 1.047198 * radius;
+    #endif
+    float arc = abs(across);
     float crown = (1. - smoothstep(1.,1.03,length(ringPos))) * smoothstep(.36,.83,radius);
     float gap = abs(arc - .10);
     float stitchDist = abs(fract((vObj.y + .35 * max(0.,3.5-radius)) / .11) - .5);
@@ -591,7 +626,6 @@ const FRAG_COLOR = /* glsl */ `
     base *= 1. + crown * (detail*(.24*stitch - .20*seam) + .11*wrinkle);
     // The weave turns with each crown panel. A planar stripe projected
     // across the dome makes concentric rings at oblique viewing angles.
-    float across = (fract(theta * .95493 + .5) - .5) * 1.047198 * radius;
     float twill = (across * .82 + vObj.y * .57 + wrinkle * .016) * 23.;
     float bill = dot(vObj.xz,vec2(.82,.57)) * 23.;
     float grain = sin(6.2831853*twill) * (1.-smoothstep(.25,.54,fwidth(twill))) * crown
@@ -793,14 +827,15 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
   const m = new THREE.MeshPhysicalMaterial({ color: "#cccccc", roughness: s.roughness, metalness: 0, side: THREE.DoubleSide, sheen: s.sheen, sheenRoughness: 0.55, specularIntensity: s.fabric === "nylon" ? 0.7 : 0.35 });
   m.defines ??= {};
   if (s.cordCollar) m.defines.WORK_JACKET = 1;
-  else if (s.fabric === "canvas") m.defines.CANVAS_BAG = 1;
+  else if (s.fabric === "canvas" && !s.sample) m.defines.CANVAS_BAG = 1;
   if (s.boxTee) m.defines.BOX_TEE = 1;
   if (s.fabric === "jersey") m.defines.JERSEY = 1;
   if (s.model.includes("vintage-cut-tee")) m.defines.VINTAGE_CUT = 1;
   if (s.fabric === "wool") m.defines.RIB_KNIT = 1;
   if (s.fabric === "nylon") m.defines.TRACK_JACKET = 1;
+  if (s.sample) m.defines.PREVIEW_NEW = 1;
   if (s.fabric === "twill") m.defines.TWILL_CAP = 1;
-  if (s.fabric === "fleece") m.defines.BRUSHED_FLEECE = 1;
+  if (s.fabric === "fleece" && !s.sample) m.defines.BRUSHED_FLEECE = 1;
   m.userData.cloth = uniforms;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, uniforms);

@@ -73,6 +73,7 @@ export type Studio3DStyle = {
   sheen: number; // soft fibre glow at grazing angles
   backdropShadow?: boolean; // hanging against a studio sweep
   hang?: boolean; // garments float, accessories stand on the floor
+  sample?: boolean; // Development preview only
   boxTee?: boolean; // Developed jersey panels with sewn edge coordinates
   cordCollar?: boolean; // second fabric (the work jacket's corduroy collar)
   detail?: { url: string; halfW: number; bottom: number; top: number }; // sewing detail map and the inches it covers

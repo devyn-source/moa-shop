@@ -1,6 +1,6 @@
 import { DecorationDemo } from "@/components/hx/DecorationDemo";
 import { HeroStage } from "@/components/hx/HeroStage";
-import { styleCard } from "@/lib/style-cards";
+import { collectionCards, styleCard } from "@/lib/style-cards";
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
@@ -55,7 +55,7 @@ export default async function LandingPage() {
       <ScrollReveal />
       <StickyCta fromLabel={`${moq} piece minimum`} />
 
-      <HeroStage styles={styles.map((p) => styleCard(p, thumbs[p.slug]))} first="work-jacket">
+      <HeroStage styles={collectionCards(styles, thumbs)} first="work-jacket">
         <p className="hs-lede">Custom merch in smaller runs, cut and sewn to our own patterns.</p>
         <p className="hs-sub">{moq} piece minimum. Choose a colour and turn the garment to see both sides.</p>
         <Link className="hx-btn" href="#styles">See all styles</Link>

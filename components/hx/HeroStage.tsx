@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { developments, previewConfig } from "@/lib/development-styles";
 import { studioStyle } from "@/lib/studio3d";
 import type { StyleCard } from "@/lib/style-cards";
 
@@ -21,7 +22,7 @@ export function HeroStage({ styles, first, children }: { styles: StyleCard[]; fi
     const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting)); if (box.current) io.observe(box.current);
     return () => { clearTimeout(t); io.disconnect(); };
   }, []);
-  const config = studioStyle(style.slug), c = style.colours[colour] ?? style.colours[0];
+  const config = style.preview ? previewConfig(developments.find(d=>d.slug===style.slug)!) : studioStyle(style.slug), c = style.colours[colour] ?? style.colours[0];
   const [chosen, setChosen] = useState(false);
   const poster = c?.front ?? style.front;
   const pick = (s: StyleCard) => { if (s.slug === slug) return; setReady(false); setFailed(false); setSlug(s.slug); setChosen(false); setColour(s.lead); };
@@ -47,7 +48,7 @@ export function HeroStage({ styles, first, children }: { styles: StyleCard[]; fi
         <ul className="hs-styles" aria-label="Styles">
           {styles.map((s) => <li key={s.slug}><button type="button" aria-pressed={s.slug === slug} onClick={() => pick(s)}>{s.name}</button></li>)}
         </ul>
-        <Link className="hs-design" prefetch={false} href={chosen ? c.href : `/p/${style.slug}`}>Design this style</Link>
+        <Link className="hs-design" prefetch={false} href={chosen || style.preview ? c.href : `/p/${style.slug}`}>{style.preview ? "View in 3D" : "Design this style"}</Link>
       </div>
     </section>
   );

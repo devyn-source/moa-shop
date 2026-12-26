@@ -1,3 +1,4 @@
+import { developments, previewCard } from "./development-styles";
 import plateIndex from "@/lib/plates.generated.json";
 import type { PlateManifest } from "@/lib/plates";
 import { calculateOrderPrice } from "@/lib/pricing";
@@ -5,9 +6,16 @@ import type { CatalogProduct } from "@/lib/types";
 
 type Sides = { front?: string; back?: string };
 export type StyleCard = Sides & {
-  slug: string; name: string; from: number; moq: number; lead: number;
+  slug: string; name: string; lead: number;
   colours: (Sides & { label: string; hex: string; href: string })[];
-};
+} & ({preview?: false; from: number; moq: number} | {preview: true});
+
+export function collectionCards(products: CatalogProduct[], thumbs: Record<string,string>): StyleCard[] {
+  const review = process.env.EXPRESS_SANDBOX === "1";
+  const cards: StyleCard[] = products.filter(p=>!review || p.slug !== "dad-hat").map(p=>styleCard(p,thumbs[p.slug]));
+  if (review) cards.splice(Math.min(3,cards.length),0,...developments.map(previewCard));
+  return cards;
+}
 const index = plateIndex as Record<string, PlateManifest>;
 
 // Match a fresh design on the product page. Use its default fabric, one
@@ -18,7 +26,7 @@ export function entryPrice(p: CatalogProduct) {
   return price.perUnitUsd + price.decorationAdderUsd;
 }
 
-export function styleCard(p: CatalogProduct, thumb?: string): StyleCard {
+export function styleCard(p: CatalogProduct, thumb?: string): StyleCard & {preview?: false} {
   const m = index[p.slug];
   const file = (f?: string) => f ? `/plates/${p.slug}/${f}` : undefined;
   return {

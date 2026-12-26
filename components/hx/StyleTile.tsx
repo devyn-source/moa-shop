@@ -13,7 +13,7 @@ export function StyleTile({ card, order }: { card: StyleCard; order: number }) {
   const [reverse, turn] = useState(false);
   const colour = card.colours[picked ?? card.lead];
   const front = colour?.front ?? card.front, back = colour?.back ?? card.back;
-  const href = picked === undefined ? `/p/${card.slug}` : colour.href;
+  const href = picked === undefined && !card.preview ? `/p/${card.slug}` : colour.href;
   return (
     <article className="hx-tile" data-style={card.slug} aria-label={card.name} data-reveal style={{ "--lp-i": order % 3 } as CSSProperties}>
       <Link className="tile-link" href={href} prefetch={false}>
@@ -22,7 +22,7 @@ export function StyleTile({ card, order }: { card: StyleCard; order: number }) {
           {back && <Image className="is-back" src={back} alt="" width={800} height={1000} sizes={sizes} />}
         </span>
         <span className="hx-tile-name">{card.name}</span>
-        <span className="hx-tile-meta">From {currency(card.from)} each at {card.moq} pieces</span>
+        <span className="hx-tile-meta">{card.preview ? "3D preview" : <>From {currency(card.from)} each at {card.moq} pieces</>}</span>
       </Link>
       <div className="tile-options">
         <span className="hx-tile-meta" aria-live="polite">{colour?.label}</span>

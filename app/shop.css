@@ -100,6 +100,9 @@
 .hx-tile-img img { position: absolute; inset: 0; transition: transform 600ms var(--ease), opacity 300ms ease; }
 /* Match the visible height of the Heavyweight Tee in this grid.
    The bag includes handles. Leave the proof and product cameras alone. */
+.hx-tile[data-style="five-panel-snapback"] .hx-tile-img { scale: .69; }
+.hx-tile[data-style="hooded-petrol-jacket"] .hx-tile-img,
+.hx-tile[data-style="quarter-zip"] .hx-tile-img { scale: .77; }
 .hx-tile[data-style="standard-tote"] .hx-tile-img { scale: .668; }
 .hx-tile[data-style="vintage-cut-tee"] .hx-tile-img { scale: .82; }
 .hx-tile-img .is-back, .hx-tile-img.show-back .is-front { opacity: 0; }
