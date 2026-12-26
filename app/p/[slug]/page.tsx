@@ -18,9 +18,22 @@ import { PR_BOX_PROMO, isPromoWithinWindow } from "@/lib/promo";
 import { getKit } from "@/lib/use-cases";
 import { isVisible, launchMode } from "@/lib/launch";
 
+// Keep development fit copy on the sandbox PDP until the new pattern
+// is approved. The original product remains the source for order data.
+async function getDisplayProduct(slug: string) {
+  const product = await getProductBySlug(slug);
+  if (!product || product.slug !== "vintage-cut-tee" || process.env.EXPRESS_SANDBOX !== "1") return product;
+  return {
+    ...product,
+    headline: "A straight body, relaxed sleeves and the same ribbed crew neck as our Heavyweight Tee.",
+    fitNotes: "Straight cut, sloped shoulders and a one-inch rib collar",
+    description: "A straight-cut tee with a one-inch rib crew neck and single-needle hems.",
+  };
+}
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug);
+  const product = await getDisplayProduct(slug);
   if (!product) return { title: "MOA Shop" };
   const cheapest = product.priceTiers[product.priceTiers.length - 1] ?? product.priceTiers[0];
   const title = `${product.displayName} · MOA Shop`;
@@ -55,7 +68,7 @@ export default async function ProductPage({
 }) {
   const { slug } = await params;
   const { preview, kit, plates, edit, colour } = await searchParams;
-  const product = await getProductBySlug(slug);
+  const product = await getDisplayProduct(slug);
 
   // Unpublished SKUs (e.g. the internal test SKU) render only with a valid
   // preview token, so they stay out of the public catalog but are reachable

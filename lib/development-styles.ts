@@ -13,7 +13,7 @@ const navy: [string,string] = ["Navy","#263556"];
 const forest: [string,string] = ["Forest","#264E36"];
 export const developments: DevelopmentStyle[] = [
   {slug:"five-panel-snapback",code:"CAP101",name:"Five Panel Snapback",fabric:"twill",
-   description:"Cotton twill with a single front panel, a flat peak and an adjustable snap closure.",
+   description:"Cotton twill with a single front panel, a gently curved peak and an adjustable snap closure.",
    fit:"One size",colours:[black,["Bone","#D6D1C0"],navy,forest],
    details:[detail("Crown",[0,2.3,3.2],24,10,6),detail("Peak",[0,0,5],-15,34,7),detail("Closure",[0,.48,-3.46],168,4,5)]},
   {slug:"hooded-petrol-jacket",code:"HJK101",name:"Hooded Canvas Jacket",fabric:"canvas",
