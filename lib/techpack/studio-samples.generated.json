@@ -64,28 +64,28 @@
   ],
   "files": {
    "#D6D1C0": {
-    "front": "sample-front-9b2e288793.webp",
-    "back": "sample-back-d03a3f8521.webp"
+    "front": "sample-front-15213c2370.webp",
+    "back": "sample-back-50b23d7db3.webp"
    },
    "#2D2C2F": {
-    "front": "sample-front-30697a268a.webp",
-    "back": "sample-back-f0885fb2b6.webp"
+    "front": "sample-front-7f00b2f657.webp",
+    "back": "sample-back-0930f5637d.webp"
    },
    "#C5C6C7": {
-    "front": "sample-front-e36300f17b.webp",
-    "back": "sample-back-047eff7ccc.webp"
+    "front": "sample-front-db3e9c8522.webp",
+    "back": "sample-back-3d68eb43cd.webp"
    },
    "#263556": {
-    "front": "sample-front-eb9e8ba499.webp",
-    "back": "sample-back-159074904d.webp"
+    "front": "sample-front-5124bf94b7.webp",
+    "back": "sample-back-6a2b17a48a.webp"
    },
    "#264E36": {
-    "front": "sample-front-0023b62970.webp",
-    "back": "sample-back-e9b063665c.webp"
+    "front": "sample-front-dc66a51cae.webp",
+    "back": "sample-back-1b705933bf.webp"
    },
    "#70393F": {
-    "front": "sample-front-2a15b85ded.webp",
-    "back": "sample-back-8aa45eb5b0.webp"
+    "front": "sample-front-ab94fe31ea.webp",
+    "back": "sample-back-665db44a34.webp"
    }
   }
  },
@@ -138,8 +138,8 @@
     "label": "Front centre",
     "view": "front",
     "zoneId": "panel-lower",
-    "widthIn": 10,
-    "belowHpsIn": 3,
+    "widthIn": 5.875,
+    "belowHpsIn": 5.5,
     "fromCfIn": 0
    },
    {
@@ -147,23 +147,23 @@
     "label": "Back centre",
     "view": "back",
     "zoneId": "panel-center-back",
-    "widthIn": 10,
-    "belowHpsIn": 3,
+    "widthIn": 5.875,
+    "belowHpsIn": 5.5,
     "fromCfIn": 0
    }
   ],
   "files": {
    "#CBC3B4": {
-    "front": "sample-front-6b76ba4d10.webp",
-    "back": "sample-back-4f7d759cbb.webp"
+    "front": "sample-front-fb3914add6.webp",
+    "back": "sample-back-7a54c11c9d.webp"
    },
    "#776A5F": {
-    "front": "sample-front-77ddf9743e.webp",
-    "back": "sample-back-ee61ffc50b.webp"
+    "front": "sample-front-08a046710c.webp",
+    "back": "sample-back-3891695d00.webp"
    },
    "#2D2C2F": {
-    "front": "sample-front-930f5f703f.webp",
-    "back": "sample-back-4fe5e30c3a.webp"
+    "front": "sample-front-2a5dcf4a83.webp",
+    "back": "sample-back-bac41f7652.webp"
    }
   }
  },

@@ -26,7 +26,7 @@ export function placementAspect(q: PlatePlacement, fallback: number) {
 // These are mesh coordinates, not new factory specifications. The calibrated
 // cap brim is at v=4.2 in studio3d/prep.py. The tote dimensions follow the
 // handle and pocket geometry in studio3d/proc.py and its seam map in detail.py.
-const TOTE = { body: 16.5, strapCentre: 4.05, strapHalfWidth: .66, pocketTop: 12.3, pocketStitch: 11.5, base: 2.52 };
+const TOTE = { body: 16.5, strapCentre: 4.30, strapHalfWidth: .92, pocketTop: 12.32, pocketStitch: 11.91, base: 2.75 };
 const CAP_BRIM = 4.2;
 
 // Outward-rounded print UV bounds of the work jacket hardware and welts.
@@ -69,14 +69,15 @@ export function trackJacketConflict(view: PlateView, x: number, top: number, wid
 
 export function checkPrintBounds(slug: string, view: PlateView, grid: Coverage, clearance: number,
   x: number, top: number, width: number, height: number): PrintCheck {
-  if (slug === "heavyweight-tee") {
+  const vintage = slug === "vintage-cut-tee";
+  if (slug === "heavyweight-tee" || vintage) {
     // The capture includes the collar and the outstretched sleeves.
     // These bounds follow the printable body panels in box-tee.py.
-    if (Math.abs(x) + width / 2 + clearance > 9.875)
+    if (Math.abs(x) + width / 2 + clearance > (vintage ? 9.4 : 9.875))
       return { ok: false, reason: "Move the artwork away from the armhole or side seam." };
-    if (top < (view === "front" ? 4.5 : 1.75) + clearance && Math.abs(x) - width / 2 < 4.125 + clearance)
+    if (top < (view === "front" ? (vintage ? 4.125 : 4.5) : 1.75) + clearance && Math.abs(x) - width / 2 < 4.125 + clearance)
       return { ok: false, reason: "Move the artwork clear of the collar." };
-    if (top + height + clearance > 28)
+    if (top + height + clearance > (vintage ? 26 : 28))
       return { ok: false, reason: "Keep the artwork above the hem." };
   }
   if (slug === "track-jacket") {
@@ -106,7 +107,9 @@ export function checkPrintBounds(slug: string, view: PlateView, grid: Coverage, 
     const reach = Math.abs(x) + width / 2;
     if (reach > TOTE.strapCentre - TOTE.strapHalfWidth - clearance && Math.abs(x) - width / 2 < TOTE.strapCentre + TOTE.strapHalfWidth + clearance)
       return { ok: false, reason: "Move the artwork clear of the handles." };
-    if (view === "front" && reach <= TOTE.strapCentre && top < TOTE.body - TOTE.pocketStitch + clearance && top + height > TOTE.body - TOTE.pocketTop - clearance)
+    if (top < 1.2 + clearance || reach > 7.5 - clearance)
+      return { ok: false, reason: "Move the artwork away from the top or side seam." };
+    if (reach <= TOTE.strapCentre && top < TOTE.body - TOTE.pocketStitch + clearance && top + height > TOTE.body - TOTE.pocketTop - clearance)
       return { ok: false, reason: "Move the artwork clear of the pocket opening." };
     if (top + height > TOTE.body - TOTE.base - clearance)
       return { ok: false, reason: "Keep the artwork above the base seam." };
@@ -125,7 +128,7 @@ export function checkStudioPlacement(slug: string, areas: StudioAreas, clearance
     Math.round(width / aspect * 1000) / 1000);
   const result = check(q.widthIn, q.belowHpsIn);
   if (!result.ok && Number.isFinite(q.widthIn) && q.widthIn <= 14) {
-    const pocket = slug === "standard-tote" && view === "front" && Math.abs(x) < TOTE.strapCentre - TOTE.strapHalfWidth;
+    const pocket = slug === "standard-tote" && Math.abs(x) < TOTE.strapCentre - TOTE.strapHalfWidth;
     const chestZip = slug === "work-jacket" && view === "front" && x > 0 &&
       q.belowHpsIn + q.widthIn / aspect > CHEST_ZIP.top - clearance;
     const seam = chestZip ? CHEST_ZIP.bottom : TOTE.body - TOTE.pocketStitch;

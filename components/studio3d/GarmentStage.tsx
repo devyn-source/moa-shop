@@ -38,7 +38,7 @@ export type GarmentStageProps = {
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
 const clothTextures = (s: Studio3DStyle) => s.detail ? [fabricUrl(s), s.detail.url] : [fabricUrl(s)];
-const fieldOfView = (style: Studio3DStyle) => style.fabric === "nylon" || style.boxTee ? 10 : style.cordCollar ? 14 : 22;
+const fieldOfView = (style: Studio3DStyle) => style.fabric === "nylon" || style.boxTee || (style.fabric === "canvas" && !style.cordCollar) ? 10 : style.cordCollar ? 14 : 22;
 const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const round8 = (n: number) => Math.round(n * 8) / 8;
 
@@ -228,7 +228,7 @@ function Rig({ config, box, view, controls, onFacing, zoomRef, spin, expanded, o
   const rig = useRef<THREE.Group>(null);
   const { centre, dist } = useMemo(() => {
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((fieldOfView(config) * Math.PI) / 360), aspect = size.width / Math.max(1, size.height);
-    const m = config.hang ? 1.16 : 1.3;
+    const m = config.hang ? 1.16 : config.fabric === "canvas" ? 1.19 : 1.3;
     const pol = ((config.polar ?? 87) * Math.PI) / 180, tall = s.y * Math.sin(pol) + s.z * Math.cos(pol); // height as the camera sees it, looking down
     return { centre: c, dist: Math.max((tall * m) / 2 / t, (Math.max(s.x, s.z * 0.9) * m) / 2 / (t * aspect)) + s.z / 2 };
   }, [box, size.width, size.height, config]);
@@ -469,7 +469,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
       u.uMeta.value.forEach((m,i) => { m.z = selected[i]; }); u.uGuide.value = guide;
       mesh.material.color.copy(colour); gl.setDrawingBufferSize(size.x, size.y, ratio); invalidate();
     }
-    const quality = placements.length || config.boxTee || config.fabric === "nylon" ? .95 : config.cordCollar ? .91 : .87;
+    const quality = placements.length || config.boxTee || config.fabric === "nylon" || (config.fabric === "canvas" && !config.cordCollar) ? .95 : config.cordCollar ? .91 : .87;
     return new Promise<Blob>((ok, no) => out.toBlob((b) => b ? ok(b) : no(new Error("Could not render this view.")), view ? "image/webp" : "image/png", quality));
   }, [gl, scene, camera, invalidate, config, hex, placements, artworkFrame]);
 

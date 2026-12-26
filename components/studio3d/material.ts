@@ -167,6 +167,12 @@ const FRAG_COLOR = /* glsl */ `
     // Map in inches before filtering so highlights move with the shell.
     vec2 bias = vec2(.23*cut.z+.07*cut.y,-.05*cut.x);
     plane += bias*smoothstep(8.,11.,abs(cut.x));
+  #elif defined(CANVAS_BAG)
+    // Webbing grain is continuous around the two folds of each handle.
+    float bagPart = floor(vData.g*255.+.5);
+    float tape = float(bagPart==64.);
+    plane = mix(plane, vPrint*vec2(.61,.58), tape);
+    bw = mix(bw,vec3(0.,0.,1.),tape);
   #elif defined(BOX_TEE)
     // Each sleeve is cut with its grain along the arm. Use distances
     // around the sleeve and up from the cuff, including the underside.
@@ -596,24 +602,40 @@ const FRAG_COLOR = /* glsl */ `
     gRough = clamp(gRough-.079*abs(grain)-.05*pull,.67,.99);
   #endif
   #ifdef CANVAS_BAG
-    float x = abs(vObj.x), y = vObj.y;
-    float strap = abs(x-4.05);
-    float sideLight = smoothstep(.25,.8,abs(vObjN.z));
-    float piping = (1.-smoothstep(.6,.68,strap))*smoothstep(2.26,2.55,y)*(1.-smoothstep(16.42,16.5,y));
-    float stitch = exp(-1500.*(strap-.542)*(strap-.542)) * piping;
-    float phase = y/.14;
-    float thread = stitch*(1.-smoothstep(.25,.48,abs(fract(phase)-.5)))*(1.-smoothstep(.32,.8,fwidth(phase)));
-    float tug = vnoise(vec3(x*2.9,y*.82,vObj.z)*1.1)-.5;
-    float pucker = tug*exp(-6.*(strap-.73)*(strap-.73))*smoothstep(2.,3.,y);
-    float ripples = vnoise(vec3(.82*x+.31*y,y*1.7,vObj.z)+tug*.45)-.5;
-    float foot = exp(-.36*(y-3.)*(y-3.));
-    gHeight += .075*pucker+.118*ripples*foot+sideLight*(.015*thread-.012*stitch);
-    // The doubled handle catches the key along both turned edges.
-    float bound = exp(-210.*(strap-.61)*(strap-.61))*sideLight*smoothstep(2.1,2.5,y);
-    float ends = max(0.,cloth.b-.53);
-    gHeight += .012*bound+.0042*fleck;
-    base *= 1.+.26*thread-.27*stitch+.12*pucker+.077*ripples*foot
-      + .16*bound + .43*fleck + 2.41*ends*ends;
+    float band = float(bagPart==16.);
+    float rimPanel = float(bagPart==32.);
+    float slip = float(bagPart==48.);
+    float face = float(bagPart==0.);
+    // Fold and lockstitch distances in each piece's own coordinates.
+    float across = abs(vPrint.x);
+    float pocket = vPrint.y-4.18+.048*sin(.89*vObj.x+.57*sign(vObj.z))-.027*cos(.55*vObj.x);
+    float edge = min(abs(vPrint.y-.12),abs(vPrint.y-1.016));
+    float seam = band*abs(vPrint.y-.138)+rimPanel*edge+slip*abs(pocket-.345);
+    float track = 1.-smoothstep(15.03,15.14,vObj.y);
+    float bar = min(abs(vObj.y-14.93),abs(vObj.y-12.77));
+    seam += tape*mix(9.,min(abs(across-.79),bar),track)+(1.-band-rimPanel-slip-tape)*9.;
+    float phase = mix(vPrint.x,vPrint.y,tape*step(abs(across-.79),bar))*8.7+.034*yarn;
+    float detail = 1.-smoothstep(.35,.89,fwidth(phase));
+    float row = exp(-860.*seam*seam);
+    float thread = exp(-2600.*seam*seam)*(1.-smoothstep(.23,.5,abs(fract(phase)-.5)))*detail;
+    float lip = exp(-300.*(across-.87)*(across-.87))*tape;
+    float pinch = exp(-7.*(abs(vObj.x)-5.27)*(abs(vObj.x)-5.27))*face;
+    float striation = vPrint.x*19.5;
+    float weave = cos(6.283185*striation)*(1.-smoothstep(.3,.64,fwidth(striation)));
+    float pick = sin(vPrint.y*113.1)*(1.-smoothstep(.3,.64,fwidth(vPrint.y*18.)));
+    float warp = tape*(weave*.12+pick*.064+weave*pick*.18);
+    float crease = vnoise(vec3(vObj.x*1.8,vObj.y*1.28,vObj.z)+slub*.3)-.5;
+    float slack = .14*band+.065*(rimPanel+pinch);
+    gHeight += .019*thread-.012*row+.012*lip+.005*warp+.0036*fleck+slack*crease*.37;
+    gWeave *= .86+tape*.12;
+    float natural = smoothstep(.29,.49,diffuseColor.g);
+    base = mix(base,dyed,natural*.43);
+    base *= 1.+.29*thread-.212*row+.071*lip+warp+.24*fleck+slack*crease-.077*tape;
+    base *= mix(vec3(1.),vec3(1.79,1.76,1.68),natural);
+    // Reduced bounce on the inside of the open bag.
+    float lining = 1.-smoothstep(-.64,-.06,dot(normalize(vNormal),normalize(vViewPosition)));
+    base *= 1.-.54*lining*(face+rimPanel+band+slip);
+    gRough = min(.99,gRough+.04*tape);
   #endif
   #ifdef JERSEY
     float ax = abs(vObj.x);
@@ -622,32 +644,40 @@ const FRAG_COLOR = /* glsl */ `
     float stress = exp(-.39*(vObj.y-1.6)*(vObj.y-1.6))
       + exp(-.142*(ax-9.)*(ax-9.))*smoothstep(15.,20.,vObj.y);
     gHeight += .008*slub + .011*crease + stress*(.035*crimp+.028*crease);
-    float hemTurn = clamp(length(sew.xy)*2.8,0.,1.)*sewOn;
-    #ifdef VINTAGE_CUT
-      // Broken-in jersey shows lighter yarn on the turned edges.
-      float wear = .059*slub+.17*hemTurn+.075*crimp*stress;
-      base *= 1.+wear+.60*fleck;
-      base += .0046*darkDye*hemTurn;
-      gHeight += .006*fleck+.013*stress*slub;
-    #elif defined(BOX_TEE)
+    #ifdef BOX_TEE
       float collar = float(teePart==64.);
       float bodyPanel = float(teePart==0.);
       float turned = bodyPanel + float(teePart==32.);
       float edge = mix(vPrint.y,vObj.y,bodyPanel)+.009*crimp;
       float close = 1.-smoothstep(.025,.072,footprint);
-      // Two parallel runs of thread indent the folded jersey. Follow
-      // the pattern pieces around both the front and back of the arm.
-      float lane = abs(edge-.91)-.048;
+      #ifdef VINTAGE_CUT
+        // One needle at the sleeve and body hems. Slubs follow the courses
+        // of each cut piece and stop at the rib and inside neck tape.
+        float fold = .70;
+        float lane = edge-fold;
+        float nap = vnoise(vec3(pattern.x*1.04,pattern.y*13.,.3))-.5;
+        float ends = vnoise(vec3(pattern.x*.68,pattern.y*29.,2.6))-.5;
+        float spun = nap*.22+ends*.28*(1.-smoothstep(.018,.046,footprint));
+        float wear = exp(-5.*edge*edge)+.5*stress;
+        base *= 1.+turned*(spun+.11*wear+.08*fleck);
+        base += turned*.003*darkDye*(.7+wear+spun);
+        gHeight += turned*(spun*.028+.009*stress*slub);
+        float tapeY = 25.01;
+      #else
+        float fold = .91;
+        float lane = abs(edge-fold)-.048;
+        float tapeY = 27.26;
+      #endif
       float indent = exp(-890.*lane*lane)*turned;
       float run = abs(fract((vPrint.x+.006*yarn)*10.)-.5);
       float thread = exp(-2850.*lane*lane)*(1.-smoothstep(.3,.49,run))*turned;
-      float ridge = exp(-118.*(edge-.81)*(edge-.81))*turned;
-      float tuck = exp(-41.*(edge-.92)*(edge-.92))*turned;
+      float ridge = exp(-118.*(edge-fold+.10)*(edge-fold+.10))*turned;
+      float tuck = exp(-41.*(edge-fold-.01)*(edge-fold-.01))*turned;
       float ribs = vPrint.x*9.5+.042*crimp;
       float ribWave = cos(6.2831853*ribs)*(1.-smoothstep(.28,.64,fwidth(ribs)));
       float ribKnit = (ribWave-.23*(2.*ribWave*ribWave-1.))*collar;
       float seam = exp(-389.*vPrint.y*vPrint.y)*collar;
-      float tape = (27.26+.027*vObj.x*vObj.x-vObj.y);
+      float tape = (tapeY+.027*vObj.x*vObj.x-vObj.y);
       float tapeEdge = exp(-640.*(tape-.428)*(tape-.428))*bodyPanel*
           smoothstep(.1,1.,-vObj.z)*(1.-smoothstep(3.2,4.,ax));
       float groove = exp(-84.*(vPrint.y-.15)*(vPrint.y-.15))*collar;
@@ -744,7 +774,7 @@ const studioLighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
     #else
       float openLight = clamp(1. + 3.9 * dot(vOpen, directLight.direction), .23, 1.15);
     #endif
-    #if defined(WORK_JACKET) || defined(TRACK_JACKET) || defined(BOX_TEE)
+    #if defined(WORK_JACKET) || defined(TRACK_JACKET) || defined(BOX_TEE) || defined(CANVAS_BAG)
       vec3 offset = mat3(viewMatrix) * (vObj - vec3(0., 13., 0.));
     #else
       float halfSpan = (uBox.z - uBox.y)*.5;
@@ -789,6 +819,11 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
         vec3 sewV = mat3(viewMatrix) * gSew; normal = normalize(normal - (sewV - normal * dot(sewV, normal)) * mix(.45, 1., gClothMix));
         normal = bump(-vViewPosition, normal, vec2(dFdx(gHeight), dFdy(gHeight)), faceDirection);`)
       .replace("#include <opaque_fragment>", `
+        #ifdef CANVAS_BAG
+          // A broad bounce card softens the shade on pale canvas.
+          float fill = smoothstep(.24,.49,diffuseColor.g);
+          outgoingLight = mix(outgoingLight, .70*outgoingLight+.34*diffuseColor.rgb, fill);
+        #endif
         #ifdef TRACK_JACKET
           // Broad reflected fill softens the deepest compression folds.
           // Keep black nylon black at the crest of the shoulder.

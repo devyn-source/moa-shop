@@ -53,8 +53,8 @@ const BEANIE: PlacementPreset[] = [
   { id: "cuff", label: "Cuff", view: "front", zoneId: "cuff", widthIn: 2.5, belowHpsIn: 6.75, fromCfIn: 0 },
 ];
 const TOTE: PlacementPreset[] = [
-  { id: "front-centre", label: "Front centre", view: "front", zoneId: "panel-lower", widthIn: 10, belowHpsIn: 3, fromCfIn: 0 },
-  { id: "back-centre", label: "Back centre", view: "back", zoneId: "panel-center-back", widthIn: 10, belowHpsIn: 3, fromCfIn: 0 },
+  { id: "front-centre", label: "Front centre", view: "front", zoneId: "panel-lower", widthIn: 5.875, belowHpsIn: 5.5, fromCfIn: 0 },
+  { id: "back-centre", label: "Back centre", view: "back", zoneId: "panel-center-back", widthIn: 5.875, belowHpsIn: 5.5, fromCfIn: 0 },
 ];
 
 const BY_SLUG: Record<string, PlacementPreset[]> = {

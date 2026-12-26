@@ -63,7 +63,7 @@ try {
   for (const [slug,plate] of Object.entries(plates)) {
     const product = seedProducts.find(p => p.slug === slug);
     const presets = presetsFor(slug,product.category);
-    const first = presets.find(p => p.view === "front"), second = presets.find(p => p.view === "back" && p.widthIn >= 10);
+    const first = presets.find(p => p.view === "front"), second = presets.find(p => p.view === "back" && (p.widthIn >= 10 || slug === "standard-tote"));
     const method = product.decorations.find(d => d.isAvailable).id;
     const entry = samples[slug] = {method, presets:[first,second].filter(Boolean), files:{}};
     for (const variant of product.variants) {

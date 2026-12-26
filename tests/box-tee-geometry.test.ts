@@ -7,8 +7,7 @@ import specs from "@/lib/garment-specs.generated.json";
 import manifests from "@/lib/plates.generated.json";
 import { STUDIO_3D } from "@/lib/studio3d";
 
-it("fits the exported box tee, its artwork coordinates and both proof views to the M pattern", async () => {
-  const slug = "heavyweight-tee";
+it.each(["heavyweight-tee", "vintage-cut-tee"] as const)("fits %s, artwork and proof views to the M pattern", async (slug) => {
   const style = STUDIO_3D[slug];
   expect(style.boxTee).toBe(true);
   expect(style.fabric).toBe("jersey");
@@ -43,7 +42,14 @@ it("fits the exported box tee, its artwork coordinates and both proof views to t
     expect(panel.every(q => Math.abs(q.p.y + q.v - length) < .005)).toBe(true);
     const centre = panel.filter(q => Math.abs(q.u) <= 6 && q.v > 6 && q.v < 20);
     expect(centre.length).toBeGreaterThan(1000);
-    expect(centre.every(q => Math.abs(q.p.x - (side === "front" ? q.u : -q.u)) < .1)).toBe(true);
+    // A tape travels farther over the slub jersey folds than the camera
+    // projection. Check the direction too, so a stretched print fails.
+    const maxTakeUp = slug === "vintage-cut-tee" ? .19 : .1;
+    for (const q of centre) {
+      const along = side === "front" ? q.u : -q.u;
+      const takeUp = (along - q.p.x) * Math.sign(along);
+      if (takeUp < -.005 || takeUp > maxTakeUp) throw Error("Print no longer follows the developed panel");
+    }
     const lens = manifests[slug].views[side];
     const scale = lens.w / Math.max(size.x, size.y * .8) / 1.12;
     expect(lens.pxPerIn).toBeCloseTo(scale, 4);

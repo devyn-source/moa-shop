@@ -116,14 +116,17 @@ describe("seams inside the model silhouette", () => {
     expect(check.fitWidth).toBe(2.625);
     expect(checkStudioPlacement("dad-hat", grid, .4, { ...q, widthIn: check.fitWidth! }, 1.285).ok).toBe(true);
   });
-  it("keeps tote art off the handles and front pocket opening, keeping the back independent", () => {
+  it("keeps tote art off the handles and both pocket openings", () => {
     const grid = studioAreas(printAreas["standard-tote"]);
     const art = { ...q, widthIn: 10, belowHpsIn: 3 };
     const check = checkStudioPlacement("standard-tote", grid, .4, art, 1.285);
     expect(check.reason).toMatch(/handles/);
     const resized = { ...art, widthIn: check.fitWidth! };
     expect(checkStudioPlacement("standard-tote",grid,.4,resized,1.285).reason).toMatch(/pocket/);
-    expect(checkStudioPlacement("standard-tote",grid,.4,{...resized, piece: 2},1.285).ok).toBe(true);
+    expect(checkStudioPlacement("standard-tote",grid,.4,{...resized, piece: 2},1.285).reason).toMatch(/pocket/);
+    for (const piece of [1,2]) {
+      expect(checkStudioPlacement("standard-tote",grid,.4,{...art, piece, widthIn:5.875, belowHpsIn:5.5},1.285).ok).toBe(true);
+    }
     expect(checkStudioPlacement("standard-tote",grid,.4,{...resized, belowHpsIn: check.fitBelowHpsIn!},1.285).ok).toBe(true);
   });
 });
