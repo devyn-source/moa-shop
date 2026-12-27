@@ -5,13 +5,13 @@
 // reports inches, the same numbers the photo mockup and the factory sheet use.
 import { Component, Suspense, useCallback, useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer, OrbitControls, useGLTF, useTexture } from "@react-three/drei";
+import { ContactShadows, OrbitControls, useGLTF, useTexture } from "@react-three/drei";
 import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import * as THREE from "three";
 import type { PlatePlacement, PlateView } from "@/lib/plates";
 import { fabricUrl, type Studio3DStyle, type StudioDetail } from "@/lib/studio3d";
 import { trimShade } from "@/lib/trim-shade";
-import { capBounds, capContact, capElevation, capOutline, lightSamples, toteContact } from "./sample-studio";
+import { capBounds, capContact, capElevation, capOutline, lightSamples, setFabricSheen, studioHardware, toteContact } from "./sample-studio";
 import { artTextures, garmentUniforms, makeGarmentMaterial, MAX_ART } from "./material";
 
 type MoveCamera = (factor: number, fit?: PlateView, detailView?: StudioDetail) => void;
@@ -39,7 +39,8 @@ export type GarmentStageProps = {
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
 const clothTextures = (s: Studio3DStyle) => s.detail ? [fabricUrl(s), s.detail.url] : [fabricUrl(s)];
-const fieldOfView = (style: Studio3DStyle) => style.sample ? 3 : style.fabric === "nylon" || style.boxTee || (style.fabric === "canvas" && !style.cordCollar) ? 10 : style.cordCollar ? 14 : 22;
+// A long studio lens keeps silhouettes consistent with the orthographic catalogue.
+const fieldOfView = (style: Studio3DStyle) => style.fabric === "twill" && !style.sample ? 22 : 3;
 const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const round8 = (n: number) => Math.round(n * 8) / 8;
 
@@ -67,6 +68,7 @@ function useParts(url: string): Parts {
       g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aData", new THREE.BufferAttribute(data, 4));
       // Preserve the packed, normalized angular visibility from Blender.
       if (src.attributes._bend) g.setAttribute("aBend", src.attributes._bend);
+      if (src.attributes._rib) g.setAttribute("_rib", src.attributes._rib);
       g.setIndex(src.index ? new THREE.BufferAttribute(new Uint32Array(src.index.array), 1) : null);
       if ((mesh.material as THREE.Material).name === "metal") {
         g.setAttribute("color", g.attributes.aData);
@@ -102,12 +104,11 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   const first = useRef(true);
   useEffect(() => {
     if (first.current || still()) { material.color.copy(target); first.current = false; }
-    const lum = config.sample ? target.g : 0.2126 * target.r + 0.7152 * target.g + 0.0722 * target.b;
-    material.sheenColor.copy(target).lerp(new THREE.Color("#ffffff"), 0.18).multiplyScalar(lum < 0.06 ? (config.fabric === "twill" && !config.sample ? .97 : .68) : .35);
+    setFabricSheen(material.sheenColor, target, config);
     uniforms.uHeather.value = heather ? 1 : 0;
     uniforms.uTrimColor.value.set(trimShade(hex));
     invalidate();
-  }, [target, hex, heather, material, uniforms, invalidate, config.fabric, config.sample]);
+  }, [target, hex, heather, material, uniforms, invalidate, config]);
   useFrame((_, dt) => {
     const c = material.color; if (c.equals(target)) return;
     c.lerp(target, 1 - Math.exp(-Math.min(dt, 0.05) * 11));
@@ -215,8 +216,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
     <group>
       <mesh name="studio-cloth" ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} onPointerDown={editable && placements.length ? onDown : undefined} onPointerMove={editable && placements.length ? onHover : undefined} onPointerOut={editable && placements.length ? () => { if (!drag) gl.domElement.style.cursor = ""; } : undefined} />
       {parts.metal ? <mesh geometry={parts.metal} castShadow>
-        <meshStandardMaterial color={config.sample ? (config.fabric === "canvas" ? "#d9ab6e" : "#dedddb") : config.cordCollar ? "#ceb48c" : config.fabric === "nylon" ? "#e3e1da" : "#a9a6a0"} vertexColors={!!config.sample || !!config.cordCollar || config.fabric === "nylon"}
-          metalness={config.sample ? .87 : 1} roughness={config.cordCollar ? .30 : config.fabric === "nylon" ? .25 : .34} envMapIntensity={config.cordCollar ? 1.12 : 1} side={THREE.DoubleSide} />
+        <meshStandardMaterial {...studioHardware(config)} />
       </mesh> : null}
     </group>
   );
@@ -238,28 +238,23 @@ function FloorContact({ floor, tote }: { floor:number; tote:boolean }) {
 function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expanded, onDetail }: Pick<GarmentStageProps,"expanded"|"onDetail"> & { spin?: boolean; config: Studio3DStyle; cap?: THREE.BufferGeometry; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<MoveCamera> }) {
   const { camera, size, scene, invalidate, gl } = useThree();
   const rig = useRef<THREE.Group>(null);
-  const bag = canvasTote(config);
-  const softLight = config.sample || bag;
   useLayoutEffect(() => {
-    if (softLight && rig.current) return lightSamples(gl,scene,rig.current);
-  }, [softLight, gl, scene]);
+    if (rig.current) return lightSamples(gl,scene,rig.current);
+  }, [gl, scene]);
 
   const outline = useMemo(() => cap && capOutline(cap,box.getCenter(new THREE.Vector3())), [cap,box]);
   const { centre, dist } = useMemo(() => {
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((fieldOfView(config) * Math.PI) / 360), aspect = size.width / Math.max(1, size.height);
-    if (config.sample) {
-      const bounds = outline && capBounds(outline,0,THREE.MathUtils.degToRad(90-(config.polar ?? 90)));
-      const height = Math.max(bounds?.height ?? s.y, (bounds?.width ?? s.x) / aspect);
-      return { centre:c, dist: height*1.12/(2*t) };
-    }
-    const m = config.hang ? 1.16 : config.fabric === "canvas" ? 1.19 : 1.3;
-    const pol = ((config.polar ?? 87) * Math.PI) / 180, tall = s.y * Math.sin(pol) + s.z * Math.cos(pol); // height as the camera sees it, looking down
-    return { centre: c, dist: Math.max((tall * m) / 2 / t, (Math.max(s.x, s.z * 0.9) * m) / 2 / (t * aspect)) + s.z / 2 };
+    const polar = THREE.MathUtils.degToRad(config.polar ?? 90);
+    const bounds = outline && capBounds(outline,0,Math.PI/2-polar);
+    const tall = s.y*Math.sin(polar) + s.z*Math.abs(Math.cos(polar));
+    const height = Math.max(bounds?.height ?? tall,(bounds?.width ?? s.x)/Math.max(.25,aspect));
+    return { centre:c, dist:height*1.12/(2*t) };
   }, [box, size.width, size.height, config, outline]);
   // A small logo needs the same close framing on a long sleeve and a cap.
   const nearest = Math.min(dist * .22, 2.5 / Math.tan(THREE.MathUtils.degToRad(fieldOfView(config) / 2)));
   const restAngle = (side: PlateView) => THREE.MathUtils.degToRad(
-    outline ? 90 - capElevation(side === "back" ? Math.PI : 0) : config.polar ?? 87
+    outline ? 90 - capElevation(side === "back" ? Math.PI : 0) : config.polar ?? 90
   );
   const anim = useRef<{ az: number; pol: number; d: number } | null>(null);
   const held = useRef(false);
@@ -365,11 +360,9 @@ function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expand
       controls.current?.update(); invalidate(); off.copy(camera.position).sub(focus()); sph.setFromVector3(off);
     }
     else if (spin && !held.current && !still()) { put(sph.radius, sph.phi, sph.theta - Math.min(dt, 0.05) * 0.32); controls.current?.update(); invalidate(); off.copy(camera.position).sub(focus()); sph.setFromVector3(off); }
-    scene.environmentRotation.set(0, sph.theta, 0);
-    if (rig.current) {
-      if (config.sample) rig.current.rotation.set(sph.phi-Math.PI/2, sph.theta, 0, "YXZ");
-      else rig.current.rotation.y = sph.theta;
-    }
+    // Keep the lamp group and the reflection cards locked to the same lens.
+    scene.environmentRotation.set(sph.phi - Math.PI/2, sph.theta, 0, "YXZ");
+    if (rig.current) rig.current.rotation.copy(scene.environmentRotation);
     if (outline && camera instanceof THREE.PerspectiveCamera && size.width && size.height) {
       if (shot.current) {
         camera.zoom = 1;
@@ -391,31 +384,9 @@ function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expand
     el.addEventListener("wheel", wheel, { capture: true, passive: true }); return () => el.removeEventListener("wheel", wheel, { capture: true });
   }, [gl, expanded]);
 
-  const darkShell = config.fabric === "nylon";
-  const span = box.getSize(new THREE.Vector3()).length() * 0.6;
   return (
     <>
-      {softLight ? <group ref={rig} name="studio-lights" scale-x={bag ? -1 : 1} /> : <>
-      <group position={centre}><group ref={rig} name="studio-lights">
-        <directionalLight position={[-span*1.42, span*(config.cordCollar ? .81 : .86), span*(config.cordCollar ? .49 : .73)]}
-          intensity={config.cordCollar ? 3.66 : darkShell ? 2.85 : 3.12} color="#fffaf2" />
-        <directionalLight position={[span*1.4,span*.48,-span*.54]}
-          intensity={config.cordCollar ? 2.87 : darkShell ? 2.1 : 2.12} color="#f7f8ff" />
-        {config.cordCollar && <directionalLight position={[.72*span,-.63*span,span]} intensity={.45} color="#f8f7ff" />}
-      </group></group>
-      <Environment resolution={256} frames={1} environmentIntensity={config.cordCollar ? .235 : darkShell ? .52 : .48}>
-        <color attach="background" args={["#686665"]} />
-        <Lightformer form="rect" intensity={1.65} color="#fffaf3" position={[-4, 3.5, 5]} scale={[6, 5, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={0.76} color="#ffffff" position={[5, 1, 4]} scale={[3, 6, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={2.6} color="#ffffff" position={[6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={2.0} color="#ffffff" position={[-6, 2, -4]} scale={[2, 7, 1]} target={[0, 0, 0]} />
-        {(config.cordCollar || darkShell) && <>
-          <Lightformer form="rect" intensity={6.4} color="#fffdf8" position={[-1.35, 1.2, 6]} scale={[.65, 5.4, 1]} target={[0, 0, 0]} />
-          <Lightformer form="rect" intensity={4.3} color="#f3f6ff" position={[3, -.9, 5]} scale={[.42, 6.2, 1]} target={[0, 0, 0]} />
-        </>}
-        <Lightformer form="rect" intensity={1.15} color="#ffffff" position={[0, 7, 0]} scale={[8, 8, 1]} target={[0, 0, 0]} />
-      </Environment>
-      </>}
+      <group ref={rig} name="studio-lights" />
       <OrbitControls ref={controls} enablePan={!!expanded} screenSpacePanning enableDamping dampingFactor={0.07} rotateSpeed={0.75} minDistance={nearest} maxDistance={dist * 1.15}
         minPolarAngle={Math.PI * 0.26} maxPolarAngle={Math.PI * 0.62}
         onStart={() => { shot.current = null; anim.current = null; held.current = true; }}
@@ -468,7 +439,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
     if (!box || !rig || !u ||
         placements.some((p,i) => u.uMeta.value[i].x !== p.piece)) throw Error("Wait for the 3D preview.");
     const ratio = gl.getPixelRatio(), size = gl.getSize(new THREE.Vector2());
-    const old = rig.rotation.y, env = scene.environmentRotation.y;
+    const old = rig.quaternion.clone(), env = scene.environmentRotation.clone();
     const selected = u.uMeta.value.map(m => m.z), guide = u.uGuide.value, colour = mesh.material.color.clone();
     const out = document.createElement("canvas");
     const scale = Math.min(2.5, 3200 / Math.max(size.x, size.y));
@@ -491,7 +462,8 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
         lens = new THREE.OrthographicCamera(-height*.4, height*.4, height*.5, -height*.5, .1, 300);
         lens.position.setFromSphericalCoords(90, polar, az).add(mid);
         lens.lookAt(mid);
-        rig.rotation.y = scene.environmentRotation.y = az;
+        rig.quaternion.copy(lens.quaternion);
+        scene.environmentRotation.copy(lens.rotation);
       } else {
         const g = x.createRadialGradient(out.width / 2, out.height * .35, 0, out.width / 2, out.height * .35, out.height * .8);
         g.addColorStop(0, "#f8f5ee"); g.addColorStop(.6, "#ece6dc"); g.addColorStop(1, "#e2dad0");
@@ -510,11 +482,11 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
       x.drawImage(gl.domElement, 0, 0);
       if (gl.getContext().isContextLost()) throw Error("Reload the 3D preview.");
     } finally {
-      rig.rotation.y = old; scene.environmentRotation.y = env;
+      rig.quaternion.copy(old); scene.environmentRotation.copy(env);
       u.uMeta.value.forEach((m,i) => { m.z = selected[i]; }); u.uGuide.value = guide;
       mesh.material.color.copy(colour); gl.setDrawingBufferSize(size.x, size.y, ratio); invalidate();
     }
-    const quality = placements.length || config.boxTee || config.fabric === "nylon" || (config.fabric === "canvas" && !config.cordCollar) ? .95 : config.cordCollar ? .91 : .87;
+    const quality = .95;
     return new Promise<Blob>((ok, no) => out.toBlob((b) => b ? ok(b) : no(new Error("Could not render this view.")), view ? "image/webp" : "image/png", quality));
   }, [gl, scene, camera, invalidate, config, hex, placements, artworkFrame]);
 
@@ -549,7 +521,7 @@ export default function GarmentStage(props: GarmentStageProps) {
   return (
     <div className={`stage3d${props.config.backdropShadow ? " has-backdrop" : ""}${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
       <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear(clothTextures(props.config)); lost.current?.(); }}><Canvas
-        flat frameloop="demand" dpr={[1, 2]} camera={{ fov: fieldOfView(props.config), near: 1, far: props.config.sample ? 4096 : 600, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
+        flat frameloop="demand" dpr={[1, 2]} camera={{ fov: fieldOfView(props.config), near: 1, far: 4096, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });
           // The page offers a 3D retry if the device cannot compile the cloth.

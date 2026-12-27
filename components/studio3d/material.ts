@@ -23,8 +23,14 @@ export function garmentUniforms(fabric: THREE.Texture, s: Studio3DStyle) {
 
 const VERT_HEAD = /* glsl */ `
 attribute vec4 aBend;
+#ifdef RIB_KNIT
+  attribute vec2 _rib;
+#endif
 varying vec3 vOpen;
-#ifdef VINTAGE_CUT
+#ifdef RIB_KNIT
+  varying vec3 vLoop;
+#endif
+#ifdef BOX_TEE
   varying float vArmSeam;
 #endif
 attribute vec4 aData; varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
@@ -32,6 +38,11 @@ attribute vec4 aData; varying vec4 vData; varying vec2 vPrint; varying vec3 vObj
 const VERT_BODY = /* glsl */ `
 vOpen = normalMatrix * (aBend.xyz * (255./480.) - vec3(128./480.));
 vData = aData;
+#ifdef RIB_KNIT
+  // Interpolate around the circle so the pattern has no seam down the back.
+  float spin = _rib.x * 6.2831853;
+  vLoop = vec3(cos(spin), sin(spin), _rib.y * 16.);
+#endif
 #ifndef WORK_JACKET
 // A doubled hood casts deep shadows on its own lining. Favour
 // the outer hemisphere bake along the folded edge and in the hood.
@@ -48,7 +59,7 @@ float exposure = min(1., aBend.w*(255./252.));
   #endif
 #endif
 #endif
-#ifdef VINTAGE_CUT
+#ifdef BOX_TEE
   vArmSeam = aData.r - .5;
   if (abs(aData.g*255.-32.)<.5) vData.r = mix(1.,exposure,.29);
 #endif
@@ -69,7 +80,10 @@ transformed.y += freeEdge*(.05*sin(hemX*.99)+.025*sin(hemX*2.34)
 const FRAG_HEAD = /* glsl */ `
 varying vec4 vData; varying vec2 vPrint; varying vec3 vObj; varying vec3 vObjN;
 varying vec3 vOpen;
-#ifdef VINTAGE_CUT
+#ifdef RIB_KNIT
+  varying vec3 vLoop;
+#endif
+#ifdef BOX_TEE
   varying float vArmSeam;
 #endif
 uniform sampler2D uFabric, uDetail; uniform vec4 uBox; uniform vec3 uTrimColor; uniform float uDrape, uTile, uRelief, uHeather, uGuide;
@@ -230,20 +244,20 @@ const FRAG_COLOR = /* glsl */ `
     float lint = texture2D(uFabric,fibreUV,-.38).a-texture2D(uFabric,fibreUV,1.47).a;
     float fleck = (tuft*.38+lint*.66)*(1.-smoothstep(.052,.124,footprint));
     float lightDye = smoothstep(.18,.62,diffuseColor.g);
-    float dry = ((cloth.a-.5)*1.04 + (cloth.b-.5)*1.07 + fleck*.61)*(1.-lightDye*.57);
+    float dry = ((cloth.a-.5)*1.23 + (cloth.b-.5)*1.14 + fleck*.71)*(1.-lightDye*.51);
     #ifdef TRACK_JACKET
       // Fine continuous filaments have little diffuse contrast. Their
       // crossing slopes and varying gloss read mostly in reflected light.
       float resolved = 1.-smoothstep(.009,.032,footprint);
       dry = .64*dry+.24*fleck+.37*resolved*(cloth.b-.5);
-      gWeave *= .91+.19*resolved;
+      gWeave *= .99+.23*resolved;
     #endif
     #ifdef RIB_KNIT
-      dry *= .53;
+      dry *= .51;
     #endif
   #endif
   #ifdef JERSEY
-    dry *= .88;
+    dry *= 1.02;
   #endif
   float tone = 1. + dry + slub * .123 + yarn * .145 * (1. - smoothstep(.024,.105,footprint));
 
@@ -279,6 +293,9 @@ const FRAG_COLOR = /* glsl */ `
     joint = mix(joint, vPrint.y-25., 1.-smoothstep(.0,.081,reach));
     joint += 1.8*smoothstep(1.36,1.91,reach);
     sewOn *= float(part == 0. || part == 144.);
+  #endif
+  #ifdef RIB_KNIT
+    sewOn = 0.;
   #endif
   gSew = vec3(sew.xy * 2.8 * sewOn, 0.); tone *= 1. + sew.z * 1.42 * sewOn;
   #ifndef WORK_JACKET
@@ -614,8 +631,9 @@ const FRAG_COLOR = /* glsl */ `
       float placket = float(panel==56.);
       float pucker = max(wrinkles,max(placket,float(panel==64.)));
       float stress = vnoise(cut*vec3(3.95,1.57,2.6)+17.84+slub*.16)-.5;
-      base = mix(diffuseColor.rgb,base,.429);
-      base *= 1.+.048*mottled+.043*fiber+.082*fleck+.012*twill*detail;
+      base = mix(diffuseColor.rgb,base,.593);
+      base *= 1.+.056*mottled+.073*fiber+.173*fleck+.013*twill*detail;
+      gHeight += .0048*fleck+.005*mottled;
       base *= mix(vec3(1.),vec3(1.027,1.153,1.529),lightDye);
       base *= 1.-rib*.096+.081*stress*pucker;
       base *= 1.+placket*mix(.062,.224,lightDye);
@@ -641,10 +659,15 @@ const FRAG_COLOR = /* glsl */ `
         base *= 1.-.095*smallRoll;
       }
       if(panel==64.){
-        float crownD = vPrint.y+.013*slub;
+        float crownD = vPrint.y+.022*slub;
         float lineD = abs(vPrint.x-1.14+.026*slub);
         seamAt = min(lineD, min(abs(crownD),abs(abs(crownD)-.117)));
-        smallRoll = exp(-448.*lineD*lineD)+.74*exp(-310.*crownD*crownD);
+        float ridge = exp(-430.*pow(abs(abs(crownD)-.057),2.));
+        smallRoll = .47*exp(-448.*lineD*lineD)+.80*exp(-310.*crownD*crownD);
+        // Parallel topstitch channels gather the duck cloth on the bias.
+        float channel = exp(-834.*seamAt*seamAt);
+        base *= 1.+.094*ridge-.29*channel+.079*crumple;
+        gHeight += .012*ridge-.016*channel+.016*stress;
         along = mix(vPrint.x,vPrint.y,step(lineD,abs(crownD)));
         gHeight += .027*slub*(1.-smoothstep(.25,1.18,vPrint.x));
       }
@@ -661,9 +684,10 @@ const FRAG_COLOR = /* glsl */ `
         vec2 stripe = 1.-smoothstep(.224,.267,grid);
         vec2 pick = smoothstep(.159,.182,grid)*(1.-smoothstep(.19,.208,grid));
         float lint = vnoise(cut*vec3(14.,15.,13.)+12.)-.5;
-        float wool = .78+.86*lint+.91*fiber+.86*fleck+.28*slub;
-        float check = .006+.103*stripe.x+.031*stripe.y+.229*stripe.x*stripe.y;
-        float downturn = 1.-.55*smoothstep(.86,2.99,abs(vObj.x+.29))+.84*smoothstep(3.,4.55,abs(vObj.x));
+        float wool = max(.085,.8+1.02*lint+.93*fiber+.69*fleck+.58*slub);
+        float check = .0028+.086*stripe.x+.019*stripe.y+.232*stripe.x*stripe.y;
+        float downturn = 1.-.52*smoothstep(.86,2.99,abs(vObj.x+.29))+.87*smoothstep(3.,4.55,abs(vObj.x));
+        downturn *= 1.-.66*smoothstep(29.81,31.67,vObj.y)*smoothstep(.98,2.57,ax);
         downturn *= 1.-.75*exp(-4.67*pow(abs(abs(vObj.x)+.34*(30.-vObj.y)-2.98),2.));
         downturn *= 1.-.42*smoothstep(29.9,31.7,vObj.y);
         check *= downturn;
@@ -671,7 +695,20 @@ const FRAG_COLOR = /* glsl */ `
         gHeight += .015*lint+.012*fiber;
         gRough=.995;
       }
-      if(panel==74.)base=vec3(.005,.003,.002);
+      if(panel==74.){
+        // The shadow below the hood falls across the brushed back neck.
+        float edgeLine = vObj.y-25.11-.021*ax*ax;
+        float bind = exp(-1930.*edgeLine*edgeLine);
+        float nap = vnoise(cut*vec3(22.,31.,25.))-.5;
+        float depth = smoothstep(22.28,25.37,vObj.y);
+        float pile = max(.105,1.+.76*nap+.48*slub+.79*fleck);
+        base = vec3(.039,.028,.023)*(.31+.69*depth)*pile*(1.-.62*bind);
+        gHeight += .012*nap-.008*bind;
+      }
+      if(panel==76.){
+        float tuck = smoothstep(24.87,25.37,vObj.y);
+        base *= .52+.16*slub-.23*tuck;
+      }
       if(panel==0. || panel==12. || panel==48.){
         // A small contact crease along the projecting canvas facing.
         float creaseAt = abs(ax-.634+.022*cos(2.69*vObj.y));
@@ -685,7 +722,7 @@ const FRAG_COLOR = /* glsl */ `
       float sewLine = exp(-1820.*seamAt*seamAt);
       float stepAlong = 1.-smoothstep(.23,.47,abs(fract(along*9.1+.012*yarn)-.50));
       gHeight += .012*sewLine*(stepAlong-.27)-.015*smallRoll;
-      base *= 1.-.129*smallRoll+sewLine*(.542*stepAlong-.408);
+      base *= 1.-.129*smallRoll+sewLine*(.433*stepAlong-.371);
       // Self-fabric guard continues between the side ribs.
       float stripEdge = exp(-289.*pow(abs(ax-2.908),2.))*centerRib;
       float hoodEdge = float(panel==64.)*(1.-smoothstep(.04,.46,vPrint.x));
@@ -702,18 +739,24 @@ const FRAG_COLOR = /* glsl */ `
       float grainX = 11.55;
       base = mix(diffuseColor.rgb,base,.69-.22*lightDye);
       base *= 1.+(.079*fiber+.22*fleck)*(1.-.56*lightDye);
-      float midnight = smoothstep(.012,.048,diffuseColor.b-diffuseColor.g);
-      base *= mix(vec3(.93),vec3(.629,.702,.646),midnight);
+      // Use one dye response across face, cuffs and thermal.
+      float fleecePile = .4*fleck+.13*fiber+.12*slub;
+      float yarnEnds = vnoise(vec3(9.1*cut.x,6.9*cut.y,8.7*cut.z))-.5;
+      base *= 1.+(.64*fleecePile+.103*yarnEnds)*(1.-.5*lightDye);
+      base += .0025*darkDye*(1.+fleecePile)*vData.r;
+      gHeight += .003*fleecePile+.009*yarnEnds+.008*slub;
       base *= 1.-.346*facing*(1.-smoothstep(.021,.135,teeth));
       gHeight += .003*slub+.002*fiber;
       if(panel==70.){
-        // Natural cotton thermal lining, including the turned edge.
+        // The same dye runs through the thermal facing and the outside fleece.
         vec2 uv = vPrint*vec2(8.93,11.6)+.049*vec2(fiber,yarn);
         vec2 cell = .5+.5*cos(6.2831853*uv);
         float waffle = (cell.x+cell.y-1.)*detail;
-        base = vec3(1.08,.985,.845)*(1.+.053*waffle+.11*fiber+.236*fleck);
+        float seamAt = min(abs(vPrint.y),abs(vPrint.y-.286));
+        float stitch = exp(-782.*seamAt*seamAt);
+        base *= .94+.136*waffle+.105*fiber+.172*fleck-.29*stitch;
         gWeave *= .48;
-        gHeight = .0023*waffle+.0011*fiber;
+        gHeight = .0041*waffle+.0011*fiber-.016*stitch;
       }
     #endif
     #ifdef STAND_COLLAR
@@ -722,14 +765,30 @@ const FRAG_COLOR = /* glsl */ `
       gHeight -= .012*pressLine;
       float throatShadow = smoothstep(23.2,25.3,vObj.y)*(1.-smoothstep(.15,3.27,ax));
       base *= 1.-neck*front*throatShadow*.35;
+      // The roll above the neck seam turns away from the key light.
+      float arcD = vObj.x+1.22+.731*(vObj.y-23.);
+      float drape = exp(-1.9*arcD*arcD-.61*pow(abs(vObj.y-24.36),2.));
+      float piping = exp(-850.*pow(abs(vPrint.y-.13),2.));
+      float throat = neck*smoothstep(.025,.48,vObj.z);
+      base *= 1.+neck*(.079*slub-.28*piping)-.574*throat*drape;
+      gHeight += neck*(.017*slub+.009*yarn-.011*piping);
+      base *= 1.-.23*facing*exp(-720.*pow(abs(roundD-.309),2.));
     #endif
+    // Needle tension follows the grain on the sleeve side of the join.
+    float sideTug = join*exp(-1.54*crossD*crossD);
+    float tension = vnoise(cut*vec3(1.36,4.61,1.28)+.41*slub)-.5;
+    gHeight += sideTug*(.029*tension+.013*slub);
+    base *= 1.+sideTug*(.064*tension+.047*slub);
     float seam = join*exp(-695.*crossD*crossD);
     float seamRow = join*exp(-1870.*threadD*threadD);
     float tapeRow = facing*exp(-1890.*edge*edge);
     float stitch = 1.-smoothstep(.29,.48,abs(fract((mix(vPrint.x,vPrint.y,facing)+.003*yarn)*9.)-.5));
     float needleRows = (seamRow+tapeRow)*(.6+.4*detail);
     float groove = facing*(1.-smoothstep(.056,.113,teeth));
-    float shoulder = float(panel==0.)*(1.-smoothstep(.03,.091,abs(vPrint.y)));
+    float shoulder = float(panel==0.)*(1.-smoothstep(.014,.051,abs(vPrint.y)));
+    float shoulderRow = float(panel==0.)*exp(-2420.*pow(abs(vPrint.y-.102),2.));
+    base *= 1.-.24*shoulderRow*(1.-.67*stitch);
+    gHeight -= .008*shoulderRow;
     float ribFreq = vPrint.x*grainX+.048*slub;
     // The normal's finite difference aliases before the colour does.
     // Fade each term before its period reaches the pixel limit.
@@ -738,6 +797,11 @@ const FRAG_COLOR = /* glsl */ `
     float press = exp(-330.*(vPrint.y-.08)*(vPrint.y-.08));
     #ifdef LINED_CANVAS
       groove *= .25;
+      // Recess each row a little into the cotton, extending across
+      // the seam allowance even between the individual stitches.
+      float channels = join*exp(-946.*threadD*threadD);
+      base *= 1.-.235*channels+.052*join*exp(-60.*pow(abs(crossD+.119),2.));
+      gHeight -= .013*channels;
     #endif
     base *= 1.-.27*seam+(.31*stitch-.31)*needleRows-.19*groove-.16*shoulder;
     base *= 1.+rib*(.181*wale-.074-.13*press);
@@ -761,9 +825,9 @@ const FRAG_COLOR = /* glsl */ `
     // The lockstitch guide is offset from the arc at the tip,
     // then fades into the crown binding at the two ends.
     float fromTip = 6.375-vObj.z-.047*vObj.x*vObj.x-.0042*pow(abs(vObj.x),4.);
-    float row = (fromTip-.37)/.216;
+    float row = (fromTip-.184)/.222;
     float rows = abs(fract(row+.5)-.5)*.216;
-    float vis = (1.-smoothstep(5.07,5.26,row))*smoothstep(-.26,-.09,row)*(1.-smoothstep(2.52,3.22,abs(vObj.x)));
+    float vis = (1.-smoothstep(6.07,6.26,row))*smoothstep(-.26,-.09,row)*(1.-smoothstep(2.52,3.22,abs(vObj.x)));
     float thread = 1.-smoothstep(.009,.022,abs(fract(mix(vPrint.y,vObj.x,visor)*8.8)-.5)*.05);
     float detail = 1.-smoothstep(.052,.106,footprint);
     float seam = exp(-670.*vPrint.x*vPrint.x)*crown;
@@ -785,7 +849,7 @@ const FRAG_COLOR = /* glsl */ `
     base *= 1.-.47*darkTwill;
     base *= 1.-.51*float(panel==88.);
     base *= 1.-mix(.426,.087,lightDye)*visor;
-    base += vec3(.0037,.0039,.0042)*stitches*detail*thread*(1.-lightDye);
+    base += vec3(.0061,.0064,.0069)*stitches*detail*thread*(1.-lightDye);
     base += vec3(.00117)*woven*darkTwill*crown;
     base = mix(base,diffuseColor.rgb*.58,plastic);
     gRough = mix(.91-.085*abs(woven)-.11*stitches,.51,plastic);
@@ -846,19 +910,19 @@ const FRAG_COLOR = /* glsl */ `
     float thread = exp(-2600.*seam*seam)*(1.-smoothstep(.23,.5,abs(fract(phase)-.5)))*detail;
     float lip = exp(-300.*(across-.87)*(across-.87))*tape;
     float pinch = exp(-7.*(abs(vObj.x)-5.27)*(abs(vObj.x)-5.27))*face;
-    float striation = vPrint.x*16.3;
+    float striation = vPrint.x*16.3+.14*slub+.029*fleck;
     float weave = cos(6.283185*striation)*(1.-smoothstep(.3,.64,fwidth(striation)));
-    float pick = sin(vPrint.y*113.1)*(1.-smoothstep(.3,.64,fwidth(vPrint.y*18.)));
-    float warp = tape*(weave*.182+pick*.092+weave*pick*.235);
+    float pick = sin(vPrint.y*113.1+.34*slub+.87*weave)*(1.-smoothstep(.3,.64,fwidth(vPrint.y*18.)));
+    float warp = tape*(weave*.198+pick*.047+weave*pick*.143+.09*yarn);
     float crease = vnoise(vec3(vObj.x*1.8,vObj.y*1.28,vObj.z)+slub*.3)-.5;
     float slack = .071*band+.058*(rimPanel+pinch);
     gHeight += .019*thread-.012*row+.012*lip+.005*warp+.0036*fleck+slack*crease*.37;
     gWeave *= .55+tape*.39;
     float natural = smoothstep(.29,.49,diffuseColor.g);
-    base = mix(base,dyed,natural*.68);
+    base = mix(base,dyed,natural*.553);
     float pocketEdge = exp(-28.*(vPrint.y-4.10)*(vPrint.y-4.10));
     base *= 1.-.105*face*pocketEdge*(1.-smoothstep(3.21,3.60,abs(vObj.x)));
-    base *= 1.+.29*thread-.212*row+.071*lip+warp+.125*fleck+slack*crease-(.189-.075*smoothstep(12.75,17.,vObj.y))*tape;
+    base *= 1.+.29*thread-.212*row+.071*lip+warp+.221*fleck+slack*crease-(.189-.075*smoothstep(12.75,17.,vObj.y))*tape;
     base *= mix(vec3(1.),vec3(1.778,1.721,1.639),natural);
     // Reduced bounce on the inside of the open bag.
     float lining = 1.-smoothstep(-.64,-.06,dot(normalize(vNormal),normalize(vViewPosition)));
@@ -895,19 +959,25 @@ const FRAG_COLOR = /* glsl */ `
         float curl = exp(-112.*(lane+.145)*(lane+.145))*turned;
         base *= 1.-.14*press+.058*curl;
         gHeight += .011*curl-.008*press;
-        // Follow the actual armhole on both faces. Keep this off the print UVs.
-        float dArm = vArmSeam+.009*crimp;
-        float widthArm = max(.041,.53*fwidth(dArm));
-        float inset = exp(-pow(abs(dArm)/widthArm,2.))*float(teePart==32.)
-          *smoothstep(14.,18.,vObj.y)*min(1.,.05/widthArm);
-        base *= 1.-.44*inset;
-        gHeight -= .017*inset;
         float tapeY = 25.01;
       #else
         float fold = .91;
         float lane = abs(edge-fold)-.048;
         float tapeY = 27.26;
       #endif
+      // Follow the actual armhole on both faces. Keep this off the print UVs.
+      float dArm = vArmSeam+.009*crimp;
+      float widthArm = max(.041,.53*fwidth(dArm));
+      float inset = exp(-pow(abs(dArm)/widthArm,2.))*float(teePart==32.)
+        *smoothstep(14.,18.,vObj.y)*min(1.,.05/widthArm);
+      float armRow = dArm-.106;
+      float armStitch = exp(-2250.*armRow*armRow)*float(teePart==32.)*close;
+      float loopPhase = vPrint.x*10.1+.036*slub;
+      float needle = 1.-smoothstep(.25,.48,abs(fract(loopPhase)-.5));
+      float feather = exp(-32.*dArm*dArm)*float(teePart==32.);
+      base *= 1.-.363*inset+armStitch*(.32*needle-.341)+.062*feather*crimp;
+      gHeight += .005*armStitch*(needle-.5)+.009*crimp*feather;
+      gHeight -= .017*inset;
       float indent = exp(-890.*lane*lane)*turned;
       float run = abs(fract((vPrint.x+.006*yarn)*10.)-.5);
       float thread = exp(-2850.*lane*lane)*(1.-smoothstep(.3,.49,run))*turned;
@@ -935,14 +1005,41 @@ const FRAG_COLOR = /* glsl */ `
     #endif
   #endif
   #ifdef RIB_KNIT
-    // Soften high-frequency heather without losing the raised loop edge.
+    // Two face stitches per raised rib. Measure along the folded tube,
+    // including the cuff return, then tuck each leg behind the next row.
     float hair = vnoise(vObj*vec3(46.,24.,31.)+4.)-.5;
-    gHeight += .004*hair + .006*slub;
-    float spun = vnoise(vec3(vObj.x*5.1,vObj.y*1.47,vObj.z*5.1))-.5;
-    float wale = clamp(length(sew.xy)*1.96,0.,1.)*sewOn;
-    base *= 1.+.16*hair+.23*spun+.24*fleck-.089*wale;
-    gHeight += .008*spun+.003*fleck;
-    gRough = clamp(.948-.15*wale-.09*hair,.76,.99);
+    float spun = vnoise(vObj*vec3(5.1,1.47,5.1))-.5;
+    float stitchSize = max(6.2*footprint, .318*max(length(dFdx(vLoop.xy)),length(dFdy(vLoop.xy))));
+    float resolved = 1.-smoothstep(.18,.49,stitchSize);
+    float turn = atan(vLoop.y,vLoop.x+.0001)*.159154943;
+    float wale = turn*2.+.123*vLoop.y+.072*spun+.098*slub;
+    float course = vLoop.z*6.32+.049*yarn+.09*slub+.095*spun;
+    float a = fract(wale)-.5;
+    float edge = .5-sqrt(a*a+.0009);
+    float x = .5-sqrt(edge*edge+.0008);
+    // Elliptic cross section of each half of the V. The head turns
+    // behind the tuck at the bottom of the loop one course up.
+    float leg = x-.246;
+    float along = fract(course-.966*leg)-.5;
+    float arc = 1.-smoothstep(.205,.5,abs(along));
+    float roll = leg-.126*along*arc+.02*spun;
+    float radius = 1.-14.46*roll*roll-3.57*along*along;
+    float ply = sqrt(smoothstep(-.274,.783,radius))*.67+.33*max(0.,radius);
+    float rise = ply-.128*exp(-x*x*168.);
+    // The strands bend together along the two arms of each loop. At
+    // distance, filter the fibre layer out before the stitch disappears.
+    float nap = (1.-smoothstep(.021,.131,stitchSize))*ply*arc;
+    vec2 spinUV = vec2(roll-.221*along+.034*hair,course+.72*leg)*vec2(.44,.034);
+    float strands = texture2D(uFabric,spinUV+vec2(.68,.25),-.1).a-.5;
+    float strandShadow = vnoise(vec3(roll*31.-along*9.5,course*2.47, .8*slub+.63*spun))-.5;
+    float notch = smoothstep(.08,.924,-vLoop.x);
+    float thread = sin(6.2831853*(6.32*roll-.84*course+.285*hair));
+    float twist = thread*ply*(1.-smoothstep(.035,.132,stitchSize));
+    float dark = (.11+.17*notch)*(1.-lightDye*.25);
+    float twistGrain = nap*(strands+.54*strandShadow);
+    base *= 1.01-dark+.149*hair+.23*spun+.32*fleck+resolved*(.421*rise-.219)+.092*twist+.728*twistGrain;
+    gHeight += .0146*resolved*rise+.0007*twist+.0023*hair+.0036*slub+.006*spun+.0016*fleck+.0011*twistGrain;
+    gRough = clamp(.958-.092*rise-.09*hair,.76,.99);
   #endif
   #ifdef BRUSHED_FLEECE
     // Nap catches the grazing light in clumps, particularly around the rib.
@@ -954,7 +1051,7 @@ const FRAG_COLOR = /* glsl */ `
     float pinch = exp(-.46*join*join) + exp(-.82*pocket*pocket)*smoothstep(4.,6.,vObj.y)
       * (1.-smoothstep(10.,12.,vObj.y))*smoothstep(.2,1.6,vObj.z);
     gHeight += .006 * nap + .02 * slub + gather * (.024 + .088*pinch);
-    float pile = .19*nap+.4*fleck;
+    float pile = .22*nap+.47*fleck;
     base *= 1.+.13*gather*pinch+pile;
     base += darkDye*(.0026+.003*rim)*vData.r*(1.+pile);
     gHeight += .004*pile;
@@ -1016,6 +1113,8 @@ const studioLighting = THREE.ShaderChunk.lights_physical_pars_fragment.replace(
     #endif
     #if defined(WORK_JACKET) || defined(TRACK_JACKET) || defined(BOX_TEE) || defined(CANVAS_BAG)
       vec3 offset = mat3(viewMatrix) * (vObj - vec3(0., 13., 0.));
+    #elif defined(RIB_KNIT)
+      vec3 offset = mat3(viewMatrix) * (vObj - vec3(0., 4.5, 0.)) * (15./5.5);
     #else
       float halfSpan = (uBox.z - uBox.y)*.5;
       vec3 offset = mat3(viewMatrix) * (vObj - vec3(0.,uBox.y + halfSpan,0.))*(15./halfSpan);
@@ -1077,7 +1176,7 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
           bounce *= mix(vec3(1.),vec3(.998,.976,.976),web);
           float upper = smoothstep(19.,22.75,vObj.y);
           bounce *= .954+.056*vert+.013*(1.-web)-.149*upper*web;
-          bounce *= 1.+.061*clamp(vObj.x*sign(vObj.z)/4.55,-1.,1.);
+          bounce *= 1.+.018*clamp(vObj.x*sign(vObj.z)/4.55,-1.,1.);
           bounce = min(bounce,vec3(.918))+.082*(1.-exp(-max(bounce-.918,vec3(0.))/.105));
           outgoingLight = mix(outgoingLight,bounce,fill);
         #endif
@@ -1087,6 +1186,13 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
           float dye = 1.-smoothstep(.03,.15,diffuseColor.g);
           float bounce = smoothstep(.16,.83,vData.r);
           outgoingLight = mix(outgoingLight, .78*outgoingLight+.19*diffuseColor.rgb*bounce, dye);
+        #endif
+        #ifdef STAND_COLLAR
+          // The cotton thermal reflects light back into the neck.
+          float inside = float(abs(vData.g*255.-70.)<.5);
+          outgoingLight = mix(outgoingLight,.60*outgoingLight+.183*diffuseColor.rgb,inside);
+          float fold = float(abs(vData.g*255.-52.)<.5);
+          outgoingLight *= 1.-.46*fold*(1.-smoothstep(.125,.64,vData.r));
         #endif
         #ifdef LINED_CANVAS
           float lining = float(abs(vData.g*255.-72.)<.5 || abs(vData.g*255.-74.)<.5);
@@ -1104,9 +1210,21 @@ export function makeGarmentMaterial(uniforms: GarmentUniforms, s: Studio3DStyle)
           float twillFace = float(abs(vData.g*255.)<.5);
           float peakTip = float(abs(vData.g*255.-44.)<.5)*smoothstep(4.,5.7,vObj.z);
           outgoingLight = .935*outgoingLight+(.133+.042*twillFace)*diffuseColor.rgb;
-          outgoingLight += .0052*peakTip*smoothstep(-.43,.18,normal.y);
+          outgoingLight += .0065*peakTip*smoothstep(-.52,.32,normal.y);
           outgoingLight *= 1.-.22*(1.-smoothstep(.04,.22,vPrint.y))*twillFace;
         #endif
+        #ifdef RIB_KNIT
+          // Less light reaches the underside of the folded rim. Continue
+          // the falloff up the inside wall when looking into the crown.
+          float view = dot(normalize(vNormal), normalize(vViewPosition));
+          float lining = 1.-smoothstep(-.46,-.04,view);
+          float returnShade = 1.-smoothstep(.23,1.82,vLoop.z);
+          outgoingLight *= 1.-.78*max(returnShade,lining*smoothstep(.16,2.8,vObj.y));
+        #endif
+        // Keep the yarn visible in sunlit rolls without changing artwork.
+        vec3 excess = max(outgoingLight-.77,vec3(0.));
+        vec3 rolloff = min(outgoingLight,vec3(.77))+.23*(1.-exp(-excess/.23));
+        outgoingLight = mix(rolloff, outgoingLight, gInk);
         outgoingLight = mix(outgoingLight, gOutline.rgb, gOutline.a);
         #include <opaque_fragment>
       `);

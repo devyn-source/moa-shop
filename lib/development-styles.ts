@@ -21,17 +21,17 @@ export const developments: DevelopmentStyle[] = [
    fit:"Size M",colours:[["Khaki","#C9AE8B"],black,forest,navy],
    details:[detail("Hood",[0,28.16,2],14,9,16.8),detail("Zip",[0,21,4.6],-12,0,10.2),detail("Pocket",[3.73,5.38,4.3],9,0,12)]},
   {slug:"quarter-zip",code:"QZP101",name:"Oversized Quarter Zip",fabric:"fleece",
-   description:"A fleece pullover with a thermal-lined stand collar, inset metal quarter zip, dropped shoulders and rib-knit cuffs and hem.",
+   description:"A fleece pullover with a stand collar lined in matching thermal knit, inset metal quarter zip, dropped shoulders and rib-knit cuffs and hem.",
    fit:"Size M",colours:[navy,["Bone","#D6D1C0"],["Vintage Black","#373538"],forest],
    details:[detail("Collar",[0,25.45,1.2],18,13,11.5),detail("Zip",[0,21.32,2.67],-9,0,10),detail("Cuff",[12,.31,1.1],26,0,7.72)]}
 ];
 export function previewConfig(s: DevelopmentStyle): Studio3DStyle {
-  return {sample:true,details:s.details,model:"/studio3d/development/"+s.slug+".glb?v=2",
+  return {sample:true,details:s.details,model:"/studio3d/development/"+s.slug+".glb?v=3",
     fabric:s.fabric, tileIn:s.fabric==="twill"?1.02:1.25,relief:s.fabric==="twill"?.52:.64,roughness:.91,sheen:s.fabric==="twill"?.07:.16,polar:s.fabric==="twill"?76.4:90,backdropShadow:true};
 }
 export function previewCard(s: DevelopmentStyle) {
   const colours = s.colours.map(([label,hex])=>{
-    const root="/studio3d/development/"+s.code+"-"+hex.slice(1)+"-v2";
+    const root="/studio3d/development/"+s.code+"-"+hex.slice(1)+"-v3";
     return {label,hex,front:root+"-front.webp",back:root+"-back.webp",href:"/preview/"+s.slug+"?colour="+hex.slice(1)};
   });
   return {slug:s.slug,name:s.name,lead:0,colours,front:colours[0].front,back:colours[0].back,preview:true as const};

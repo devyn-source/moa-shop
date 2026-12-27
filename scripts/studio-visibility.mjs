@@ -1,6 +1,7 @@
 // Bake directional occlusion into already fitted meshes. Keep the exact original
 // meshopt streams for garment dimensions, normals, UVs and printable regions.
 // node scripts/studio-visibility.mjs /path/to/unbaked-models
+// For the beanie keep prep.py's .knit.npz next to the unbaked GLB.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -38,23 +39,31 @@ for(const style of process.argv.length>3 ? process.argv.slice(3) : defaultStyles
     v.fromBufferAttribute(normal,i).applyMatrix3(nm).normalize().toArray(xyz,6*i+3);
   }
   const folder=mkdtempSync(join(tmpdir(),'moa-light-'));
-  let packed;
+  let packed, rib;
   try {
     writeFileSync(join(folder,'mesh'),Buffer.from(xyz.buffer));
     writeFileSync(join(folder,'faces'),Buffer.from(new Uint32Array(mesh.geometry.index.array).buffer));
     execFileSync(blender,['--background','--factory-startup','--python-exit-code','1','--python',resolve('scripts/jacket-occlusion.py'),'--',folder,join(folder,'visibility'),process.env.RAYS||'80'],{stdio:'inherit'});
     packed=readFileSync(join(folder,'visibility'));
+    if (style==='rib-knit-beanie') {
+      execFileSync('python3',[resolve('scripts/rib-knit.py'),join(input,style+'.knit.npz'),folder],{stdio:'inherit'});
+      rib=readFileSync(join(folder,'rib'));
+    }
   } finally { rmSync(folder,{recursive:true,force:true}); }
-  if(packed.length!==4*count)throw Error('Visibility vertex count changed');
-  const compressed=MeshoptEncoder.encodeGltfBuffer(packed,count,4,'ATTRIBUTES');
-  const stream=pad(original.subarray(end+8,end+8+json.buffers[0].byteLength));
-  const binary=pad(Buffer.concat([stream,compressed]));
-  const view=json.bufferViews.push({buffer:1,byteOffset:json.buffers[1].byteLength,byteLength:packed.length,target:34962,byteStride:4,
-    extensions:{EXT_meshopt_compression:{buffer:0,byteOffset:stream.length,byteLength:compressed.length,mode:'ATTRIBUTES',byteStride:4,count}}})-1;
-  attrs._BEND=json.accessors.push({bufferView:view,type:'VEC4',componentType:5121,count,normalized:true,byteOffset:0})-1;
+  let binary=pad(original.subarray(end+8,end+8+json.buffers[0].byteLength));
+  function attribute(key, bytes, type, componentType) {
+    if (bytes.length!==4*count) throw Error(key+' vertex count changed');
+    const compressed=MeshoptEncoder.encodeGltfBuffer(bytes,count,4,'ATTRIBUTES');
+    const view=json.bufferViews.push({buffer:1,byteOffset:json.buffers[1].byteLength,byteLength:bytes.length,target:34962,byteStride:4,
+      extensions:{EXT_meshopt_compression:{buffer:0,byteOffset:binary.length,byteLength:compressed.length,mode:'ATTRIBUTES',byteStride:4,count}}})-1;
+    attrs[key]=json.accessors.push({bufferView:view,type,componentType,count,normalized:true,byteOffset:0})-1;
+    binary=pad(Buffer.concat([binary,compressed]));
+    json.buffers[1].byteLength+=bytes.length;
+  }
+  attribute('_BEND',packed,'VEC4',5121);
+  if (rib) attribute('_RIB',rib,'VEC2',5123);
   json.buffers[0].byteLength=binary.length;
-  json.buffers[1].byteLength+=packed.length;
   const meta=pad(Buffer.from(JSON.stringify(json)),32);
   writeFileSync(join(output,style+'.glb'),Buffer.concat([original.subarray(0,8),u32(28+meta.length+binary.length),u32(meta.length),Buffer.from('JSON'),meta,u32(binary.length),Buffer.from('BIN\0'),binary]));
-  console.log(style,count,compressed.length);
+  console.log(style,count,binary.length);
 }

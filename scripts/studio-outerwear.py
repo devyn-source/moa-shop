@@ -45,12 +45,15 @@ class Coat:
         if self.duck:
             self.scale, self.hem = 36.,1790
             self.neck, self.nape, self.throat = 174.,856.,982.
-            self.high, self.shoulder, self.pit, self.join = 231.,901.,1335.,1714.
-            self.edge = [(901,231),(942,219),(1020,242),(1140,309),(1275,379),
-                         (1350,397),(1430,401),(1520,396),(1640,392),(1688,387),(1715,364)]
-            self.outer = [(901,231),(950,301),(1000,365),(1040,404),(1140,486),
-                          (1230,541),(1340,581),(1460,605),(1560,608),(1670,605),
-                          (1758,593),(1790,581),(1825,566)]
+            # The same hanging position as the work jacket. Carry the
+            # shoulder out to the upper arm before turning onto the
+            # sleeve. Leave the sleeve behind the chest at the axilla.
+            self.high, self.shoulder, self.pit, self.join = 353.,934.,1321.,1714.
+            self.edge = [(934,353),(969,361),(1040,366),(1140,375),(1260,383),
+                         (1350,390),(1430,393),(1520,393),(1640,389),(1688,383),(1715,364)]
+            self.outer = [(934,353),(948,377),(973,402),(1002,419),(1044,435),
+                          (1150,469),(1280,506),(1430,549),(1570,582),(1695,604),
+                          (1752,611),(1795,605),(1825,600)]
         else:
             self.scale, self.hem = 46.,1666
             self.neck, self.nape, self.throat = 150.,449.,613.
@@ -141,9 +144,17 @@ class Coat:
             z+=3.2*cos(x/81.-y/248) + 1.3*sin(x/42.+y/43.+f)
             z+=.78*cos(x/27.-y/47.) + .51*cos(y/18.+x/34.)
             if f>0:
-                z-=21*fold(y-971-.91*(x-115)-.0011*(x-140)**2,10)*bell((x-208)/123)
-                z-=5.8*fold(y-997+1.64*(x+150)+.0037*(x+178)**2,22)*bell((x+164)/50)
-                z+=7*fold(x-227+.13*(y-1020),23)*bell((y-1041)/96)
+                z-=6.3*fold(y-971-.91*(x-115)-.0011*(x-140)**2,12)*bell((x-181)/86)
+                z-=8.1*fold(y-997+1.64*(x+150)+.0037*(x+178)**2,21)*bell((x+164)/56)
+                z-=4.8*fold(x+115+.38*(y-1046.),15.7)*bell((y-1014.)/70)
+                z+=3.68*fold(y-1020-.73*(x+168),18.1)*bell((x+197)/44)
+                z-=4.89*fold(y-1040-1.05*(x-168),10.7)*bell((x-172.)/92)
+                z-=4.7*fold(x+173-.2*(y-1341.),29.)*bell((y-1334)/88)
+                z+=5.6*fold(x+116-.07*(y-1375),19.)*bell((y-1351)/121)
+                z-=5.27*fold(x-288+.31*(y-1099),28.)*bell((y-1084)/86)
+                z+=3.6*fold(x-227+.13*(y-1020),23)*bell((y-1041)/96)
+                z-=7.2*fold(a-337+.096*(y-1060),15)*bell((y-1090)/147.)
+                z+=4.4*fold(a-307-.068*(y-1220),38)*bell((y-1217)/195.)
                 z-=5*fold(x+119-.18*(y-1160),21)*bell((y-1012)/84)
                 z+=8*bell((x+144+.3*(y-1250))/39)*bell((y-1240)/193)
                 z-=7*fold(x+100-.28*(y-1320),22)*bell((y-1320)/82)
@@ -180,6 +191,8 @@ class Coat:
             z-=2.8*bell((a-353)/27)*bell((y-1317)/217)
             z+=1.7*bell((a-311-.16*(y-1505))/22)*bell((y-1490)/131)
             z+=1.7*sin(x/25.+.38*cos(y/74))*bell((y-1520)/79)
+            z-=4.65*fold(a-334+.116*(y-610),12.5)*bell((y-614)/68.)
+            z+=1.9*bell((y-617.)/99.)*sin(.058*x+.021*y)
             z-=2.3*bell((y-1561)/8)
         # Ease the flat shell over the apex of the shoulder.
         over = self.nape+(self.shoulder-self.nape)*(a-self.neck)/(self.high-self.neck)
@@ -212,7 +225,7 @@ class Coat:
                   -1.9*sin(reach*pi))
         y0=y-np.broadcast_to(shoulder,y.shape)
         # The roll starts at the shoulder and closes below the armhole.
-        radius=39 if self.duck else 13.5
+        radius=32 if self.duck else 13.5
         distance=(self.high-a)*(1+1.76*(width/self.high-1))
         turn=1.-np.sqrt(1.-np.clip(1.-distance/radius,0,1)**2)
         turn*=smooth(self.shoulder,self.shoulder+75,y)*(.52+.48*smooth(self.shoulder+89,self.pit,y))
@@ -222,22 +235,26 @@ class Coat:
         taper=np.sqrt(np.maximum(0,1-np.exp(-y0/33)))
         front=f*(156 if self.duck else 121)*taper
         z=front+(z-front)*smooth(12,144,y0)
+        # A narrow flat-felled return at the top edge.
+        z+=f*(.63*bell((y0-2.9)/1.73)-.38*bell((y0-6.)/2.1))*smooth(self.neck,self.high,a)
         if self.duck:
             # Instead of bursting from a pinched armhole, the dropped
             # shoulder lies over the sleeve until the armpit breaks.
-            onset=np.where(x*f<0,1210.,1098.)
-            turn*=.06+.94*smooth(onset,self.pit,y)
+            onset=np.where(x*f<0,1006.,986.)
+            turn*=.32+.68*smooth(onset,self.pit,y)
         z*=1-turn
         z[0,:c+1]=0
         z[0,-c-1:]=0
         z[self.pit_row:,[0,-1]]=0
         p=vec(x,y,z)
         self.torso[f]=p
-        uv=vec(x,y-top)
+        # On the roll of a shoulder a small vertical drop can cover half
+        # the sleeve depth. Stitch distances follow the cloth itself.
+        uv=vec(x,arc(p,0))
         ao=1.-.045*turn-.09*bell((y-self.join)/5)
         if self.duck and f>0:
             tuck=y-971.-.91*(x-115)-.0011*(x-140)**2
-            ao*=1.-.48*bell((tuck+1.)/5.45)*bell((x-223)/101)
+            ao*=1.-.14*bell((tuck+1.)/6.84)*bell((x-184)/89)
             ao*=1.-.12*bell((y-998.+1.46*(x+150.))/11.)*bell((x+168)/52)
             ao*=1.-.12*bell((x-335.+.15*(y-1628))/9)*bell((y-1622.)/62)
         if not self.duck:
@@ -303,11 +320,10 @@ class Coat:
         lower=self.pit+(end-self.pit)*samples(109,.62)[1:,None]
         if h:
             # Slightly different pitch at each wrist.
-            inner=line(lower,[(1335,394.84),(1410,374),(1460,371),(1550,364),
-                               (1630,361),(1703,365),(1750,390),(1795,418)])
-            if side<0:
-                inner-=smooth(1460,1795,lower)*30
-            tilt=32 if side>0 else 13
+            inner=line(lower,[(1321,389),(1392,369),(1500,367),(1604,369),
+                               (1683,378),(1747,406),(1795,444)])
+            inner+=side*3*smooth(1487,1795,lower)
+            tilt=43 if side>0 else 37
         else:
             inner=line(lower,[(1040,369),(1090,351),(1220,357),(1440,364),
                               (1490,371),(1530,382),(1580,411),(1623,450)])
@@ -330,19 +346,19 @@ class Coat:
         x=root+(outer-root)*fraction
         cy=y+tilt*(1.-fraction)*smooth(end-217,end,y)
         if h:
-            cy+=smooth(1660,end,y)*((18 if side<0 else 0)+2.85*sin(x/21.)+1.52*cos(x/9.))
+            cy+=smooth(1660,end,y)*((5 if side<0 else 0)+2.85*sin(x/21.)+1.52*cos(x/9.))
         else:
             cy+=smooth(1440,end,y)*(2.3*sin(x/69.)+1.4*side)
         if h:
-            amp=line(y,[(901,0),(917,12),(950,38),(985,59),(1054,73),
-                        (1156,85),(1280,100),(1405,114),(1530,116),(1670,107),
-                        (1735,100),(1770,88),(1795,77)])
+            amp=line(y,[(934,0),(952,11),(990,31),(1038,48),(1080,62),
+                        (1156,71),(1280,89),(1405,95),(1530,104),(1670,93),
+                        (1735,88),(1770,82),(1795,77)])
         else:
             amp=line(y,[(555,0),(576,9),(600,23),(635,39),(735,55),
                         (825,64),(1000,77),(1120,87),(1320,97),(1540,98),(1623,72)])
         z=depth*np.sqrt(np.maximum(0,1-fraction))+f*amp*s**.82
         if h:
-            ease=(1.-smooth(1110 if side*f>0 else 1190,self.pit,y))
+            ease=.29*(1.-smooth(1057 if side*f>0 else 1108,self.pit,y))
             z+=(depth*(np.maximum(0,1-fraction)**.34)+f*amp*s**1.32*.18-z)*ease
         # Compact the underarm roll to carry a continuous shadow
         # from below the dropped shoulder to the waistband.
@@ -357,7 +373,11 @@ class Coat:
                 wave-=6.4*fold(x-530-.44*(cy-1570),28)*bell((cy-1605)/185)
                 wave-=7*fold(x-476+.28*(cy-1630),13)*bell((cy-1650)/102)
                 wave+=12*fold(x-426+.14*(cy-1690),17)*bell((cy-1720)/111)
-                wave-=10*fold(x-365-.59*(y-1060),13)*bell((y-1079)/68)
+                wave-=11.4*fold(x-365-.59*(y-1060),13)*bell((y-1079)/68)
+                wave-=6.74*fold(x-354+.13*(y-1125),15)*bell((y-1138)/52)
+                wave-=5.2*fold(y-1109+.81*(x-436),14)*bell((x-413)/63)
+                wave+=3.6*fold(y-1375+.62*(x-542),33)*bell((x-566)/85)
+                wave-=4.82*fold(y-1675-.76*(x-510),27)*bell((x-501)/67)
             else:
                 wave-=21*fold(y-1682+1.07*(x-502)+.005*(x-506)**2,15.2)*bell((x-504)/85)
                 wave+=7*fold(y-1709+.85*(x-457),15)*bell((x-465)/74)
@@ -365,6 +385,10 @@ class Coat:
                 wave+=6*fold(y-1214+.72*(x-438),38)*bell((x-485)/77)
                 wave-=12*fold(y-1597+.84*(x-392),21)*bell((x-413)/91)
                 wave+=9*fold(y-1776-.51*(x-493),20)*bell((x-500)/110)
+                wave+=11.*fold(y-1146-.932*(x-383),33.)*bell((x-400)/82.)
+                wave-=6.78*fold(x-491-.238*(y-1270.),25)*bell((y-1210)/75)
+                wave+=7.*fold(x-470-.328*(y-1380),33.)*bell((y-1370)/129.)
+                wave-=7.*fold(x-482+.183*(y-1530),47)*bell((y-1517)/116.)
             wave+=(5*sin(x/10.2+.11*side+.034*y)+2.3*cos(x/5.1-.063*y))*bell((y-end)/27)
             wave+=6.8*sin(x/25.+1.2*f+side+.3*sin(y/26.))*bell((y-end)/88)
             # Canvas folds compress at the wrist where the rib draws in.
@@ -372,7 +396,9 @@ class Coat:
                                       (512,-.24,34),(537,.35,19),(571,-.14,55)]:
                 wave -= 11*fold(x-xp-pitch*(y-end)+3*sin(y/9.+xp),7.)*bell((y-end)/length)
             wave += 1.15*cos(x/17.-y/33.)+1.45*cos(x/53.+y/17.)+.88*cos(x/10.+y/13.)
-            z+=f*wave*s**.66*smooth(927,1022,y)
+            z+=f*wave*s**.66*smooth(951,1037,y)
+            z-=f*11.1*bell((x-root-12.)/10.)*s**.58*bell((y-1136.)/153.)
+            z+=f*8.11*fold(x-406-.097*(y-1140.),18.)*s**.55*bell((y-1207)/158)
         else:
             swell=2.3*sin((.179*y-x)/42.+.2*side)*bell((y-1050)/371)
             swell+=1.2*sin((.091*y-x)/17.+.1*side)*bell((y-1340)/275)
@@ -383,7 +409,7 @@ class Coat:
             z+=f*swell*s**.72*smooth(578,638,y)
         # The seam runs across the upper arm, below the turn of the
         # shoulder. Carry distance along it separately from stitch margin.
-        seam=(1039+123*(1.-m) if h else 736+59*(1.-m))
+        seam=(1048+85*(1.-m) if h else 736+59*(1.-m))
         d=(cy-seam)*(.81 if h else .95)
         z+=f*s**.65*(-2.2*bell(d/3.8)+1.3*bell((d+6)/5.))
         p=vec(side*x,cy,z)
@@ -411,8 +437,9 @@ class Coat:
                 ao*=(1.-.74*bell(shade/(8.+.016*(y-955)))*smooth(1098,1183,y)*(1.-smooth(1631,1747,y)))
                 ao*=(1.-.112*bell((x-325-.47*(y-1116))/11.)*bell((y-1135.)/62.))
             else:
-                ao=1.-.21*(1.-ao)
-                ao*=1.-.33*bell((x-424+.21*(y-1441))/13.)*bell((y-1441)/69.)
+                ao=1.-.71*(1.-ao)
+                ao*=1.-.26*bell((x-424+.21*(y-1441))/13.)*bell((y-1441)/69.)
+            ao*=1.-.62*bell((x-root)/17.)*smooth(980,1120,y)*(1.-smooth(1518,1691,y))
         n=self.panel(p,32,ao,vec(arc(p,1),d),f*side)
         n[0]=n[1]
         self.arms[f,side]=n
@@ -424,7 +451,7 @@ class Coat:
         # Blend the pressed shoulder. Retain the fold where it turns
         # inwards to the underarm instead of smoothing across the pleat.
         body=self.normals[f][:pit+1,-1 if side>0 else 0]
-        blend=(1-smooth(self.shoulder+15,self.shoulder+(326 if h else 79),innerY[:pit+1]))
+        blend=(1-smooth(self.shoulder+18,self.shoulder+(137 if h else 111),innerY[:pit+1]))
         mean=unit(body+n[:pit+1,0])
         body[:]=unit(body+(mean-body)*blend)
         n[:pit+1,0]=unit(n[:pit+1,0]+(mean-n[:pit+1,0])*blend)
@@ -434,10 +461,7 @@ class Coat:
         t=samples(25,.52)[:,None]
         x,y,z=np.moveaxis(end[None],-1,0)
         if self.duck:
-            if side>0:
-                ex,ey = 464+104*m,1874-28*m
-            else:
-                ex,ey = 424+116*m,1883-.9*m
+            ex,ey = 478+116*m+side*3.,1908-35*m+1.79*sin(m*pi+side*.7)
             ez=54*f
         else:
             ex,ey=493+127*m,1753-44*m+1.4*side+1.8*sin(m*pi)
@@ -493,62 +517,89 @@ class Coat:
         return p
 
     def stand(self):
-        # A double stand with a cream waffle facing and a rolled top edge.
-        # Offset the front and rear neck drops independently.
-        t=samples(48,.62)[:,None]
+        # Cut a continuous stand around the two shoulder points. The
+        # visible rim, thermal lining and shell share both side edges.
+        t=samples(64,.54)[:,None]
+        v=samples(67,.44)[:,None]
+        rim=samples(13,.35)[:,None,None]
         norm={}
-        for f in [1,-1]:
+        for f in (1,-1):
             bottom=self.blades[f][None]
             q=bottom[...,0]/self.neck
-            x=82*q+2.9*sin(q*pi)*bell((q+.54)/.52)
-            y=354+(174*(1.-abs(q)**2.50)**.427 if f==1 else 12*(1.-q*q)**.66)
-            y+=1.65*sin(4.5*q)+1.14*cos(6.25*q)+2.13*bell((q-.48)/.17)
-            y+=3.68*bell((abs(q)-1.)/.036)
-            z=f*(113. if f>0 else 101.)*np.maximum(0,1.-q*q)**.59
+            span=np.sqrt(np.maximum(0.,1.-q*q))
+            # Roll over the ears, with more room for the fold at the
+            # zipper. Ease the two halves independently between joins.
+            x=85.7*q+.92*sin(4.1*q)*span+1.9*sin(4.3*q)*bell((q+.49)/.37)*span
+            z=f*(107.7 if f>0 else 97.)*span
+            x+=1.35*span*sin(.061*z+1.67*q)
+            x+=6.91*q*span**1.33
+            y=361.9+2.3*q+1.03*cos(6.25*q)
+            if f>0:
+                y+=168.3*(1.-abs(q)**2.59)**.923
+                y+=span*(2.7*bell((q+.269)/.16)-2.8*bell((q-.471)/.163))
+                z+=span*(5.8*bell(q/.55)-4.6*bell((q+.615)/.19))
+            else:
+                y+=12.47*span**2+1.31*cos(q*9.4)*span
             end=vec(x,y,z)
             p=end+(bottom-end)*t[...,None]
-            lift=(1.-abs(q)**3.1)
-            p[...,0]+=4*q*sin(t*pi)-1.62*sin(3.48*q+3.4*t)*sin(pi*t)
-            p[...,1]+=2.1*sin(t*pi)*cos(3*q)-3.43*abs(q)**6*bell((t-.059)/.06)
-            push=7.1*sin(t*pi)-3.14*bell((t-.954)/.034)+2.13*bell((t-.886)/.051)+2.2*bell((t-.061)/.032)
+            lift=1.-abs(q)**3.1
+            p[...,0]+=8.85*q*sin(t*pi)-1.62*sin(3.48*q+3.4*t)*sin(pi*t)
+            p[...,0]+=q*bell((abs(q)-.93)/.212)*(2.58*bell((t-.105)/.105)-1.85*bell((t-.337)/.162))
+            p[...,1]+=2.1*sin(t*pi)*cos(3*q)-1.75*abs(q)**6*bell((t-.111)/.092)
+            # Round the top of the fold where the edge curls back.
+            p[...,0]-=q*3.71*bell(t/.071)
+            p[...,1]+=3.2*q**6*bell(t/.075)
+            push=6.6*sin(t*pi)-3.14*bell((t-.954)/.034)+2.13*bell((t-.886)/.051)+2.2*bell((t-.078)/.048)
             if f>0:
-                push=push-29.*bell((q+.94-.48*t)/.193)*bell((t-.73)/.37)
-                push+=6.*bell((q+.92-.34*t)/.19)*bell((t-.59)/.37)
+                push=push-31.5*bell((q+.94-.49*t)/.178)*bell((t-.711)/.38)
+                push+=9.*bell((q+.86-.34*t)/.159)*bell((t-.54)/.37)
+                push+=5.*bell((q+.56-.42*t)/.216)*bell((t-.389)/.245)
+                push-=3.1*bell((q-.54-.1*t)/.21)*bell((t-.45)/.29)
+                push-=3.66*bell((t-.149)/.057)*smooth(.071,.38,abs(q))
+                push+=1.5*bell((t-.882)/.045)*sin(17.*q)
                 push-=4.5*bell((q-.71-.04*t)/.12)*bell((t-.66)/.26)
             p[...,2]+=f*push*lift
             p[-1]=bottom[0]
             ds=arc(p,0)
             ao=1.-.47*bell((1-t)/.026)-.12*bell((t-.069)/.023)
             if f==1:
-                ao=ao*(1.-.81*bell((q+.965-.526*t)/.193)*bell((t-.696)/.37))
+                ao=ao*(1.-.89*bell((q+.943-.49*t)/.153)*bell((t-.702)/.34))
                 ao*=1.-.51*bell((abs(p[...,0])-16.6)/2.5)
-            n=self.panel(p,52,ao,vec(arc(p,1),ds[-1:]-ds),f)
-            norm[f]=n
+            shell=self.panel(p,52,ao,vec(arc(p,1),ds[-1:]-ds),f)
             self.collars[f]=p
-            # Turn the fleece over at the rim before the waffle panel.
-            # Offset in the local normal. Offsetting in X alone crosses
-            # the shell as it falls away around the sides of the throat.
-            inside=p-n*vec(1,-1,1)*3.74
-            inside[...,2]-=f*1.8*lift
-            inside[...,1]-=1.45*(1-t)
-            inside[:,[0,-1],2]=0
-            inside[:,[0,-1],0]=p[:,[0,-1],0]*.97
-            self.panel(inside,70,.97,vec(inside[...,0],inside[...,1]-460),-f)
-            r=np.linspace(0,1,10)[:,None,None]
-            piping=(1.-r)*p[0:1]+r*inside[:1]-vec(0,2.1,0)*sin(pi*r)
-            self.panel(piping,70,.99,side=-f)
-            self.pipe(.64*p[0]+.36*inside[0]-vec(0,1.26,0),1.63,70,up=(0,1,0),shade=.84)
-            if f<0:
-                # Back neck panel visible through the collar opening.
-                v=np.linspace(0,1,39)[:,None]
-                end=inside[-1:]
-                py=end[...,1]+163*v
-                panel=vec(end[...,0],py,end[...,2]*(1-.057*v)+v*9+1.49*sin(5.4*v+q*3))
-                self.panel(panel,70,.98-.24*v,vec(end[...,0],py-460),1)
-            else:
-                self.pull_inset=p[0,len(p[0])//2,2]
+            # Cut grain around the neck rather than projecting through a
+            # flat rectangle behind it. The lining continues into the
+            # shoulders past every sight line through the neck opening.
+            thick=7.81+1.12*sin(t*pi)
+            inside=p-vec(q*thick,-1.66*span,f*thick*span)
+            inside[...,1]+=.84+1.26*(1.-t)*span
+            inside[...,2]+=f*span*(1.6*bell((t-.95)/.036)-2.56*bell((t-.89)/.071))
+            throat=inside[-1:]
+            # The front and back lining meet at each shoulder. Their
+            # common sides flare outward behind the dropped armholes.
+            y=throat[...,1]+v*(887.-throat[...,1])
+            run=y-throat[...,1]
+            x=throat[...,0]+q*run*(.353-.089*span)
+            z=throat[...,2]+(f*span*(88.+10.*bell((q+.47)/.21))-throat[...,2])*smooth(0,112.,run)
+            z-=f*span*(2.98*bell((run-4.)/3.4)+1.76*bell((run-15.)/6.6))
+            z+=f*span*(1.77*sin(.032*y+2.3*q)-.83*cos(.035*y-4.*q))*smooth(0,62.,run)
+            inset=vec(x,y,z)
+            inset[0]=throat[0]
+            heat=np.vstack([inside,inset[1:]])
+            fall=arc(heat,0)-arc(inside,0)[-1:]
+            dye=.945-.235*bell(fall/3.4)-.106*bell((fall-13)/2.3)-.56*smooth(32.,330.,fall)
+            backing=self.panel(heat,70,dye,vec(arc(heat,1),fall),-f)
+            # A self-fabric fold turns over the inner facing. Both ends
+            # of the arc use the exact edge loop, including the zipper.
+            edge=(1.-rim)*p[:1]+rim*inside[:1]-vec(0,3.6,0)*sin(pi*rim)
+            rolled=self.panel(edge,71,.98,vec(arc(edge,1),arc(edge,0)),-f)
+            join(rolled[0],shell[0])
+            join(rolled[-1],backing[0])
+            norm[f]=(shell,backing,rolled)
         for j in (0,-1):
-            join(norm[1][:,j],norm[-1][:,j])
+            for front,back in zip(norm[1],norm[-1]):
+                join(front[:,j],back[:,j])
+
 
     def trim_z(self,x,y):
         # A narrow placket follows the depth of the highest shell point
@@ -566,7 +617,7 @@ class Coat:
 
     def zip(self):
         h=self.duck
-        y0,y1,outer,margin=(980.,1794.,23.,4.) if h else (525.,857.,16.3,4.3)
+        y0,y1,outer,margin=(980.,1794.,23.,4.) if h else (530.,857.,16.1,4.3)
         u,v=grid(217 if h else 137,42)
         mid=v*(y1-y0)+y0
         dx=1.45*sin(mid/77.-.3)+.64*sin(mid/28.) if h else .28*sin(mid/34.)
@@ -600,7 +651,9 @@ class Coat:
         else:
             return_edge=np.hypot(x,np.maximum(0,y-(y1-15.45)))
             z+=1.76*bell((return_edge-13.5)/2.6)+1.42*bell((return_edge-6.4)/2.8)
-            z+=.98*smooth(838.,852.,y)+.19*sin(y*1.06+x/11.)
+            # Round the narrow welt through the U-shaped end of the zip.
+            z-=.48*bell((return_edge-9.5)/2.6)
+            z+=.98*smooth(838.,852.,y)+.21*sin(y*1.06+x/11.)
             z-=1.76*smooth(841.,857.,y)
         # Tape enclosed by self-fabric welts with a rounded return.
         p=vec(x+dx,y,z)
@@ -630,7 +683,7 @@ class Coat:
         # Rounded slider body, bridge and hollow nickel / brass pull.
         def block(x,y,z,l,w,r,p=.56):
             oval(*self.world(vec(x,y,z)),l/self.scale,w/self.scale,r/self.scale,p)
-        x0=cx[0];radius=5.25 if not h else 7.95
+        x0=cx[0];radius=5.13 if not h else 8.35
         z0=cz[0]+4.6
         block(x0,y0+6,z0,radius,6.8,3.5)
         block(x0,y0+12,z0+3,2.7,7.1,2.6)
@@ -661,16 +714,16 @@ class Coat:
         rail=np.array([0,.08,.17,.265,.365,.448,.53,.61,.72,.84,1.])
         profiles=np.array([
           [[0,982,154],[58,975,141],[116,948,109],[174,856,0],[121,876,-131],[66,883,-147],[0,884,-153]],
-          [[10,946,177],[56,939,165],[120,908,119],[162,829,0],[136,848,-113],[77,858,-143],[0,864,-145]],
-          [[29,901,177],[79,895,167],[128,868,139],[162,802,0],[149,818,-124],[88,826,-159],[0,829,-165]],
-          [[73,857,183],[109,847,168],[138,835,145],[173,763,8],[155,775,-128],[94,781,-164],[0,788,-177]],
-          [[157,807,184],[161,800,171],[165,787,150],[193,725,9],[160,734,-135],[93,744,-170],[0,748,-191]],
-          [[185,772,184],[191,766,168],[192,755,151],[202,693,8],[163,699,-131],[95,704,-171],[0,710,-188]],
-          [[201,728,188],[206,724,167],[204,704,149],[195,651,7],[157,663,-125],[94,668,-166],[0,669,-184]],
-          [[196,695,194],[201,688,171],[198,675,148],[181,617,7],[142,625,-118],[87,629,-161],[0,635,-176]],
-          [[163,677,197],[169,656,175],[165,637,152],[142,575,6],[119,584,-103],[76,592,-136],[0,596,-156]],
-          [[98,665,205],[98,632,186],[98,603,157],[87,540,4],[73,548,-80],[48,552,-116],[0,559,-128]],
-          [[0,663,215],[0,626,190],[0,589,163],[0,533,2],[0,536,-54],[0,541,-81],[0,544,-91]]
+          [[12,946,177],[54,939,165],[120,908,119],[162,829,0],[136,848,-113],[77,858,-143],[0,864,-145]],
+          [[33,901,177],[74,895,167],[128,868,139],[162,802,0],[149,818,-124],[88,826,-159],[0,829,-165]],
+          [[80,857,183],[108,847,168],[138,835,145],[173,763,8],[155,775,-128],[94,781,-164],[0,788,-177]],
+          [[146,807,184],[158,800,171],[165,787,150],[193,725,9],[160,734,-135],[93,744,-170],[0,748,-191]],
+          [[178,772,184],[191,766,168],[192,755,151],[202,693,8],[163,699,-131],[95,704,-171],[0,710,-188]],
+          [[196,728,188],[202,724,167],[204,704,149],[195,651,7],[157,663,-125],[94,668,-166],[0,669,-184]],
+          [[197,691,194],[201,685,171],[198,675,148],[181,617,7],[142,625,-118],[87,629,-161],[0,635,-176]],
+          [[165,669,197],[169,650,175],[165,631,152],[142,575,6],[119,584,-103],[76,592,-136],[0,596,-156]],
+          [[98,657,205],[98,625,186],[98,601,157],[87,540,4],[73,548,-80],[48,552,-116],[0,559,-128]],
+          [[0,655,215],[0,620,190],[0,589,163],[0,533,2],[0,536,-54],[0,541,-81],[0,544,-91]]
         ],dtype=float)
         v=samples(167,.22)
         m=self.N//2
@@ -730,6 +783,13 @@ class Coat:
             # The outside of the back neck rolls back over its seam.
             back=smooth(.56,.87,t)
             p[...,2]-=back*smooth(0,.067,mu)*bell((mu-.085)/.125)*17.
+            # Close the centre join at both ends of the hood, including
+            # the corner where the drawcord casing turns inside.
+            p[-1,:,0]=0
+            p[:,-1,0]=0
+            if side>0:
+                p[-1]=self.cheeks[-1][-1]
+                p[:,-1]=self.cheeks[-1][:,-1]
             p[0]=edge
             self.cheeks[side]=p
             # First UV component is distance from the hood opening,
@@ -747,6 +807,7 @@ class Coat:
             front=smooth(77.,144.,z)*smooth(888.,953.,y)
             lining[...,1]+=front*10.5
             lining[...,2]-=2.3
+            lining[...,0]*=1.-.041*bell((y-767)/48)*smooth(-90.,118.,z)
             lining[...,0]*=1-.031*bell((y-832.)/88)
             lining[...,2]+=5.3*sin((x-36)/23.)*bell((y-789.)/159.)*smooth(-13,-97,z)
             lining[...,0]-=side*23*bell((z-53+.61*(y-854))/47)*spread
@@ -759,6 +820,11 @@ class Coat:
             along=x+5.+.083*(y-772.)+2.5*sin(y/26.)+4.6*sin(x/59.)+.68*side*smooth(-138,79,z)*abs(z+141)
             along+=side*10*bell((abs(x)-118+.22*(y-718))/18.)*smooth(-20,-106,z)
             drop=lining[...,1]+.046*lining[...,2]+3.*cos(x/57.)+.3*abs(x)*smooth(-90,150,z)+33.
+            if side<0:
+                left_lining=lining
+            else:
+                lining[-1]=left_lining[-1]
+                lining[:,-1]=left_lining[:,-1]
             interior[side]=self.panel(lining,72,.98,vec(along,drop-754),side)
             a=np.linspace(0.,1.,18)[None,:,None]
             tangent=unit(p[:,1]-p[:,0])
@@ -769,6 +835,10 @@ class Coat:
             from scipy.ndimage import gaussian_filter1d
             slot=sin(pi*a)
             rim+=(gaussian_filter1d(rim,1.4,axis=0)-rim)*slot
+            if side<0:
+                left_rim=rim
+            else:
+                rim[-1]=left_rim[-1]
             rim[:,0]=p[:,0]
             rim[:,-1]=lining[:,0]
             self.panel(rim,68,1.-.23*a[...,0],vec(arc(rim,1),arc(rim,0)),side)
@@ -783,6 +853,15 @@ class Coat:
         x,y,z=np.moveaxis(neck,-1,0)
         p=vec(x*(.945-.09*v),y-6+153*v,z*.875+6+8*v+4*cos(x/47))
         self.panel(p,74,.72)
+        # The canvas hanger loop is caught into the inside back seam.
+        u=np.linspace(-1.,1.,53)
+        a=np.linspace(-1.,1.,13)[:,None]
+        depth=1.-u*u
+        # Both ends disappear beneath the neck facing. Its rolled centre
+        # sits proud of the facing so it catches a narrow strip of light.
+        loop=vec((12.7+a*4.15)*u,868.3+27.*depth**.68+a*5.6*depth**1.38,
+                 -133.2+35.3*depth**.74-1.21*a*a)
+        self.panel(loop,76,.68-.19*a*a,vec(arc(loop,1),arc(loop,0)),1)
         self.cords()
     def cords(self):
         for side in (-1,1):
@@ -815,8 +894,13 @@ class Coat:
     def pockets(self):
         # Split pouch with a swept hand opening and a double-needle return.
         # Cut the patch on the same grain as the body and float its mouth.
-        t=samples(109,.67)[:,None]
-        u=samples(95,.68)[None,:]
+        t=samples(117,.59)[:,None]
+        u=samples(98,.55)[None,:]
+        from scipy.interpolate import LinearNDInterpolator
+        # Build the support from the actual shell triangles at the pouch.
+        patch=self.torso[1]
+        strip=patch[(patch[...,1]>=1381)&(np.abs(patch[...,0])<330)]
+        support=LinearNDInterpolator(strip[:,:2],strip[:,2])
         for side in [-1,1]:
             top=1429+(2.6 if side>0 else 0)
             y=top+(self.join-top)*t
@@ -843,15 +927,20 @@ class Coat:
             z-=9*fold(x-88-.47*(y-1699),9.)*bell((y-1699)/31.)
             z-=7.6*fold(x+29.+.18*(y-1570),7.)*bell((y-1570)/79.)
             z+=5.2*bell(distance/14.)*bell((y-1519)/65.)
+            # Preserve clearance over every compression fold in the shell.
+            # A short soft maximum lets deeper creases lift the pocket.
+            seat=support(x,y)
+            seat=np.where(np.isfinite(seat),seat,lining)+2.14
+            z=.5*(z+seat+np.sqrt((z-seat)**2+3.2))
             # Do not cover the centre placket with either pocket.
             z-=(1.-smooth(11.,24.,abs(x)))*6.
             p=vec(x,y,z)
-            shade=.99-.148*bell(distance/3.6)
+            shade=.99-.072*bell(distance/3.6)
             if side<0:
                 shade-=.47*bell((y-1655-.84*(x+135))/6.)*bell((x+133)/53)
                 shade-=.28*bell((x+177.-.27*(y-1694))/5.)*bell((y-1694)/28)
                 shade-=.36*bell((x+189.-.39*(y-1605.))/9.)*bell((y-1603.)/77.)
-            shade*=1.-.25*bell((distance-11.8)/3.3)*lip
+            shade*=1.-.13*bell((distance-11.8)/3.3)*lip
             shade*=1.-.51*bell((x-88.-.47*(y-1699))/6.1)*bell((y-1699)/33.)
             shade*=1.-.31*bell((x+29.+.18*(y-1570))/4.86)*bell((y-1570)/72.)
             shade*=1.-.45*bell((x+118.-.60*(y-1683))/4.4)*bell((y-1683)/26.)

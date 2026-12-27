@@ -1,21 +1,66 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import type { Studio3DStyle } from "@/lib/studio3d";
+
+// Reflections are deliberately simple. An uninterrupted white card
+// gives a zipper a long edge highlight as it rolls away from the lens.
+function studioReflection(generator: THREE.PMREMGenerator) {
+  const room = new THREE.Scene();
+  room.background = new THREE.Color("#75736f");
+  const plane = new THREE.PlaneGeometry();
+  const strips: THREE.MeshBasicMaterial[] = [];
+  function card(x: number, y: number, z: number, width: number, height: number, power: number, tint: number) {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power) });
+    strips.push(mat);
+    const patch = new THREE.Mesh(plane, mat);
+    patch.position.set(x,y,z);
+    patch.scale.set(width,height,1);
+    patch.lookAt(0,0,0);
+    room.add(patch);
+  }
+  card(-5.8,4.6,5.1,5.7,7.2,2.6,0xfffaf2);
+  card(5.1,2.,5.8,3.42,7.82,1.2,0xf4f7ff);
+  card(5.2,2.52,-5.1,1.85,7.8,5.1,0xf7f8ff);
+  card(-6.8,1.82,-4.3,2.2,7.,3.3,0xfff9f2);
+  card(.3,7.,.87,7.4,5.6,1.65,0xfffcf7);
+  card(-1.7,1.8,6.42,.61,5.95,9.5,0xfffcf7);
+  card(2.7,-1.2,6.05,.46,5.8,7.25,0xf4f7ff);
+  const light = generator.fromScene(room,.035);
+  plane.dispose();
+  strips.forEach(mat=>mat.dispose());
+  return light;
+}
+
+export function studioHardware(s: Studio3DStyle) {
+  const brass = s.cordCollar || (s.sample && s.fabric === "canvas");
+  const silver = s.fabric === "nylon";
+  return {
+    color: brass ? (s.cordCollar ? "#ceb48c" : "#d9b988") : silver ? "#e3e1da" : "#b4b0ab",
+    vertexColors: !!s.sample || !!s.cordCollar || silver,
+    metalness: s.sample ? .87 : .94, roughness: brass ? .30 : silver ? .255 : .325,
+    envMapIntensity: brass ? 1.32 : 1.28, side: THREE.DoubleSide,
+  };
+}
+
+export function setFabricSheen(target: THREE.Color, colour: THREE.Color, style: Studio3DStyle) {
+  const lum = .2126*colour.r + .7152*colour.g + .0722*colour.b;
+  const dark = style.fabric === "twill" && !style.sample ? .97 : .68;
+  target.copy(colour).lerp(new THREE.Color(0xffffff),.18)
+    .multiplyScalar(THREE.MathUtils.lerp(dark,.35,THREE.MathUtils.smoothstep(lum,.036,.085)));
+}
 
 // The review viewer, collection plates and turntable share the same lamps
 // and reflection map. Keep their exposure independent of the artwork editor.
 export function lightSamples(gl: THREE.WebGLRenderer, scene: THREE.Scene, rig: THREE.Group) {
-  const room = new RoomEnvironment();
   const generator = new THREE.PMREMGenerator(gl);
-  const reflection = generator.fromScene(room, .04);
+  const reflection = studioReflection(generator);
   generator.dispose();
-  room.dispose();
   const map = scene.environment, intensity = scene.environmentIntensity;
   scene.environment = reflection.texture;
-  scene.environmentIntensity = .145;
+  scene.environmentIntensity = .381;
   const lamps = [
-    [0xfffaf2, 3.02, -1.42, .86, .73],
-    [0xf7f8ff, 2.24, 1.4, .48, -.54],
-    [0xfbf7f3, .22, .6, -.27, 1],
+    [0xfffaf5, 2.86, -1.42, .91, .81],
+    [0xf7f8ff, 2.17, 1.4, .48, -.54],
+    [0xfffaf4, .195, .72, -.28, 1],
   ].map(([colour, power, x, y, z]) => {
     const light = new THREE.DirectionalLight(colour, power);
     light.position.set(x,y,z);
