@@ -1,7 +1,9 @@
+import { customerProduct, requestedQuantity } from "@/lib/shop-offers";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PdpConfigurator } from "@/components/PdpConfigurator";
+import { shopDay } from "@/lib/delivery";
 import { CaseStudies } from "@/components/CaseStudies";
 import { BoxBuilder } from "@/components/BoxBuilder";
 import { currency } from "@/lib/pricing";
@@ -18,11 +20,10 @@ import { PR_BOX_PROMO, isPromoWithinWindow } from "@/lib/promo";
 import { getKit } from "@/lib/use-cases";
 import { isVisible, launchMode } from "@/lib/launch";
 
-// Keep development fit copy on the sandbox PDP until the new pattern
-// is approved. The original product remains the source for order data.
+// Keep the fit description aligned with the current storefront model.
 async function getDisplayProduct(slug: string) {
   const product = await getProductBySlug(slug);
-  if (!product || product.slug !== "vintage-cut-tee" || process.env.EXPRESS_SANDBOX !== "1") return product;
+  if (!product || product.slug !== "vintage-cut-tee" || !launchMode()) return product;
   return {
     ...product,
     headline: "A straight body, relaxed sleeves and the same ribbed crew neck as our Heavyweight Tee.",
@@ -37,7 +38,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!product) return { title: "MOA Shop" };
   const cheapest = product.priceTiers[product.priceTiers.length - 1] ?? product.priceTiers[0];
   const title = `${product.displayName} · MOA Shop`;
-  const description = `${product.headline} From ${currency(cheapest.perUnitUsd)}/unit, ${product.moq} piece minimum, ${product.variants.length} colours.`;
+  const description = product.volumePricing
+    ? `${product.headline} ${currency(product.priceTiers[0].perUnitUsd)} each at ${product.moq} pieces, ${currency(cheapest.perUnitUsd)} each at ${cheapest.minQty.toLocaleString("en-US")}. Includes one standard decoration and US delivery.`
+    : `${product.headline} From ${currency(cheapest.perUnitUsd)}/unit, ${product.moq} piece minimum, ${product.variants.length} colours.`;
   const image = product.greyFront ?? product.variants.find((v) => v.frontImage)?.frontImage;
   const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://shop.magnumopus.agency";
   return {
@@ -64,10 +67,11 @@ export default async function ProductPage({
   searchParams
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ preview?: string; kit?: string; plates?: string; edit?: string; colour?: string }>;
+  searchParams: Promise<{ preview?: string; kit?: string; plates?: string; edit?: string; colour?: string; qty?: string }>;
 }) {
   const { slug } = await params;
-  const { preview, kit, plates, edit, colour } = await searchParams;
+  const { preview, kit, plates, edit, colour, qty } = await searchParams;
+  const run = !edit ? requestedQuantity(qty) : undefined;
   const product = await getDisplayProduct(slug);
 
   // Unpublished SKUs (e.g. the internal test SKU) render only with a valid
@@ -95,7 +99,7 @@ export default async function ProductPage({
     const initialComponents = (preset?.components ?? []).filter((c) => eligibleIds.has(c.productId));
     return (
       <main className="page">
-        <BoxBuilder product={product} eligible={eligible} packaging={packaging} initialComponents={initialComponents} />
+        <BoxBuilder product={customerProduct(product)} eligible={eligible.map(customerProduct)} packaging={packaging.map(customerProduct)} initialComponents={initialComponents} />
         <CaseStudies slug={product.slug} />
       </main>
     );
@@ -151,7 +155,7 @@ export default async function ProductPage({
       {await (async () => {
         // Studio models are deployed with the shop and need no storage lookup.
         const plate = await getPlate(product.slug, { preview: plates === "preview" });
-        return <PdpConfigurator key={`${product.id}:${edit ?? initialVariant?.id ?? "new"}`} initialVariantId={initialVariant?.id} cartLineId={edit} product={product} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} printAreas={printAreas[product.slug as keyof typeof printAreas]} />;
+        return <PdpConfigurator today={shopDay()} key={`${product.id}:${edit ?? initialVariant?.id ?? "new"}:${run ?? ""}`} initialQuantity={run} initialVariantId={initialVariant?.id} cartLineId={edit} product={customerProduct(product)} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} printAreas={printAreas[product.slug as keyof typeof printAreas]} />;
       })()}
 
       {launchMode() ? null : (

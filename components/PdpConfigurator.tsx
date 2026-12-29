@@ -17,7 +17,10 @@ import Garment3DDecoratorClient from "./Garment3DDecoratorClient";
 import Garment3DPreviewClient from "./Garment3DPreviewClient";
 import type { StudioCapture } from "./Garment3DDecorator";
 import { useCart } from "./CartProvider";
-import { currency, formatLeadTime, WOVEN_LABEL_ADDER_USD, EXTRA_PLACEMENT_ADDER_USD } from "@/lib/pricing";
+import { RunPrice } from "./hx/RunPrice";
+import { deliveryEstimate, shopDay } from "@/lib/delivery";
+import { volumeUnit } from "@/lib/shop-offers";
+import { currency, round2, formatLeadTime, WOVEN_LABEL_ADDER_USD, EXTRA_PLACEMENT_ADDER_USD } from "@/lib/pricing";
 import { getDefaultZones, normaliseZonesPayload, isZoneSpecable, normaliseCalibration, derivePlacement, horizontalLabel, type ProductZones, type ProductCalibration } from "@/lib/zones";
 import { PMS_PALETTE, type PmsColor } from "@/lib/pantones";
 import type { CatalogProduct } from "@/lib/types";
@@ -155,6 +158,8 @@ export function PdpConfigurator({
   plate,
   printAreas,
   initialVariantId,
+  initialQuantity,
+  today = shopDay(),
   cartLineId
 }: {
   product: CatalogProduct;
@@ -168,8 +173,12 @@ export function PdpConfigurator({
   plate?: PlateRef | null;
   printAreas?: PrintAreas;
   initialVariantId?: string;
+  initialQuantity?: number;
+  today?: string;
   cartLineId?: string;
 }) {
+  const delivery = deliveryEstimate(product.leadTimeDays, today);
+  const deliveryTime = delivery.pauseDays ? Math.ceil(delivery.days / 7) + " weeks" : formatLeadTime(delivery.days);
   // editOrder = editing an existing order (CTA updates it). seed = a shared config
   // pre-fill (CTA adds to cart normally). Both seed the same initial state.
   const seed0 = editOrder ?? seed;
@@ -255,7 +264,7 @@ export function PdpConfigurator({
     setArtTransform({ ox: 0, oy: 0, sx: 1, sy: 1 });
   }, [placementId, view]);
   const [sizeQty, setSizeQty] = useState<Record<string, number>>(() =>
-    seed0?.sizeQty ?? (bundle ? distributeAcross(product.sizes, Math.max(product.moq, bundle.boxQty)) : typicalSplit(product.sizes, product.moq))
+    seed0?.sizeQty ?? (bundle ? distributeAcross(product.sizes, Math.max(product.moq, bundle.boxQty)) : typicalSplit(product.sizes, Math.max(product.moq, initialQuantity ?? 0)))
   );
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -359,7 +368,7 @@ export function PdpConfigurator({
   const [savedPlacements, setSavedPlacements] = useState<ExtraPlacement[]>(seed0?.extraPlacements ?? []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = useState(false);
-  const { addItem, updateItem, items: cartItems, hydrated: cartHydrated } = useCart();
+  const { byQuote, addItem, updateItem, items: cartItems, hydrated: cartHydrated } = useCart();
   const { toast } = useToast();
 
   // Fire product_viewed once per SKU (Shopify-style funnel entry).
@@ -503,7 +512,8 @@ export function PdpConfigurator({
         setWovenLabel(supportsNeckLabel ? saved.wovenLabel ?? null : null);
         if (saved.fabricOptionId && product.fabricOptions?.some((f) => f.id === saved.fabricOptionId)) setFabricOptionId(saved.fabricOptionId);
         setDecorationIds(saved.decorationIds.filter((id) => product.decorations.some((d) => d.id === id && d.isAvailable !== false)));
-        setSizeQty(Object.fromEntries(product.sizes.map((size) => [size, saved.sizeQty[size] ?? 0])));
+        const restored = Object.fromEntries(product.sizes.map(size => [size, saved.sizeQty[size] ?? 0]));
+        if (!initialQuantity || initialQuantity === Object.values(restored).reduce((a,b) => a+b,0)) setSizeQty(restored);
         const accepted = saved.placements.filter((p) => presets.some((pr) => pr.id === p.id && (pr.view === "front" ? 1 : 2) === p.piece));
         setPlateP(accepted);
         const art = accepted[0];
@@ -546,11 +556,12 @@ export function PdpConfigurator({
     : savedPlacements.length + (editorComplete ? 1 : 0);
   const extraPlacementCount = Math.max(0, placementCount - 1);
   const extraPlacementAdder = extraPlacementCount * EXTRA_PLACEMENT_ADDER;
-  const perUnit = tier.perUnitUsd + decorationAdder + wovenAdder + extraPlacementAdder + fabricAdder;
-  const subtotal = perUnit * qty;
+  const baseUnit = product.volumePricing ? volumeUnit(product.priceTiers, qty) : tier.perUnitUsd;
+  const perUnit = round2(baseUnit + decorationAdder + wovenAdder + extraPlacementAdder + fabricAdder);
+  const subtotal = round2(perUnit * qty);
   const starting = !decoSelected.length && lowestMethod;
   const displayUnit = perUnit + (starting ? starting.perUnitAdderUsd : 0);
-  const displayTotal = (starting ? "From " : "") + currency(displayUnit * qty);
+  const displayTotal = (starting && starting.perUnitAdderUsd ? "From " : "") + currency(round2(displayUnit * qty));
 
   // Snapshot the live editor into the saved list and clear it for the next
   // location. Requires art + a chosen zone (editorComplete).
@@ -861,17 +872,11 @@ export function PdpConfigurator({
 
   // Fill the size run to an exact total (clicking a tier, or a custom quantity).
   const fillToTotal = (total: number) => {
-    const sizes = product.sizes;
-    const n = Math.max(0, Math.round(total || 0));
-    if (sizes.length === 1) return setSizeQty({ [sizes[0]]: n });
-    const W: Record<string, number> = { XS: 0.05, S: 0.15, M: 0.3, L: 0.3, XL: 0.15, XXL: 0.05, "2XL": 0.05, "3XL": 0.03 };
-    const w = sizes.map((s) => W[s] ?? 1 / sizes.length);
-    const sum = w.reduce((a, b) => a + b, 0);
-    const next: Record<string, number> = {};
-    sizes.forEach((s, i) => (next[s] = Math.round((n * w[i]) / sum)));
-    const mid = sizes.includes("M") ? "M" : sizes[Math.floor(sizes.length / 2)];
-    next[mid] = Math.max(0, (next[mid] || 0) + (n - Object.values(next).reduce((a, b) => a + b, 0)));
-    setSizeQty(next);
+    setSizeQty(typicalSplit(product.sizes, Math.max(0, Math.round(total || 0))));
+  };
+  const chooseRun = (total: number) => {
+    if (sizeMix === "even") setSizeQty(distributeAcross(product.sizes, total));
+    else { fillToTotal(total); setSizeMix("curve"); }
   };
 
   // Download the live preview as a PNG mockup. Flatten the 3D tilt first for a
@@ -963,12 +968,11 @@ export function PdpConfigurator({
     const decorationLabel = (decoSelected.length
       ? decoSelected.map((d) => d.label).join(" + ")
       : "Undecorated") + (wovenLabel ? " + Woven label" : "");
-    const perUnitTotal = tier.perUnitUsd + decorationAdder + wovenAdder + extraPlacementAdder + fabricAdder;
     const decorationLabelFull = decorationLabel + (placementCount > 1 ? ` · ${placementCount} placements` : "");
     analytics.addToCart({
       slug: product.slug, name: product.displayName, category: product.category,
       color: variant.colorLabel, decoration: decorationLabelFull, quantity: qty,
-      unit_price: perUnitTotal, value: perUnitTotal * qty,
+      unit_price: perUnit, value: subtotal,
     });
     const primary = allPlacements[0];
     const placementNotes = allPlacements.map((p, i) => {
@@ -993,10 +997,10 @@ export function PdpConfigurator({
       decorationLabel: decorationLabelFull,
       sizeQty,
       quantity: qty,
-      perUnitUsd: tier.perUnitUsd,
+      perUnitUsd: baseUnit,
       decorationAdderUsd: decorationAdder + wovenAdder + extraPlacementAdder + fabricAdder,
-      subtotalUsd: tier.perUnitUsd * qty,
-      totalUsd: perUnitTotal * qty,
+      subtotalUsd: round2(baseUnit * qty),
+      totalUsd: subtotal,
       artworkFileName: primary?.artworkFileName ?? artworkName ?? "Artwork file pending",
       artworkFileUrl: primary?.artworkFileUrl ?? artworkUrl ?? undefined,
       artworkNotes: [
@@ -1027,7 +1031,6 @@ export function PdpConfigurator({
       (decoSelected.length ? decoSelected.map((d) => d.label).join(" + ") : "Undecorated") +
       (wovenLabel ? " + Woven label" : "");
     const decorationLabelFull = decorationLabel + (placementCount > 1 ? ` · ${placementCount} placements` : "");
-    const perUnitTotal = tier.perUnitUsd + decorationAdder + wovenAdder + extraPlacementAdder + fabricAdder;
     const primary = allPlacements[0];
     bundle.onUse({
       productId: product.id,
@@ -1042,10 +1045,10 @@ export function PdpConfigurator({
       decorationLabel: decorationLabelFull,
       sizeQty,
       quantity: qty,
-      perUnitUsd: tier.perUnitUsd,
+      perUnitUsd: baseUnit,
       decorationAdderUsd: decorationAdder + wovenAdder + extraPlacementAdder + fabricAdder,
-      subtotalUsd: tier.perUnitUsd * qty,
-      totalUsd: perUnitTotal * qty,
+      subtotalUsd: round2(baseUnit * qty),
+      totalUsd: subtotal,
       artworkFileName: primary?.artworkFileName ?? artworkName ?? "Artwork file pending",
       artworkFileUrl: primary?.artworkFileUrl ?? artworkUrl ?? undefined,
       artworkNotes:
@@ -1436,6 +1439,9 @@ export function PdpConfigurator({
         <div className="pdpx-rail-head">
           <p className="pdpx-style">Style {product.skuCode}</p>
           <h1 className="pdpx-title">{product.displayName}</h1>
+          {product.volumePricing && !bundle && !editOrder && (
+            <RunPrice unit={displayUnit} quantity={qty} today={today} leadTimeDays={product.leadTimeDays} included={lowestMethod?.label} onChange={chooseRun} />
+          )}
           <p className="pdpx-lede">{product.headline}</p>
           {draftLoaded && plateOn ? <p className="pdpx-draft" role="status">{draftMessage ?? "Your design saves in this browser"}</p> : null}
         </div>
@@ -1532,7 +1538,7 @@ export function PdpConfigurator({
 
                     {s.key === "decoration" ? (
                       <div className="pdpx-decos">
-                        {product.decorations.map((d) => {
+                        {product.decorations.filter(d => d.isAvailable !== false).map((d) => {
                           const on = decorationIds.includes(d.id);
                           return (
                             <button
@@ -1554,7 +1560,7 @@ export function PdpConfigurator({
                                 <strong>{d.label}</strong>
                                 <em>{d.description}</em>
                               </span>
-                              <span className="pdpx-deco-adder">+{currency(d.perUnitAdderUsd)}/unit</span>
+                              <span className="pdpx-deco-adder">{d.perUnitAdderUsd ? "+" + currency(d.perUnitAdderUsd) + "/unit" : "Included"}</span>
                             </button>
                           );
                         })}
@@ -1821,17 +1827,17 @@ export function PdpConfigurator({
                       <div className="pdpx-size pdpx-size2">
                         <div className="pdpx-ladder" role="group" aria-label="Price per unit by quantity">
                           {tiers.map((t) => {
-                            const active = qty >= t.minQty && (t.maxQty == null || qty <= t.maxQty);
+                            const active = product.volumePricing ? qty === t.minQty : qty >= t.minQty && (t.maxQty == null || qty <= t.maxQty);
                             return (
-                              <button type="button" key={t.minQty} className={`pdpx-rung${active ? " is-on" : ""}`} onClick={() => fillToTotal(t.minQty)} aria-pressed={active}>
-                                <strong>{currency(t.perUnitUsd + displayUnit - tier.perUnitUsd)}</strong>
-                                <span>{t.minQty}{t.maxQty ? `-${t.maxQty}` : "+"}</span>
+                              <button type="button" key={t.minQty} className={`pdpx-rung${active ? " is-on" : ""}`} onClick={() => chooseRun(t.minQty)} aria-pressed={active}>
+                                <strong>{currency(round2(t.perUnitUsd + displayUnit - baseUnit))}</strong>
+                                <span>{t.minQty}{product.volumePricing ? "" : t.maxQty ? `-${t.maxQty}` : "+"}</span>
                               </button>
                             );
                           })}
                         </div>
                         {next ? (
-                          <p className="pdpx-nudge">Add {(next.minQty - qty).toLocaleString()} more for {currency(next.perUnitUsd + displayUnit - tier.perUnitUsd)} per unit.</p>
+                          <p className="pdpx-nudge">Add {(next.minQty - qty).toLocaleString()} more for {currency(round2(next.perUnitUsd + displayUnit - baseUnit))} per unit.</p>
                         ) : null}
 
                         {product.sizes.length > 1 ? (
@@ -1885,7 +1891,7 @@ export function PdpConfigurator({
         <div className="pdpx-extras">
           <div className="pdpx-eta">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden><rect x="1.5" y="3" width="13" height="11.5" rx="2" stroke="currentColor" strokeWidth="1.4" /><path d="M1.5 6.5h13M5 1.5v3M11 1.5v3" stroke="currentColor" strokeWidth="1.4" /></svg>
-            <span><strong>Estimated delivery: {formatLeadTime(product.leadTimeDays)}</strong><em>After production-proof approval</em></span>
+            <span><strong>Estimated delivery in {deliveryTime}</strong><em>From proof approval{delivery.pauseDays ? ", including the Chinese New Year break" : ""}</em></span>
           </div>
 
           {/* Woven-label add-on: garments only (boxes/packaging don't take labels) */}
@@ -1915,14 +1921,14 @@ export function PdpConfigurator({
               <>
                 <div className="pdpx-breakdown-row">
                   <span>Base unit</span>
-                  <span>{currency(tier.perUnitUsd)}</span>
+                  <span>{currency(baseUnit)}</span>
                 </div>
                 {fabricAdder ? <div className="pdpx-breakdown-row pdpx-breakdown-row--adder"><span>+ {fabricOption?.label}</span><span>+{currency(fabricAdder)}</span></div> : null}
-                {starting ? <div className="pdpx-breakdown-row pdpx-breakdown-row--adder"><span>+ Decoration from</span><span>+{currency(starting.perUnitAdderUsd)}</span></div> : null}
+                {starting ? <div className="pdpx-breakdown-row pdpx-breakdown-row--adder"><span>{starting.perUnitAdderUsd ? "+ Decoration from" : "Standard decoration"}</span><span>{starting.perUnitAdderUsd ? "+" + currency(starting.perUnitAdderUsd) : "Included"}</span></div> : null}
                 {decoSelected.map((d) => (
                   <div key={d.id} className="pdpx-breakdown-row pdpx-breakdown-row--adder">
-                    <span>+ {d.label}</span>
-                    <span>+{currency(d.perUnitAdderUsd)}</span>
+                    <span>{d.perUnitAdderUsd ? "+ " : ""}{d.label}</span>
+                    <span>{d.perUnitAdderUsd ? "+" + currency(d.perUnitAdderUsd) : "Included"}</span>
                   </div>
                 ))}
                 {extraPlacementCount > 0 ? (
@@ -2084,10 +2090,10 @@ export function PdpConfigurator({
               </section>
 
               <ol className="rv-steps">
-                <li className="is-now"><b>1</b><span>Checkout and pay</span></li>
-                <li><b>2</b><span>Proof in one business day</span></li>
-                <li><b>3</b><span>Approve for production</span></li>
-                <li><b>4</b><span>Delivery {formatLeadTime(product.leadTimeDays)} after approval</span></li>
+                <li className="is-now"><b>1</b><span>{byQuote ? "Request a quote from your cart" : "Checkout and pay"}</span></li>
+                <li><b>2</b><span>{byQuote ? "Confirm pricing and pay" : "Proof in one business day"}</span></li>
+                <li><b>3</b><span>Approve the proof</span></li>
+                <li><b>4</b><span>Estimated delivery {deliveryTime} after approval</span></li>
               </ol>
 
               <button type="button" className="rv-cta" onClick={() => void handleAddToCart()} disabled={submitting || !previewReady || plateBlocked || blockRes || uploading}>

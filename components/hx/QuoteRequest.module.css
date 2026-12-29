@@ -1,0 +1,34 @@
+.request {
+  margin-top: 22px;
+  font: 500 11px/1.5 var(--font-display);
+  color: var(--ink);
+  text-align: left;
+}
+.request a.go {
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border-radius: var(--r);
+  min-height: 52px;
+  font: 700 12px/1 var(--font-display);
+  text-decoration: none;
+  text-transform: uppercase;
+}
+.request a.go:hover { opacity: .82; color: #fff; }
+.request button[type=button] {
+  min-height: 44px;
+  color: inherit;
+  font: 600 10px/1.35 var(--font-display);
+  letter-spacing: .02em;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.request button[type=button]:hover { color: var(--red); }
+.request textarea { display: block; width: 100%; font: inherit; }
+.request p:last-child { font: inherit; text-transform: none; margin: 0; text-wrap: pretty; }

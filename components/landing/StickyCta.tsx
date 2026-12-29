@@ -15,7 +15,7 @@ export function StickyCta({ fromLabel }: { fromLabel: string }) {
   return (
     <div className={`hx-sticky${on ? " is-on" : ""}`} aria-hidden={!on}>
       <span>{fromLabel}</span>
-      <Link href="#styles" tabIndex={on ? 0 : -1}>Start designing</Link>
+      <Link href="/shop" tabIndex={on ? 0 : -1}>Shop all styles</Link>
     </div>
   );
 }

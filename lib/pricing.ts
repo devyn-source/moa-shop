@@ -1,3 +1,4 @@
+import { volumeUnit } from "./shop-offers";
 import type { CatalogProduct, DecorationMethod, PriceTier } from "./types";
 import { evaluatePromo, PR_BOX_PROMO, type PrBoxPromo, type PromoEvaluation } from "./promo";
 
@@ -52,7 +53,7 @@ export function calculateOrderPrice(
   const normalizedQty = Number.isFinite(quantity) ? Math.max(quantity, product.moq) : product.moq;
   const tier = getPriceTier(product, normalizedQty);
   const decorations = product.decorations.filter((item) => decorationIds.includes(item.id));
-  const perUnitUsd = tier.perUnitUsd;
+  const perUnitUsd = product.volumePricing ? volumeUnit(product.priceTiers, normalizedQty) : tier.perUnitUsd;
   const decorationOnlyAdderUsd = decorations.reduce((sum, item) => sum + item.perUnitAdderUsd, 0);
 
   // Upsell add-ons, priced server-side. First placement is included; each extra
@@ -66,7 +67,7 @@ export function calculateOrderPrice(
 
   // Fold add-ons into the per-unit adder so total = qty × (base + adder) holds.
   const decorationAdderUsd = decorationOnlyAdderUsd + extraPlacementAdderUsd + wovenAdderUsd + fabricAdderUsd;
-  const subtotalUsd = normalizedQty * (perUnitUsd + decorationAdderUsd);
+  const subtotalUsd = round2(normalizedQty * (perUnitUsd + decorationAdderUsd));
   const taxUsd = 0;
   const totalUsd = subtotalUsd + taxUsd;
 

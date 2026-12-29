@@ -48,7 +48,7 @@ export function HeroStage({ styles, first, children }: { styles: StyleCard[]; fi
         <ul className="hs-styles" aria-label="Styles">
           {styles.map((s) => <li key={s.slug}><button type="button" aria-pressed={s.slug === slug} onClick={() => pick(s)}>{s.name}</button></li>)}
         </ul>
-        <Link className="hs-design" prefetch={false} href={chosen || style.preview ? c.href : `/p/${style.slug}`}>{style.preview ? "View in 3D" : "Design this style"}</Link>
+        <Link className="hs-design" prefetch={false} href={chosen || style.preview ? c.href : `/p/${style.slug}`}>{style.preview ? "View style" : "Design this style"}</Link>
       </div>
     </section>
   );

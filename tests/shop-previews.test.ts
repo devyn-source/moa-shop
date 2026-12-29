@@ -8,11 +8,13 @@ import { isLaunchSlug } from "@/lib/launch";
 
 afterEach(() => vi.unstubAllEnvs());
 it("keeps development styles out of checkout and the regular store", () => {
+  vi.stubEnv("EXPRESS_CHECKOUT","0");
   vi.stubEnv("EXPRESS_SANDBOX","0");
   expect(collectionCards(seedProducts,{}).map(x=>x.slug)).toEqual(seedProducts.map(x=>x.slug));
   for (const item of developments) expect(isLaunchSlug(item.slug)).toBe(false);
 });
 it("shows the five-panel cap, hooded jacket and quarter zip in sandbox with two real views per colour", async () => {
+  vi.stubEnv("EXPRESS_CHECKOUT","0");
   vi.stubEnv("EXPRESS_SANDBOX","1");
   const cards=collectionCards(seedProducts,{});
   expect(cards.some(x=>x.slug==="dad-hat")).toBe(false);

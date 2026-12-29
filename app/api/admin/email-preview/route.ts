@@ -16,7 +16,7 @@ function sampleOrder(product: CatalogProduct): ShopOrder {
   const deco = product.decorations.find((d) => d.isAvailable) ?? product.decorations[0];
   const qty = Math.max(product.moq, 100);
   const tier = [...product.priceTiers].reverse().find((t) => qty >= t.minQty) ?? product.priceTiers[0];
-  const perUnit = tier?.perUnitUsd ?? product.vendorUnitCostUsd * 2.2;
+  const perUnit = tier?.perUnitUsd ?? (product.vendorUnitCostUsd ?? 0) * 2.2;
   const adder = deco?.perUnitAdderUsd ?? 0;
   const subtotal = (perUnit + adder) * qty;
   return {

@@ -9,7 +9,7 @@ import { styleCard } from "@/lib/style-cards";
 import { plateFor, renderMockup } from "@/lib/techpack/mockup";
 import samples from "@/lib/techpack/studio-samples.generated.json";
 
-describe.each(LAUNCH_STYLES)("3D catalogue / %s", slug => {
+describe.each([...LAUNCH_STYLES, "dad-hat"] as const)("3D catalogue / %s", slug => {
   const product = seedProducts.find(p => p.slug === slug)!;
   const plate = plateFor(slug)!;
   const style = STUDIO_3D[slug];

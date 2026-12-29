@@ -10,6 +10,7 @@
 import { Resend } from "resend";
 import type { ShopOrder, CatalogProduct } from "./types";
 import { currency } from "./pricing";
+import { deliveryEstimate } from "./delivery";
 import { getProductById, statusLabel } from "./store";
 import { buildDecorationSheetUrl } from "./decoration-sheet";
 
@@ -104,7 +105,7 @@ export function renderHtml(order: ShopOrder, product: CatalogProduct | null, ori
   const methodLine = decos.length ? decos.map((d) => d.label).join("  +  ") : "No decoration";
   const placement = Array.from(new Set(decos.flatMap((d) => d.placementZones))).join(", ");
   const perUnitAll = order.perUnitUsd + order.decorationAdderUsd;
-  const leadDays = product?.leadTimeDays ?? null;
+  const leadDays = product?.leadTimeDays ? deliveryEstimate(product.leadTimeDays).days : null;
   const greeting = order.contactName ? order.contactName.split(" ")[0] : null;
 
   // Optional product shot (enhancement; layout holds without it).
@@ -209,7 +210,7 @@ ${FONT_CSS}</head>
         <tr><td class="px" style="padding:14px 40px 6px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             ${step(1, "Artwork QA", "1-3 business days. MOA reviews your art, builds the production mockup, and locks specs. No charge, no chasing.")}
-            ${step(2, "Production", `We produce your run with our partner factories under MOA quality control${leadDays ? `, about <strong style="color:${C.charcoal};">${leadDays} days</strong> for this style.` : "."}`)}
+            ${step(2, "Production", `MOA oversees production and quality control.${leadDays ? ` Allow about <strong style="color:${C.charcoal};">${leadDays} days</strong> from proof approval to delivery.` : ""}`)}
             ${step(3, "Ship", "DDP by default. Tracking lands in your inbox and the live tracker updates in real time.")}
           </table>
         </td></tr>
@@ -264,7 +265,7 @@ function renderText(order: ShopOrder, product: CatalogProduct | null, origin: st
     ``,
     `WHAT HAPPENS NEXT`,
     `  1. Artwork QA (1-3 business days)`,
-    product?.leadTimeDays ? `  2. Production with MOA QC (~${product.leadTimeDays} days)` : `  2. Production with MOA quality control`,
+    product?.leadTimeDays ? `  2. Production with MOA quality control. Allow about ${deliveryEstimate(product.leadTimeDays).days} days from proof approval to delivery.` : `  2. Production with MOA quality control`,
     `  3. Ship: DDP, tracking to your inbox`,
     ``,
     `Magnum Opus Agency · shop.magnumopus.agency`

@@ -1,3 +1,5 @@
+import { customerProduct } from "@/lib/shop-offers";
+import { launchMode, isLaunchSlug } from "@/lib/launch";
 // Shared configuration — a /c/<id> link opens the configurator pre-filled from a
 // saved config (no order yet). The CTA adds it to the cart normally. PUBLIC.
 import { notFound } from "next/navigation";
@@ -13,7 +15,7 @@ export default async function SharedConfigPage({ params }: { params: Promise<{ i
   const shared = await getSharedConfig(id);
   if (!shared) notFound();
   const product = await getProductBySlug(shared.slug);
-  if (!product) notFound();
+  if (!product || (launchMode() && !isLaunchSlug(product.slug))) notFound();
 
   const seed = shared.config as EditSeed;
   const modelUrl = await getModelUrl(product.slug);
@@ -27,7 +29,7 @@ export default async function SharedConfigPage({ params }: { params: Promise<{ i
           Someone shared this configuration with you. Review it, make any changes, and add it to your order. Nothing is produced until a proof is approved.
         </p>
       </div>
-      <PdpConfigurator product={product} seed={seed} modelUrl={modelUrl} />
+      <PdpConfigurator product={customerProduct(product)} seed={seed} modelUrl={modelUrl} />
     </main>
   );
 }

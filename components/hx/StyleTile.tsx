@@ -22,7 +22,7 @@ export function StyleTile({ card, order }: { card: StyleCard; order: number }) {
           {back && <Image className="is-back" src={back} alt="" width={800} height={1000} sizes={sizes} />}
         </span>
         <span className="hx-tile-name">{card.name}</span>
-        <span className="hx-tile-meta">{card.preview ? "3D preview" : <>From {currency(card.from)} each at {card.moq} pieces</>}</span>
+        <span className="hx-tile-meta">{card.preview ? (card.tiers ? <>{currency(card.tiers[0].perUnitUsd)} each at {card.tiers[0].minQty} pieces · Request a quote</> : "3D preview") : <>{currency(card.from)} each at {card.moq} pieces</>}</span>
       </Link>
       <div className="tile-options">
         <span className="hx-tile-meta" aria-live="polite">{colour?.label}</span>

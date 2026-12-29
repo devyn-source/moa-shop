@@ -13,12 +13,13 @@ export async function getExpressOperations(): Promise<OperationsReport> {
   let truncated = false;
   const tasks = await Promise.allSettled([
     (async (): Promise<OperationCheck> => {
-      const url = env.OPS_KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL;
-      const token = env.OPS_KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN;
-      if (!url || !token) return { id: "rate-limit", label: "Shared rate limiter", state: "blocked", detail: "Redis credentials are missing. Rate limiting is disabled." };
-      const response = await fetch(`${url.replace(/\/$/, "")}/ping`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(5000) });
-      const data = await response.json();
-      return { id: "rate-limit", label: "Shared rate limiter", state: response.ok && data.result === "PONG" ? "pass" : "blocked", detail: response.ok && data.result === "PONG" ? "Shared Redis responded. Limit enforcement still needs a controlled rehearsal." : "Redis did not respond successfully. Current limiter fails open." };
+      const { error } = await getSupabase().from("rate_limits").select("hits", { head: true })
+        .limit(1).abortSignal(AbortSignal.timeout(5000));
+      return {
+        id: "rate-limit", label: "Shared rate limiter", state: error ? "blocked" : "pass",
+        detail: error ? "The database rate limit store could not be read." :
+          "The database rate limit store is reachable. This read does not test write enforcement.",
+      };
     })(),
     (async (): Promise<OperationCheck> => {
       const base = env.MOAOS_EXPRESS_URL?.replace(/\/$/, "");
@@ -70,12 +71,18 @@ export async function getExpressOperations(): Promise<OperationsReport> {
     })(),
   ]);
   const failures = [
-    ["rate-limit", "Shared rate limiter", "Redis probe failed. Current limiter allows requests through when Redis is unavailable."],
+    ["rate-limit", "Shared rate limiter", "The database rate limit probe failed. Check the rate_limits table and take_rate_limit function."],
     ["backend-access", "Backend connectivity and mode", "Readiness probe failed. Verify the Express deployment, credentials, and mode."],
     ["stripe-events", "Stripe lifecycle subscriptions", "Could not inspect Stripe subscriptions. Verify credentials and service availability."],
     ["queues", "Payment and refund exception queues", "Could not read exception queues. An unavailable queue must not be treated as empty."],
     ["job-monitor", "Independent scheduler watchdog", "Could not read durable monitoring state. Verify the database watchdog."],
   ];
-  tasks.forEach((task, i) => checks.push(task.status === "fulfilled" ? task.value : unavailable(failures[i][0], failures[i][1], failures[i][2])));
+  tasks.forEach((task, i) => {
+    const [id, label, detail] = failures[i];
+    if (task.status === "fulfilled") checks.push(task.value);
+    else if (id === "stripe-events" && task.reason?.statusCode === 401) {
+      checks.push({ id, label, state: "blocked", detail: "Stripe rejected the API key. Update the Shop key in Vercel and redeploy." });
+    } else checks.push(unavailable(id, label, detail));
+  });
   return { checkedAt: new Date().toISOString(), mode: env.EXPRESS_SANDBOX === "1" ? "Sandbox simulation" : "Stripe payments", checks, incidents, truncated };
 }

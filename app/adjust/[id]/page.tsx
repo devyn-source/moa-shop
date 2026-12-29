@@ -1,3 +1,4 @@
+import { customerProduct } from "@/lib/shop-offers";
 // Self-serve "adjust your order" — the configurator pre-filled from an existing
 // (unapproved) order. The customer changes placement / color / ink / artwork /
 // sizes and regenerates their proof. PUBLIC (token = order id).
@@ -67,7 +68,7 @@ export default async function AdjustPage({ params }: { params: Promise<{ id: str
           Order {order.orderNumber}: change the placement, garment colour, ink, artwork, or size run, then update your proof. Nothing is produced until you approve the new one.
         </p>
       </div>
-      <PdpConfigurator product={product} editOrder={seed} />
+      <PdpConfigurator product={customerProduct(product)} editOrder={seed} />
     </main>
   );
 }

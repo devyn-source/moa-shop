@@ -1,18 +1,21 @@
 import { PageHero } from "@/components/hx/PageHero";
+import { productionNotice } from "@/lib/delivery";
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Shipping Policy | MOA Shop" };
 
 export default function ShippingPolicyPage() {
   return (
     <main className="hx">
       <PageHero title="Shipping">
-        <p className="hx-body">Magnum Opus Agency, MOA Shop. Last updated June 2026.</p>
+        <p className="hx-body">Magnum Opus Agency, MOA Shop. Last updated December 2026.</p>
       </PageHero>
       <div className="hx-row hx-legal">
 
       <div style={{ fontSize: 14, lineHeight: 1.7, color: "var(--color-charcoal)", marginTop: 24, display: "grid", gap: 22 }}>
         <section>
           <h2 style={hStyle}>Lead times</h2>
-          <p>Every order is made to order. Each product page shows its full delivered lead time (production plus transit), and the clock starts when you <strong>approve your proof</strong>, not at checkout. Until you approve, nothing is produced and nothing ships.</p>
+          <p>We make each order after you <strong>approve your proof</strong>. Estimated delivery includes production and transit to your US address. We confirm dates for quoted styles with your quote.</p>
+          {productionNotice() && <p>{productionNotice()} Production and factory shipments resume March 1.</p>}
         </section>
         <section>
           <h2 style={hStyle}>How your order ships</h2>

@@ -12,13 +12,15 @@ import { StickyCta } from "@/components/landing/StickyCta";
 import { FaqItem } from "@/components/FaqItem";
 import { StyleTiles } from "@/components/hx/StyleTiles";
 import { HowRows } from "@/components/hx/HowRows";
-import { formatLeadTime } from "@/lib/pricing";
+import { deliveryEstimate } from "@/lib/delivery";
 import { ALL_FAQS } from "@/lib/faqs";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Custom Cut and Sew Merch for Smaller Orders | MOA Shop",
   description:
-    "Custom cut and sew in smaller runs. Every style is made to our own patterns. Design it on the garment, a proof by the next business day and one invoice.",
+    "Compare prices by quantity and preview custom artwork on MOA apparel and accessories. Runs start at 50 pieces per style.",
 };
 
 const stagger = (i: number) => ({ "--lp-i": i } as CSSProperties);
@@ -28,12 +30,13 @@ const stagger = (i: number) => ({ "--lp-i": i } as CSSProperties);
 export default async function LandingPage() {
   const [products, thumbs] = await Promise.all([getProducts(), listModelThumbs()]);
   const styles = products.filter((p) => !p.isBundleBuilder && p.category !== "packaging" && p.slug !== "test-sku");
+  const cards = collectionCards(styles, thumbs);
   const hoodie = styles.find(p => p.slug === "heavyweight-hoodie");
   const sample = hoodie && styleCard(hoodie).colours.find(c => c.label === "Jet Black");
   const methods = hoodie?.decorations.flatMap(({id,label,isAvailable}) =>
     isAvailable !== false && (id === "screen_print" || id === "embroidery" || id === "rubber_applique") ? [{ id, label }] : []) ?? [];
   const moq = Math.min(...styles.map((p) => p.moq));
-  const lead = Math.min(...styles.map((p) => p.leadTimeDays));
+  const earliest = styles.length ? deliveryEstimate(Math.min(...styles.map((p) => p.leadTimeDays))) : null;
   const faqs = ALL_FAQS.slice(0, 6);
   const clients: [string, string, number][] = [
     ["nike", "Nike", 26], ["burberry", "Burberry", 20], ["ralph-lauren", "Ralph Lauren", 19],
@@ -55,10 +58,10 @@ export default async function LandingPage() {
       <ScrollReveal />
       <StickyCta fromLabel={`${moq} piece minimum`} />
 
-      <HeroStage styles={collectionCards(styles, thumbs)} first="work-jacket">
+      <HeroStage styles={cards} first="work-jacket">
         <p className="hs-lede">Custom merch in smaller runs, cut and sewn to our own patterns.</p>
         <p className="hs-sub">{moq} piece minimum. Choose a colour and turn the garment to see both sides.</p>
-        <Link className="hx-btn" href="#styles">See all styles</Link>
+        <Link className="hx-btn" href="/shop">Shop all styles</Link>
       </HeroStage>
 
       <section className="hx-row hx-clients" aria-label="Clientele">
@@ -76,7 +79,7 @@ export default async function LandingPage() {
       <section className="hx-row hx-styles" id="styles">
         <div className="hx-head" data-reveal>
           <h2 className="hx-h2">The styles</h2>
-          <p className="hx-body">{styles.length} styles, {moq} piece minimum. Delivery starts at {formatLeadTime(lead)} after you approve the proof.</p>
+          <p className="hx-body">{cards.length} styles, {moq} piece minimum. {earliest && <>Earliest estimated delivery with proof approval today is <time dateTime={earliest.date}>{earliest.label}</time>. {earliest.pauseDays > 0 && "This includes the Chinese New Year break."}</>}</p>
         </div>
         <StyleTiles products={styles} thumbs={thumbs} from="landing" />
       </section>

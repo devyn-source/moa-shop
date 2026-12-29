@@ -1,10 +1,12 @@
 import type { CSSProperties } from "react";
+import { quoteOrdering } from "@/lib/launch";
 
 const STEPS = [
-  { t: "Pick a style", d: "Tees, hoodies, jackets, caps, beanies and totes, cut and sewn to our own patterns." },
-  { t: "Design it", d: "Choose the colour, upload your artwork and place it in inches. The price updates as you go." },
+  { t: "Pick a style", d: "Choose a tee, fleece, jacket, beanie or tote. Compare unit prices and totals at your quantity." },
+  { t: "Design it", d: "Choose a colour and add your artwork in the designer. For styles marked “Request a quote”, include your artwork details in the project form." },
+  quoteOrdering() ? { t: "Request a quote", d: "Copy your order details into the project form. We confirm the price and delivery date before you pay." } :
   { t: "Approve the proof", d: "Pay at checkout. Your proof arrives by the end of the next business day, and production waits for your approval." },
-  { t: "We make it", d: "Produced by our factory partners, quality checked and tracked to your door." },
+  { t: "We make it", d: "Once you approve the proof, we make your order, check each piece and send tracking when it ships." },
 ];
 
 // Four steps in the studio site's "What we do" type.

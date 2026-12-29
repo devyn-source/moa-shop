@@ -6,14 +6,22 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type DevelopmentStyle, previewCard, previewConfig } from "@/lib/development-styles";
 import type { StageHandle } from "@/components/studio3d/GarmentStage";
 import type { PlateView } from "@/lib/plates";
+import { QuoteRequest } from "@/components/hx/QuoteRequest";
+import { currency, round2 } from "@/lib/pricing";
+import { RunPrice } from "@/components/hx/RunPrice";
+import { offerTiers, volumeUnit } from "@/lib/shop-offers";
 import css from "./viewer.module.css";
 
 const Stage = dynamic(() => import("@/components/studio3d/GarmentStage"), { ssr:false });
-export default function SampleViewer({style,initial}:{style:DevelopmentStyle; initial:number}) {
+export default function SampleViewer({style,initial,initialQuantity,initialSide,today}:{
+  style:DevelopmentStyle; initial:number; initialQuantity?:number; initialSide:PlateView; today:string;
+}) {
+  const [qty, setQty] = useState(initialQuantity ?? 50);
+  const tiers = initialQuantity ? offerTiers(style.slug) : undefined;
   const config = useMemo(()=>previewConfig(style),[style]);
   const ref = useRef<StageHandle>(null);
   const [colour,setColour] = useState(initial);
-  const [side,setSide] = useState<PlateView>("front");
+  const [side,setSide] = useState<PlateView>(initialSide);
   const [ready,setReady] = useState(false);
   // Avoid mounting the WebGL stage on machines that cannot create a context.
   // Swatches and the two pre-rendered angles remain usable without it.
@@ -56,15 +64,19 @@ export default function SampleViewer({style,initial}:{style:DevelopmentStyle; in
       </div>
     </section>
     <section className={css.info}>
-      <div>Style {style.code} / {style.fit}</div><h1>{style.name}</h1>
+      <div>Style {style.code}{!tiers && " / " + style.fit}</div><h1>{style.name}</h1>
+      {tiers && <RunPrice unit={volumeUnit(tiers,qty)} today={today} quantity={qty} onChange={setQty} />}
       <p>{style.description}</p>
       <h2>Colour</h2>
       <div className={css.swatches}>{card.colours.map((v,i)=>
         <button key={v.hex} aria-pressed={colour===i} onClick={()=>setColour(i)}><i style={{background:v.hex}}/>{v.label}</button>)}</div>
+      {tiers && <QuoteRequest from={style.slug} selection={qty + "-" + chosen.label}
+        summary={[style.name, chosen.label, qty + " pieces", "One standard decoration",
+          currency(round2(qty * volumeUnit(tiers,qty))) + " before tax"].join(", ")} />}
       {ready && <><h2>Details</h2><div className={css.bar}>{style.details.map(d=>
         <button key={d.label} onClick={()=>ref.current?.inspect(d)}>{d.label}</button>)}</div></>}
       {error && <p role="alert">{error}</p>}
-      <p className={css.status}>Development sample / Preview only</p>
+      {!tiers && <p className={css.status}>Development sample / Preview only</p>}
     </section>
   </main>;
 }

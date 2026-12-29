@@ -110,8 +110,9 @@ export type CatalogProduct = {
   description: string;
   bestFor: string;
   visual: "hoodie" | "tee" | "pant" | "jacket" | "cap" | "tote" | "beanie";
-  defaultVendorId: string;
-  vendorUnitCostUsd: number;
+  defaultVendorId?: string;
+  vendorUnitCostUsd?: number;
+  volumePricing?: boolean;
   moq: number;
   leadTimeDays: number;
   isPublished: boolean;

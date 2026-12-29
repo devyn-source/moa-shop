@@ -4,7 +4,8 @@ import { isDeepStrictEqual } from "node:util";
 import { calculateOrderPrice, round2 } from "./pricing";
 import { getSupabase, orderLookupColumn } from "./supabase";
 import { seedProducts, seedVendors } from "./seed";
-import { isVisible } from "./launch";
+import { shopOffer } from "./shop-offers";
+import { isVisible, launchMode } from "./launch";
 import type {
   CatalogProduct,
   OrderInput,
@@ -38,10 +39,11 @@ function productRow(p: CatalogProduct, i = 0) {
 export async function getCheckoutCatalog(): Promise<CatalogProduct[]> {
   const {data,error} = await getSupabase().from("products").select("data");
   if (error || !data?.length) throw new Error("Catalog unavailable");
-  return data.map(row => row.data as CatalogProduct);
+  const products = data.map(row => row.data as CatalogProduct);
+  return launchMode() ? products.map(shopOffer) : products;
 }
 
-export async function getProducts({ includeDrafts = false } = {}): Promise<CatalogProduct[]> {
+async function readProducts(): Promise<CatalogProduct[]> {
   let products: CatalogProduct[];
   try {
     const supabase = getSupabase();
@@ -55,7 +57,12 @@ export async function getProducts({ includeDrafts = false } = {}): Promise<Catal
   } catch {
     products = seedProducts; // never break the catalog
   }
-  return products
+  return products;
+}
+
+export async function getProducts({ includeDrafts = false } = {}): Promise<CatalogProduct[]> {
+  const products = await readProducts();
+  return (launchMode() ? products.map(shopOffer) : products)
     .filter((product) => includeDrafts || isVisible(product))
     .sort((a, b) => a.sortOrder - b.sortOrder);
 }
@@ -71,7 +78,7 @@ export async function getProductById(id: string): Promise<CatalogProduct | null>
 }
 
 export async function updateProduct(id: string, input: ProductUpdateInput): Promise<CatalogProduct> {
-  const existing = await getProductById(id);
+  const existing = (await readProducts()).find(product => product.id === id);
   if (!existing) throw new Error("Product not found");
   const updated = { ...existing, ...input };
   const { error } = await getSupabase()

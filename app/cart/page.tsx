@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { QuoteRequest } from "@/components/hx/QuoteRequest";
 import { PageHero } from "@/components/hx/PageHero";
 import Image from "next/image";
 import { useMemo } from "react";
@@ -9,11 +10,15 @@ import { useCart, type CartItem } from "@/components/CartProvider";
 
 const CART_EASE = [0.22, 1, 0.36, 1] as const;
 import { groupCartItems } from "@/lib/bundle";
-import { currency } from "@/lib/pricing";
+import { currency, round2 } from "@/lib/pricing";
+import { needsRepricing } from "@/lib/shop-offers";
+import { productionNotice } from "@/lib/delivery";
 import { PR_BOX_PROMO, isPromoWithinWindow } from "@/lib/promo";
 
 function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string) => void }) {
-  const sizes = Object.entries(item.sizeQty);
+  const { byQuote } = useCart();
+  const stale = byQuote && needsRepricing(item);
+  const sizes = Object.entries(item.sizeQty).filter(([,n]) => n > 0);
   return (
     <div className="cart-line">
       <Link href={`/p/${item.slug}?edit=${item.lineId}`} className="cart-thumb" aria-label={`Reconfigure ${item.displayName}`}>
@@ -34,7 +39,7 @@ function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string)
         ) : (
           <span className="cart-line-ph">{item.skuCode}</span>
         )}
-        {!item.mockupUrls && item.artworkFileUrl ? <img className="cart-thumb-art" src={item.artworkFileUrl} alt="" loading="lazy" /> : null}
+        {!item.mockupUrls && item.artworkFileUrl && !/\.pdf(?:$|\?)/i.test(item.artworkFileUrl) ? <img className="cart-thumb-art" src={item.artworkFileUrl} alt="" loading="lazy" onError={e => { e.currentTarget.hidden = true; }} /> : null}
       </Link>
       <div className="cart-line-body">
         <div className="cart-line-top">
@@ -56,9 +61,9 @@ function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string)
         ) : null}
         <div className="cart-line-foot">
           <span className="cart-line-qty">
-            {item.quantity.toLocaleString()} units · {currency(item.perUnitUsd + item.decorationAdderUsd)}/unit
+            {item.quantity.toLocaleString()} units{!stale && " · " + currency(round2(item.perUnitUsd + item.decorationAdderUsd)) + "/unit"}
           </span>
-          <strong className="cart-line-total">{currency(item.totalUsd)}</strong>
+          <strong className="cart-line-total">{stale ? "Price on request" : currency(item.totalUsd)}</strong>
         </div>
       </div>
     </div>
@@ -66,7 +71,8 @@ function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string)
 }
 
 export default function CartPage() {
-  const { items, total, count, removeItem, removeBundle, hydrated } = useCart();
+  const { items, total, count, removeItem, removeBundle, hydrated, byQuote } = useCart();
+  const stale = byQuote && items.some(needsRepricing);
   const { bundles, singles } = useMemo(() => groupCartItems(items), [items]);
 
   return (
@@ -86,7 +92,7 @@ export default function CartPage() {
         </div>
       ) : (
         <>
-        {isPromoWithinWindow(PR_BOX_PROMO) && singles.length > 0 ? (
+        {!byQuote && isPromoWithinWindow(PR_BOX_PROMO) && singles.length > 0 ? (
           <Link href="/p/pr-box" className="cart-upsell">
             <div className="cart-upsell-text">
               <span className="cart-upsell-tag">{PR_BOX_PROMO.label}</span>
@@ -166,14 +172,26 @@ export default function CartPage() {
               {singles.length > 0 ? <div className="price-line"><span>Styles</span><strong>{singles.length}</strong></div> : null}
               <div className="price-line"><span>Total units</span><strong>{count.toLocaleString()}</strong></div>
               <div className="price-total-big" style={{ marginTop: 14 }}>
+                {stale ? <span className="price-total-sub">Pricing changed since your last visit. Reopen your design for an updated total or request a quote below.</span> : <>
                 <span className="from-label">Order total</span>
                 <span className="price-total-num">{currency(total)}</span>
-                <span className="price-total-sub">Before tax. Sign in at checkout to review proofs and track delivery.</span>
+                <span className="price-total-sub">Before tax. {byQuote ? "US delivery included." : "Sign in at checkout to review proofs and track delivery."}</span>
+                </>}
               </div>
+              {byQuote && productionNotice() && <p className="trust-note">{productionNotice()}</p>}
+              {byQuote ? (
+                <QuoteRequest from="cart" summary={items.map(item => [
+                  item.displayName, item.colorLabel, item.fabricLabel, item.quantity + " pieces",
+                  Object.entries(item.sizeQty).filter(([, n]) => n).map(([size, n]) => size + " " + n).join(" / "),
+                  item.decorationLabel,
+                  !needsRepricing(item) && currency(item.totalUsd) + " before tax",
+                ].filter(Boolean).join(", ")).join("\n")} />
+              ) : <>
               <Link href="/checkout" className="button button--lg button--full" style={{ marginTop: 12 }}>
                 Checkout
               </Link>
               <p className="trust-note">Sales tax is calculated at payment. Each style gets its own proof.</p>
+              </>}
             </div>
           </aside>
         </div>

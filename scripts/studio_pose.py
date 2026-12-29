@@ -8,7 +8,7 @@ import sys,ctypes as ct
 import numpy as np
 from studio_capture import study,ramp
 from studio_landmarks import front,both
-from scipy.ndimage import (label,binary_fill_holes,gaussian_filter, map_coordinates,
+from scipy.ndimage import (label,binary_fill_holes,gaussian_filter, map_coordinates, maximum_filter1d,
                            binary_erosion, distance_transform_edt, gaussian_filter1d)
 from scipy.spatial import cKDTree
 from scipy.interpolate import RBFInterpolator
@@ -338,6 +338,66 @@ def depth(k):
     print(k,'depth change (in)',np.round(np.percentile(new[:,2]-orig[:,2],[0,5,50,95,100]),2))
     data.tofile('cache/'+k+'-out')
 
+def ease_canvas_back(k):
+    """Keep the front pocket shaping and zip turn-out off the back of the jacket."""
+    p=np.fromfile(root/(k+'-p'),'<f8').reshape(-1,9)
+    f=np.fromfile(root/(k+'-f'),'<u4')
+    data=np.fromfile(root/(k+'-out'),'<f8').reshape(-1,10)
+    orig=data[:,:3].copy()
+    new=orig.copy()
+    x,y,z=orig.T
+    part=p[:,6]
+
+    # Read the two back side seams in horizontal slices below the armholes.
+    # Match their general sweep without mirroring either panel's folds. Move
+    # the inside of the sleeve with the seam, fading out before the elbow.
+    def envelope(height,width,mask,lo,hi,step,sigma,radius):
+        grid=np.arange(lo,hi+step*.5,step)
+        rows=np.rint((height[mask]-lo)/step).astype(int)
+        keep=(rows>=0)&(rows<len(grid))
+        ext=np.full_like(grid,-np.inf)
+        np.maximum.at(ext,rows[keep],width[mask][keep])
+        # Some sections of the fold have a coarser pitch than the body.
+        # Sample across adjacent columns so they do not imprint a sawtooth.
+        ext=maximum_filter1d(ext,2*round(radius/step)+1)
+        ok=np.isfinite(ext)
+        return grid,gaussian_filter1d(np.interp(grid,grid[ok],ext[ok]),sigma/step)
+    back=(part==0)&(z< -1.8)
+    h,right=envelope(y,-x,back,2.,21.,.06,.72,.12)
+    _,left=envelope(y,x,back,2.,21.,.06,.16,.12)
+    ease=np.interp(y,h,right-left)*ramp(21.,16.,y)
+    new[:,0]+=ease*ramp(5.,9.45,x)*ramp(14.,10.65,x)*ramp(.1,-2.85,z)
+
+    # Continuous turned rib at the back. Keep the turned edge and its
+    # underside together, easing up to the seam at the bottom of the body.
+    rib=np.isin(part,[12,13])&(z<-1.8)&(abs(x)<10)
+    u,hem=envelope(x,-y,rib,-9.5,9.5,.04,.095,.16)
+    line=-.535+.021*np.sin(.96*u+1.)+.015*np.sin(2.6*u)+.037*(u/9.5)**2
+    rear=ramp(-.12,-2.72,z)*ramp(10.48,9.18,abs(x))
+    # The zip facing compresses the front rib courses. Let the rear band
+    # recover its original stitch spacing and blend into the lower back.
+    new[:,0]+=(p[:,0]-x)*rear*ramp(8.7,6.1,abs(x))*ramp(6.8,2.,y)
+    new[:,1]+=rear*(np.interp(x,u,line+hem)*ramp(1.62,-.12,y)
+                    -.17*np.exp(-(x/6.3)**2)*ramp(.2,1.56,y)*ramp(4.,2.,y))
+
+    # Reduce the pull of the stop on the central rib. Preserve the folded
+    # edge by applying the same offset to the underside along each wale.
+    band=rib&(part==12)&(abs(x)<7.5)
+    i=np.rint((x[band]+7.5)*12).astype(int)
+    j=np.rint((y[band]+.6)*12).astype(int)
+    weights=np.zeros((35,181))
+    depthsum=np.zeros_like(weights)
+    np.add.at(weights,(j,i),1.)
+    np.add.at(depthsum,(j,i),z[band])
+    def surface(sigma):
+        return gaussian_filter(depthsum,sigma)/np.maximum(1e-9,gaussian_filter(weights,sigma))
+    press=surface((1.2,9.))-surface((1.2,1.))
+    delta=map_coordinates(press,[(np.maximum(y,-.13)+.6)*12,(x+7.5)*12],order=1,mode='nearest')
+    new[:,2]+=.89*delta*rear*ramp(5.7,2.1,abs(x))*ramp(1.95,1.43,y)
+    data[:,3:6]=normals(orig,f,data[:,3:6],new)
+    data[:,:3]=new
+    data.tofile(root/(k+'-out'))
+
 def register_angle(k):
     p,f,_,*_=prep(k)
     part=p[:,6]
@@ -405,6 +465,8 @@ if __name__ == '__main__':
             untuck(code)
         if code in views:
             depth(code)
+            if code == 'HJK101':
+                ease_canvas_back(code)
             if code == 'HDY101':
                 untuck(code)
             register_angle(code)

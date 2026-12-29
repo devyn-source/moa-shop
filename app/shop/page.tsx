@@ -1,3 +1,7 @@
+import { ShopCollection } from "@/components/hx/ShopCollection";
+import { shopDay } from "@/lib/delivery";
+import { launchMode } from "@/lib/launch";
+import { collectionCards } from "@/lib/style-cards";
 import { PageHero } from "@/components/hx/PageHero";
 import { StyleTiles } from "@/components/hx/StyleTiles";
 import { HowRows } from "@/components/hx/HowRows";
@@ -5,6 +9,8 @@ import { ScrollReveal } from "@/components/landing/ScrollReveal";
 import { getProducts } from "@/lib/store";
 import { listModelThumbs } from "@/lib/pattern-files";
 import type { Metadata } from "next";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Shop Custom Cut and Sew Merch | MOA Shop",
@@ -14,7 +20,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "MOA Shop: custom cut and sew in smaller runs",
     description:
-      "Pick a style cut and sewn to our own patterns, design it on the garment and get a proof by the next business day. Prices per unit, 50 piece minimum.",
+      "Compare unit prices and order totals for custom apparel and accessories. Choose a colour and preview your design in 3D.",
   },
 };
 
@@ -25,10 +31,12 @@ export default async function HomePage() {
   return (
     <main className="hx">
       <ScrollReveal />
-      <PageHero title="The styles">
-        <p className="hx-body">Choose a colour to preview each style. Prices include one artwork placement at the minimum quantity.</p>
-      </PageHero>
-      <section className="hx-row hx-row--tight"><StyleTiles products={products} thumbs={modelThumbs} from="shop" /></section>
+      {launchMode() ? <ShopCollection today={shopDay()} cards={collectionCards(products, modelThumbs)} /> : <>
+        <PageHero title="The styles">
+          <p className="hx-body">Choose a colour to preview each style. Prices include one artwork placement at the minimum quantity.</p>
+        </PageHero>
+        <section className="hx-row hx-row--tight"><StyleTiles products={products} thumbs={modelThumbs} from="shop" /></section>
+      </>}
       <HowRows />
       <div className="hx-endpad" />
     </main>

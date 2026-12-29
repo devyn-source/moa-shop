@@ -2,15 +2,24 @@ import { developments, previewCard } from "./development-styles";
 import plateIndex from "@/lib/plates.generated.json";
 import type { PlateManifest } from "@/lib/plates";
 import { calculateOrderPrice } from "@/lib/pricing";
-import type { CatalogProduct } from "@/lib/types";
+import { isLaunchSlug, launchMode } from "./launch";
+import { inquiryStyles, offerTiers, shopOrder } from "./shop-offers";
+import type { CatalogProduct, PriceTier } from "@/lib/types";
 
 type Sides = { front?: string; back?: string };
 export type StyleCard = Sides & {
-  slug: string; name: string; lead: number;
+  slug: string; name: string; lead: number; leadTimeDays?: number; tiers?: PriceTier[];
   colours: (Sides & { label: string; hex: string; href: string })[];
 } & ({preview?: false; from: number; moq: number} | {preview: true});
 
 export function collectionCards(products: CatalogProduct[], thumbs: Record<string,string>): StyleCard[] {
+  if (launchMode()) {
+    const cards: StyleCard[] = products.filter(p => isLaunchSlug(p.slug)).map(p => styleCard(p, thumbs[p.slug]));
+    for (const style of developments) {
+      if (inquiryStyles.includes(style.slug)) cards.push({ ...previewCard(style), tiers: offerTiers(style.slug) });
+    }
+    return cards.sort((a, b) => shopOrder.indexOf(a.slug) - shopOrder.indexOf(b.slug));
+  }
   const review = process.env.EXPRESS_SANDBOX === "1";
   const cards: StyleCard[] = products.filter(p=>!review || p.slug !== "dad-hat").map(p=>styleCard(p,thumbs[p.slug]));
   if (review) cards.splice(Math.min(3,cards.length),0,...developments.map(previewCard));
@@ -31,6 +40,7 @@ export function styleCard(p: CatalogProduct, thumb?: string): StyleCard & {previ
   const file = (f?: string) => f ? `/plates/${p.slug}/${f}` : undefined;
   return {
     slug: p.slug, name: p.displayName, from: entryPrice(p), moq: p.moq,
+    tiers: p.volumePricing ? p.priceTiers : undefined, leadTimeDays: p.leadTimeDays,
     colours: p.variants.map(v => {
       const hex = v.colorHex.toUpperCase(), views = m?.studioBlanks?.[hex];
       return { label: v.colorLabel, hex, front: file(views?.front), back: file(views?.back),

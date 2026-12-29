@@ -44,6 +44,7 @@ export type CartItem = {
 };
 
 type CartContextValue = {
+  byQuote: boolean;
   items: CartItem[];
   hydrated: boolean;
   count: number;
@@ -59,7 +60,7 @@ type CartContextValue = {
 const STORAGE_KEY = "moa-cart-v1";
 const CartContext = createContext<CartContextValue | null>(null);
 
-export function CartProvider({ children }: { children: React.ReactNode }) {
+export function CartProvider({ children, byQuote = false }: { children: React.ReactNode; byQuote?: boolean }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
@@ -105,8 +106,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const total = useMemo(() => items.reduce((sum, item) => sum + item.totalUsd, 0), [items]);
 
   const value = useMemo(
-    () => ({ items, hydrated, count, total, addItem, updateItem, addBundle, removeItem, removeBundle, clear }),
-    [items, hydrated, count, total, addItem, updateItem, addBundle, removeItem, removeBundle, clear]
+    () => ({ byQuote, items, hydrated, count, total, addItem, updateItem, addBundle, removeItem, removeBundle, clear }),
+    [byQuote, items, hydrated, count, total, addItem, updateItem, addBundle, removeItem, removeBundle, clear]
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

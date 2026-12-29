@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { needsRepricing } from "@/lib/shop-offers";
 import { useCart } from "./CartProvider";
 import { groupCartItems } from "@/lib/bundle";
 import { currency } from "@/lib/pricing";
@@ -11,7 +12,8 @@ import { currency } from "@/lib/pricing";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function CartButton() {
-  const { items, count, total, hydrated } = useCart();
+  const { items, count, total, hydrated, byQuote } = useCart();
+  const stale = byQuote && items.some(needsRepricing);
   const { bundles, singles } = useMemo(() => groupCartItems(items), [items]);
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -93,17 +95,17 @@ export function CartButton() {
                         {it.image ? <Image src={it.image} alt="" width={1600} height={2000} sizes="34px" /> : null}
                       </span>
                       <span className="cart-pop-name">{it.displayName} · {it.quantity.toLocaleString()} units</span>
-                      <span className="cart-pop-price">{currency(it.totalUsd)}</span>
+                      <span className="cart-pop-price">{byQuote && needsRepricing(it) ? "Price on request" : currency(it.totalUsd)}</span>
                     </div>
                   ))}
                 </div>
                 <div className="cart-pop-total">
                   <span>Total</span>
-                  <strong>{currency(total)}</strong>
+                  <strong>{stale ? "Review cart" : currency(total)}</strong>
                 </div>
                 <div className="cart-pop-actions">
-                  <Link href="/cart" className="button button--full">View cart</Link>
-                  <Link href="/checkout" className="cart-pop-checkout">Checkout</Link>
+                  <Link href="/cart" className="button button--full">{byQuote ? "Review cart and request a quote" : "View cart"}</Link>
+                  {!byQuote && <Link href="/checkout" className="cart-pop-checkout">Checkout</Link>}
                 </div>
               </>
             )}

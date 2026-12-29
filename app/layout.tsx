@@ -13,7 +13,7 @@ import { AccountNav } from "@/components/AccountNav";
 import { AnalyticsProviders } from "@/components/AnalyticsProviders";
 import { PromoBanner } from "@/components/PromoBanner";
 import { ToastProvider } from "@/components/ToastProvider";
-import { launchMode } from "@/lib/launch";
+import { launchMode, quoteOrdering } from "@/lib/launch";
 import { moaClerkAppearance, moaAuthLocalization } from "@/lib/clerk-appearance";
 
 const clerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
@@ -25,7 +25,7 @@ function MaybeClerk({ children }: { children: React.ReactNode }) {
 
 const SITE = process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://shop.magnumopus.agency";
 const TITLE = "MOA Shop, Custom cut and sew for smaller orders";
-const DESC = "Fully custom apparel and accessories for smaller orders, cut and sewn to our own patterns. Design it on the garment, pay at checkout and get your production proof by the next business day. From the Magnum Opus Agency studio.";
+const DESC = "Fully custom apparel and accessories for smaller orders, cut and sewn to our own patterns. Choose a colour and quantity, compare prices and preview your artwork in 3D. From the Magnum Opus Agency studio.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
   keywords: [
     "custom cut and sew", "custom apparel", "small batch apparel", "made to order merch",
     "branded merchandise", "screen printing", "embroidery", "custom hoodies", "custom t-shirts",
-    "custom hats", "product design studio", "Magnum Opus Agency", "MOA",
+    "custom beanies", "product design studio", "Magnum Opus Agency", "MOA",
   ],
   alternates: { canonical: SITE },
   openGraph: {
@@ -72,7 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="skip-link">Skip to content</a>
         <HeaderScroll />
         <ProximityFX />
-        <CartProvider>
+        <CartProvider byQuote={quoteOrdering()}>
         <ToastProvider>
         {launchMode() ? null : <PromoBanner />}
         <header className="site-header">
@@ -80,7 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Image className="brand-logo" src="/brand/logos/moa-mark-nav.svg" alt="MOA" width={45} height={35} priority unoptimized />
           </Link>
           <nav className="site-nav" aria-label="Primary navigation">
-            <NavLink href="/shop">Styles</NavLink>
+            <NavLink href="/shop">Shop</NavLink>
             <NavLink href="/faq">Questions</NavLink>
             <AccountNav />
             <CartButton />
@@ -91,7 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Image className="ft-logo" src="/brand/logos/moa-logo.png" alt="MOA Magnum Opus" width={2104} height={766} sizes="(max-width: 760px) 60vw, 420px" />
           <nav className="ft-nav" aria-label="Footer">
             <div className="ft-col">
-              <Link href="/shop">Styles</Link>
+              <Link href="/shop">Shop</Link>
               <Link href="/orders">My orders</Link>
               <Link href="/cart">Cart</Link>
               <Link href="/faq">Questions</Link>

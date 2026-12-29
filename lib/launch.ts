@@ -10,7 +10,6 @@ export const LAUNCH_STYLES = [
   "heavyweight-hoodie",
   "work-jacket",
   "track-jacket",
-  "dad-hat",
   "rib-knit-beanie",
   "standard-tote",
 ] as const;
@@ -20,6 +19,12 @@ export const CLOSED_PREFIXES = ["/p/pr-box", "/samples", "/for/", "/adjust", "/s
 
 export function launchMode(): boolean {
   return process.env.EXPRESS_CHECKOUT === "1";
+}
+
+// Make real enquiries available instead of directing buyers through
+// a simulated transaction. Order history and payment recovery are separate.
+export function quoteOrdering(): boolean {
+  return launchMode() && (process.env.EXPRESS_SANDBOX === "1" || process.env.EXPRESS_CHECKOUT_PAUSED === "1");
 }
 
 export function isLaunchSlug(slug: string): boolean {

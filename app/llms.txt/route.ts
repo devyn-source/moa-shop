@@ -2,7 +2,10 @@
 // MOA Shop for AI answer engines (ChatGPT, Perplexity, Google AI Overviews,
 // Claude, Gemini) to read, understand, and cite accurately. Generated from the
 // live catalog so the facts are always current.
+import { launchMode, quoteOrdering } from "@/lib/launch";
+import { collectionCards } from "@/lib/style-cards";
 import { getProducts } from "@/lib/store";
+import { deliveryEstimate, productionNotice } from "@/lib/delivery";
 
 export const dynamic = "force-dynamic";
 const SITE = process.env.NEXT_PUBLIC_SITE_ORIGIN || "https://shop.magnumopus.agency";
@@ -11,46 +14,32 @@ const usd = (n: number) => `$${Math.round(n).toLocaleString()}`;
 export async function GET() {
   let products: Awaited<ReturnType<typeof getProducts>> = [];
   try {
-    products = (await getProducts()).filter((p) => p.isPublished);
+    products = await getProducts();
   } catch {
     /* fall through with empty list */
   }
-  const minLead = products.length ? Math.min(...products.map((p) => p.leadTimeDays)) : null;
+  const leadTimes = products.filter(p => !p.isBundleBuilder && p.category !== "packaging" && p.slug !== "test-sku").map(p => p.leadTimeDays);
+  const minLead = leadTimes.length ? deliveryEstimate(Math.min(...leadTimes)).days : null;
 
-  const productLines = products
-    .map((p) => {
-      const from = p.priceTiers.length ? usd(Math.min(...p.priceTiers.map((t) => t.perUnitUsd))) : "on request";
-      return `- [${p.displayName}](${SITE}/p/${p.slug}): ${p.headline || p.bestFor || p.category} From ${from}/unit, minimum ${p.moq} units.`;
-    })
-    .join("\n");
+  const productLines = collectionCards(products, {}).map(c => {
+    const path = c.preview ? "preview/" : "p/";
+    const tiers = c.tiers?.map(t => usd(t.perUnitUsd) + " each at " + t.minQty).join(", ");
+    const price = tiers ?? (c.preview ? "Preview" : usd(c.from) + " each at " + c.moq);
+    return `- [${c.name}](${SITE}/${path}${c.slug}) ${price}${c.preview && tiers ? ". Request a quote." : ""}`;
+  }).join("\n");
 
   const md = `# MOA Shop by Magnum Opus Agency
 
-> MOA Shop is the self-serve lane for smaller orders from Magnum Opus Agency (MOA), a Los Angeles product design studio. Every style is custom cut and sewn to MOA's own patterns. Customers design their piece on the garment and pay the full total at checkout. The MOA team prepares a production proof by 5 p.m. Pacific on the next business day (Monday to Friday). Production is released only after customer approval.
-
-## What MOA Shop is
-- Fully custom apparel and accessories for smaller orders, cut and sewn to MOA's own patterns.
-- Six styles at launch: heavyweight tee, pullover hoodie, fleece sweatpant, dad cap, rib knit beanie and canvas tote.
-- Fixed per-style price ladders by quantity. No quotes and no sales calls.
-- Operated by Magnum Opus Agency, a product design, development and production studio.
-- Best for brands, companies, events, tours, creators and teams ordering their own branded product.
+MOA makes custom apparel and accessories in smaller runs, cut and sewn to our own patterns.
 
 ## How it works
-1. Choose a style, colour and fabric.
-2. Upload your artwork and place it on the 3D garment. Choose a decoration method and Pantone ink colours.
-3. Build your size run above the style's minimum and pay the full order total by card at checkout.
-4. The MOA team prepares your proof by the next business day. Approve each piece or request a change in your account. The first proof and one revision round are included.
-5. Approve the final production proof for each piece. No second payment is needed.
-6. MOA produces the order to spec with its partner factories, runs QC and ships it with tracking.
-
-## Key facts
-- Decoration: screen printing, embroidery and rubber appliqué, with woven labels as an add-on.
-- Pricing: fixed quantity-based price ladders per style.
-- Lead time: typically from ${minLead ?? "about 30"} days after proof approval and payment.
-- Nothing is produced until the customer approves the proof and pays the invoice.
+1. Choose a style, colour and quantity. ${launchMode() ? "Each style starts at 50 pieces. Unit prices include one standard decoration and US delivery before tax." : "Each product page shows the minimum quantity."}
+2. Preview the garment in 3D. Where the designer is available, upload artwork, choose decoration and set your size mix.
+3. ${quoteOrdering() ? "Request a quote from your cart or a style marked Request a quote. The studio confirms pricing and delivery before payment." : "Order through checkout or request a quote for styles without a designer."}
+4. Approve the proof before production. ${minLead ? "With proof approval today, estimated delivery starts at " + minLead + " days, depending on the style." : ""} ${productionNotice()}
 
 ## Products
-${productLines || "(Styles loading.)"}
+${productLines || "See the shop for current styles."}
 
 ## Important pages
 - Shop home: ${SITE}
@@ -61,7 +50,7 @@ ${productLines || "(Styles loading.)"}
 - Privacy Policy: ${SITE}/privacy
 
 ## About Magnum Opus Agency
-Magnum Opus Agency (MOA) is a product design studio that designs, develops and produces custom product for brands, artists and companies. MOA Shop is its self-serve lane for smaller orders.
+Magnum Opus Agency (MOA) is a product design studio that designs, develops and produces custom product for brands, artists and companies. MOA Shop serves smaller orders.
 
 ## Contact
 - Email: production@magnumopus.agency

@@ -25,7 +25,7 @@ export const developments: DevelopmentStyle[] = [
    fit:"Size M",colours:[navy,["Bone","#D6D1C0"],["Vintage Black","#373538"],forest],
    details:[detail("Collar",[0,25.45,1.2],18,13,11.5),detail("Zip",[0,21.32,2.67],-9,0,10),detail("Cuff",[12,.31,1.1],26,0,7.72)]}
 ];
-const version = (s: DevelopmentStyle) => s.code === "CAP101" ? 3 : 6;
+const version = (s: DevelopmentStyle) => s.code === "CAP101" ? 3 : s.code === "HJK101" ? 7 : 6;
 export function previewConfig(s: DevelopmentStyle): Studio3DStyle {
   return {sample:true,details:s.details,model:"/studio3d/development/"+s.slug+".glb?v="+version(s),
     fabric:s.fabric, tileIn:s.fabric==="twill"?1.02:1.25,relief:s.fabric==="twill"?.52:.64,roughness:.91,sheen:s.fabric==="twill"?.07:.16,polar:s.fabric==="twill"?76.4:90,backdropShadow:true,

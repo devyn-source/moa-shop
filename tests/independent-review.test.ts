@@ -78,7 +78,7 @@ describe("independent catalog review", () => {
     expect(() => validateCheckoutSelection(p, { ...item, sizeBreakdown: { [p.sizes[0]]: p.moq + 1, invalid: -1 } })).toThrow();
   });
 
-  it("replays an interrupted paid cart with one unchanged reference, all eight lines and exact cents", async () => {
+  it("replays an interrupted paid cart with one unchanged reference, every launch style and exact cents", async () => {
     const lines = orderLines();
     store.getCheckoutOrders.mockImplementation(async () => structuredClone(lines));
     store.setOrderFulfillment.mockImplementation(async (id, patch) => {
@@ -102,7 +102,7 @@ describe("independent catalog review", () => {
     expect(retry).toEqual(first);
     expect(retry.payment).toEqual(payment);
     expect(retry.sandbox).toBe(true);
-    expect(retry.lines).toHaveLength(8);
+    expect(retry.lines).toHaveLength(catalog.length);
     for (const [i, o] of lines.entries()) {
       expect(retry.lines[i]).toMatchObject({
         shopOrderId: o.id, productSlug: catalog[i].slug, qty: o.quantity,
