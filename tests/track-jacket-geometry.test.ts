@@ -1,3 +1,4 @@
+import { cutPoint } from "./garment-cut";
 import { readFile } from "node:fs/promises";
 import { Box3, Mesh, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -22,14 +23,16 @@ it("keeps the finished nylon mesh, print inches and proof lens in register", asy
   const chart = specs[slug].sizeChart.poms;
   const medium = (name: string) => chart.find(row => row.name === name && !row._assumed)!.bySize.M;
   const points = Array.from({length: position.count}, (_, i) => ({
-    p: new Vector3().fromBufferAttribute(position, i).applyMatrix4(cloth.matrixWorld),
+    p: cutPoint(cloth, i),
     u: (uv.getX(i) - .5) * 64, v: (uv.getY(i) - .5) * 64,
     part: Math.round(255 * color.getY(i)), front: color.getZ(i) > .5, back: color.getW(i) > .5,
   }));
   const hps = medium("FRONT BODY LENGTH");
   const box = new Box3().setFromPoints(points.map(q=>q.p));
-  const mid = box.getCenter(new Vector3()), span = box.getSize(new Vector3());
-  expect(Math.abs(span.x/span.y - .845)).toBeLessThan(.018);
+  const size = box.getSize(new Vector3());
+  const posed = new Box3().setFromObject(cloth, true);
+  const mid = posed.getCenter(new Vector3()), span = posed.getSize(new Vector3());
+  expect(Math.abs(size.x/size.y - .845)).toBeLessThan(.018);
   expect(Math.abs(mid.x)).toBeLessThan(.03);
 
   const index = cloth.geometry.index!;

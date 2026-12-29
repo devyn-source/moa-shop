@@ -11,10 +11,10 @@
    plates for 3D. Account for the blank margins of each view. */
 .plate {
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);height:auto;max-width:none;
-  width:min(105.2cqw,92.9cqh);
+  width:min(100cqw,101.4cqh);
   filter:drop-shadow(.5vmin .83vmin .88vmin rgba(37,26,19,.21)) drop-shadow(.11vmin .19vmin .21vmin rgba(37,26,19,.10));
 }
-.stage[data-sample="canvas"] .plate {width:min(103.7cqw,92.9cqh)}
+.stage[data-sample="canvas"] .plate {width:min(105.13cqw,92.9cqh)}
 .stage[data-sample="twill"] .plate {width:min(100cqw,129.2cqh)}
 .stage[data-sample="twill"][data-side="back"] .plate {width:min(100cqw,161.3cqh)}
 @media(max-width:600px){.plate{filter:drop-shadow(2px 3px 4px rgba(37,26,19,.24))}}

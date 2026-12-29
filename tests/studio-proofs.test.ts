@@ -21,6 +21,17 @@ describe.each(LAUNCH_STYLES)("3D catalogue / %s", slug => {
     const a = cloth.attributes;
     for (const key of ["_BEND","COLOR_0","TEXCOORD_0","NORMAL"])
       expect(accessors[a[key]].count).toBe(accessors[a.POSITION].count);
+    // The legacy buckle cap remains outside the ten-style review.
+    if (slug !== "dad-hat") {
+      for (const key of ["_KEY0", "_KEY1", "_SCATTER"]) {
+        expect(accessors[a[key]]).toMatchObject({
+          normalized: true, type: "VEC4", componentType: 5121, count: accessors[a.POSITION].count,
+        });
+      }
+      if (slug !== "rib-knit-beanie") expect(accessors[a._GRAIN]).toMatchObject({
+        normalized: true, type: "VEC2", componentType: 5123, count: accessors[a.POSITION].count,
+      });
+    }
     expect(new Set(style.details.map(d => d.label)).size).toBe(slug === "work-jacket" ? 5 : slug === "track-jacket" ? 4 : 3);
     if (slug === "rib-knit-beanie") {
       expect(accessors[a._RIB]).toMatchObject({

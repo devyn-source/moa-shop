@@ -9,9 +9,11 @@ import { ContactShadows, OrbitControls, useGLTF, useTexture } from "@react-three
 import { MeshBVH, acceleratedRaycast } from "three-mesh-bvh";
 import * as THREE from "three";
 import type { PlatePlacement, PlateView } from "@/lib/plates";
-import { fabricUrl, type Studio3DStyle, type StudioDetail } from "@/lib/studio3d";
+import { fabricUrl, trimUrl, liningUrl, type Studio3DStyle, type StudioDetail } from "@/lib/studio3d";
 import { trimShade } from "@/lib/trim-shade";
-import { capBounds, capContact, capElevation, capOutline, lightSamples, setFabricSheen, studioHardware, toteContact } from "./sample-studio";
+import { captureUrls } from "./study";
+import { yarnEnds } from "./fibres";
+import { orientStudio, studioDepthRadius, setStudioDepth, groundUrl, capBounds, orbitBounds, studioFloor, capContact, capElevation, capOutline, lightSamples, setFabricSheen, studioHardware } from "./sample-studio";
 import { artTextures, garmentUniforms, makeGarmentMaterial, MAX_ART } from "./material";
 
 type MoveCamera = (factor: number, fit?: PlateView, detailView?: StudioDetail) => void;
@@ -38,7 +40,10 @@ export type GarmentStageProps = {
 };
 
 const METHOD: Record<string, number> = { screen_print: 0, embroidery: 1, rubber_applique: 2 };
-const clothTextures = (s: Studio3DStyle) => s.detail ? [fabricUrl(s), s.detail.url] : [fabricUrl(s)];
+const clothTextures = (s: Studio3DStyle) => {
+  const trim = s.detail?.url ?? trimUrl(s);
+  return [fabricUrl(s), trim, liningUrl(s), ...captureUrls(s)].filter((url): url is string => !!url);
+};
 // A long studio lens keeps silhouettes consistent with the orthographic catalogue.
 const fieldOfView = (style: Studio3DStyle) => style.fabric === "twill" && !style.sample ? 22 : 3;
 const still = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -66,8 +71,16 @@ function useParts(url: string): Parts {
       }
       g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
       g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setAttribute("aData", new THREE.BufferAttribute(data, 4));
-      // Preserve the packed, normalized angular visibility from Blender.
+      // Preserve the baked visibility and two-sided diffuse transport.
       if (src.attributes._bend) g.setAttribute("aBend", src.attributes._bend);
+      if (src.attributes._key0) g.setAttribute("_key0", src.attributes._key0);
+      if (src.attributes._key1) g.setAttribute("_key1", src.attributes._key1);
+      if (src.attributes._scatter) g.setAttribute("_scatter", src.attributes._scatter);
+      if (src.attributes._grain) g.setAttribute("_grain", src.attributes._grain);
+      if (src.attributes._cut) g.setAttribute("_cut", src.attributes._cut);
+      if (src.attributes._angle) g.setAttribute("_angle", src.attributes._angle);
+      if (src.attributes._photo) g.setAttribute("_photo", src.attributes._photo);
+      if (src.attributes._profile) g.setAttribute("_profile", src.attributes._profile);
       if (src.attributes._rib) g.setAttribute("_rib", src.attributes._rib);
       g.setIndex(src.index ? new THREE.BufferAttribute(new Uint32Array(src.index.array), 1) : null);
       if ((mesh.material as THREE.Material).name === "metal") {
@@ -86,18 +99,33 @@ type Drag = { id: string; mode: "move" | "size"; du: number; dv: number };
 function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enabled: boolean } | null>; parts: Parts }) {
   const { config, hex, heather, placements, editable, selectedId, badIds, onChange, onSelect, onReady, parts, controls } = props;
   const { gl, camera, invalidate, raycaster } = useThree();
-  const [fabric, sewn] = useTexture(clothTextures(config));
+  const maps = useTexture(clothTextures(config));
+  const baseCount = maps.length - captureUrls(config).length;
+  const [fabric, sewn, lining] = maps.slice(0, baseCount);
+  const [photo, profile] = maps.slice(baseCount);
   const uniforms = useMemo(() => {
     fabric.wrapS = fabric.wrapT = THREE.RepeatWrapping; fabric.colorSpace = THREE.NoColorSpace; fabric.anisotropy = 8; fabric.needsUpdate = true;
-    const u = garmentUniforms(fabric, config), d = config.detail;
-    if (d && sewn) {
+    const u = garmentUniforms(fabric, config, photo, profile), d = config.detail;
+    if (sewn) {
       sewn.colorSpace = THREE.NoColorSpace; sewn.anisotropy = 8; sewn.needsUpdate = true;
-      u.uDetail.value = sewn; u.uBox.value.set(d.halfW, d.bottom, d.top, 1);
+      u.uDetail.value = sewn;
+      if (d) u.uBox.value.set(d.halfW, d.bottom, d.top, 1);
+      else sewn.wrapS = sewn.wrapT = THREE.RepeatWrapping;
+    }
+    if (lining) {
+      lining.wrapS = lining.wrapT = THREE.RepeatWrapping;
+      lining.colorSpace = THREE.NoColorSpace; lining.anisotropy = 8; lining.needsUpdate = true;
+      u.uLining.value = lining;
     }
     return u;
-  }, [fabric, sewn, config]);
+  }, [fabric, sewn, lining, photo, profile, config]);
   const material = useMemo(() => makeGarmentMaterial(uniforms, config), [uniforms, config]);
   useEffect(() => () => material.dispose(), [material]);
+  const lint = useMemo(() => yarnEnds(parts.cloth, material.color, config), [parts.cloth, material, config]);
+  useEffect(() => () => {
+    lint?.geometry.dispose();
+    lint?.material.dispose();
+  }, [lint]);
   const mesh = useRef<THREE.Mesh>(null);
   // Colour change: a short dye fade rather than a hard cut.
   const target = useMemo(() => new THREE.Color(hex), [hex]);
@@ -169,7 +197,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
     const d = parts.cloth.attributes.aData; const f = e.face; if (!f) return 0;
     return d.getZ(f.a) > 0.5 ? 1 : d.getW(f.a) > 0.5 ? 2 : 0;
   };
-  const inchPerPx = () => { const cam = camera as THREE.PerspectiveCamera; return (2 * cam.position.length() * Math.tan((cam.fov * Math.PI) / 360)) / gl.domElement.clientHeight; };
+  const inchPerPx = () => { const cam = camera as THREE.PerspectiveCamera; return (2 * cam.position.length() * Math.tan((cam.fov * Math.PI) / 360) / cam.zoom) / gl.domElement.clientHeight; };
 
   const live = useRef({ placements, onChange }); live.current = { placements, onChange };
   useEffect(() => {
@@ -207,6 +235,7 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
     gl.domElement.style.cursor = d ? (d.mode === "size" ? "nwse-resize" : "move") : "";
   };
 
+  const floor = groundUrl(config);
   const told = useRef(false);
   const artReady = placements.every(p => arts.current.has(p.artUrl));
   useEffect(() => { told.current = false; invalidate(); }, [urls, artReady, invalidate]);
@@ -215,6 +244,9 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   return (
     <group>
       <mesh name="studio-cloth" ref={(m) => { mesh.current = m; if (m) m.raycast = acceleratedRaycast; }} geometry={parts.cloth} material={material} onPointerDown={editable && placements.length ? onDown : undefined} onPointerMove={editable && placements.length ? onHover : undefined} onPointerOut={editable && placements.length ? () => { if (!drag) gl.domElement.style.cursor = ""; } : undefined} />
+      {lint && <primitive object={lint} />}
+      {config.sample && config.fabric === "twill" && <VisorContact floor={parts.box.min.y} />}
+      {floor && <FloorContact box={parts.box} config={config} url={floor} dye={material.color} />}
       {parts.metal ? <mesh geometry={parts.metal} castShadow>
         <meshStandardMaterial {...studioHardware(config)} />
       </mesh> : null}
@@ -222,10 +254,18 @@ function Garment(props: GarmentStageProps & { controls: React.RefObject<{ enable
   );
 }
 
-const canvasTote = (s: Studio3DStyle) => s.fabric === "canvas" && !s.sample && !s.cordCollar;
+function VisorContact({ floor }: { floor:number }) {
+  const shadow = useMemo(() => capContact(floor), [floor]);
+  useEffect(() => () => {
+    shadow.geometry.dispose();
+    shadow.material.dispose();
+  }, [shadow]);
+  return <primitive object={shadow} />;
+}
 
-function FloorContact({ floor, tote }: { floor:number; tote:boolean }) {
-  const shadow = useMemo(() => tote ? toteContact(floor) : capContact(floor), [floor,tote]);
+function FloorContact({ box, config, url, dye }: { box:THREE.Box3; config:Studio3DStyle; url:string; dye:THREE.Color }) {
+  const map = useTexture(url);
+  const shadow = useMemo(() => studioFloor(box,config,map,dye), [box,config,map,dye]);
   useEffect(() => () => {
     shadow.geometry.dispose();
     shadow.material.dispose();
@@ -235,26 +275,27 @@ function FloorContact({ floor, tote }: { floor:number; tote:boolean }) {
 
 // Light rig and camera. The rig turns with the camera, so the garment reads as
 // turning on a stand under fixed studio light and the back is lit like the front.
-function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expanded, onDetail }: Pick<GarmentStageProps,"expanded"|"onDetail"> & { spin?: boolean; config: Studio3DStyle; cap?: THREE.BufferGeometry; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<MoveCamera> }) {
+function Rig({ config, box, geometry, view, controls, onFacing, zoomRef, spin, expanded, onDetail }: Pick<GarmentStageProps,"expanded"|"onDetail"> & { spin?: boolean; config: Studio3DStyle; geometry: THREE.BufferGeometry; box: THREE.Box3; view: PlateView; controls: React.RefObject<any>; onFacing?: (v: PlateView) => void; zoomRef: React.RefObject<MoveCamera> }) {
   const { camera, size, scene, invalidate, gl } = useThree();
   const rig = useRef<THREE.Group>(null);
   useLayoutEffect(() => {
-    if (rig.current) return lightSamples(gl,scene,rig.current);
-  }, [gl, scene]);
+    if (rig.current) return lightSamples(gl,scene,rig.current,config.fabric === "twill");
+  }, [gl, scene, config.fabric]);
 
-  const outline = useMemo(() => cap && capOutline(cap,box.getCenter(new THREE.Vector3())), [cap,box]);
-  const { centre, dist } = useMemo(() => {
+  const hat = !!config.sample && config.fabric === "twill";
+  const outline = useMemo(() => capOutline(geometry,box.getCenter(new THREE.Vector3())), [geometry,box]);
+  const { centre, dist, span, depthRadius } = useMemo(() => {
     const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), t = Math.tan((fieldOfView(config) * Math.PI) / 360), aspect = size.width / Math.max(1, size.height);
     const polar = THREE.MathUtils.degToRad(config.polar ?? 90);
-    const bounds = outline && capBounds(outline,0,Math.PI/2-polar);
+    const bounds = hat ? capBounds(outline,0,Math.PI/2-polar) : null;
     const tall = s.y*Math.sin(polar) + s.z*Math.abs(Math.cos(polar));
     const height = Math.max(bounds?.height ?? tall,(bounds?.width ?? s.x)/Math.max(.25,aspect));
-    return { centre:c, dist:height*1.12/(2*t) };
-  }, [box, size.width, size.height, config, outline]);
+    return { centre:c, depthRadius:studioDepthRadius(s, hat || !!groundUrl(config)), dist:height*1.12/(2*t), span: { width:s.x, height:tall } };
+  }, [box, size.width, size.height, config, outline, hat]);
   // A small logo needs the same close framing on a long sleeve and a cap.
   const nearest = Math.min(dist * .22, 2.5 / Math.tan(THREE.MathUtils.degToRad(fieldOfView(config) / 2)));
   const restAngle = (side: PlateView) => THREE.MathUtils.degToRad(
-    outline ? 90 - capElevation(side === "back" ? Math.PI : 0) : config.polar ?? 90
+    hat ? 90 - capElevation(side === "back" ? Math.PI : 0) : config.polar ?? 90
   );
   const anim = useRef<{ az: number; pol: number; d: number } | null>(null);
   const held = useRef(false);
@@ -360,15 +401,17 @@ function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expand
       controls.current?.update(); invalidate(); off.copy(camera.position).sub(focus()); sph.setFromVector3(off);
     }
     else if (spin && !held.current && !still()) { put(sph.radius, sph.phi, sph.theta - Math.min(dt, 0.05) * 0.32); controls.current?.update(); invalidate(); off.copy(camera.position).sub(focus()); sph.setFromVector3(off); }
-    // Keep the lamp group and the reflection cards locked to the same lens.
+    // The reflection cards follow the lens. The three lamps turn around the garment.
     scene.environmentRotation.set(sph.phi - Math.PI/2, sph.theta, 0, "YXZ");
-    if (rig.current) rig.current.rotation.copy(scene.environmentRotation);
-    if (outline && camera instanceof THREE.PerspectiveCamera && size.width && size.height) {
+    if (rig.current) orientStudio(rig.current, config, sph.theta, Math.PI/2 - sph.phi);
+    if (camera instanceof THREE.PerspectiveCamera && size.width && size.height) {
+      // Both view-offset calls below update the projection matrix.
+      setStudioDepth(camera, sph.radius, depthRadius + focus().distanceTo(centre));
       if (shot.current) {
         camera.zoom = 1;
         camera.clearViewOffset();
       } else {
-        const bounds = capBounds(outline,sph.theta,Math.PI/2-sph.phi);
+        const bounds = orbitBounds(outline, sph.theta, Math.PI/2 - sph.phi, span.width, span.height, hat);
         const height = 1.12*Math.max(bounds.height,bounds.width*size.height/size.width);
         camera.zoom = 2*dist*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/height;
         const pixels = size.height / height * dist / sph.radius;
@@ -388,7 +431,7 @@ function Rig({ config, box, cap, view, controls, onFacing, zoomRef, spin, expand
     <>
       <group ref={rig} name="studio-lights" />
       <OrbitControls ref={controls} enablePan={!!expanded} screenSpacePanning enableDamping dampingFactor={0.07} rotateSpeed={0.75} minDistance={nearest} maxDistance={dist * 1.15}
-        minPolarAngle={Math.PI * 0.26} maxPolarAngle={Math.PI * 0.62}
+        minPolarAngle={Math.PI * 0.26} maxPolarAngle={hat ? Math.PI / 2 : Math.PI * 0.62}
         onStart={() => { shot.current = null; anim.current = null; held.current = true; }}
         onEnd={() => { off.copy(camera.position).sub(focus()); sph.setFromVector3(off); const v: PlateView = Math.abs(sph.theta) > Math.PI / 2 ? "back" : "front"; if (v !== facing.current) { facing.current = v; onFacing?.(v); } }} />
     </>
@@ -399,13 +442,12 @@ function Scene(props: GarmentStageProps & { zoomRef: React.RefObject<MoveCamera>
   const parts = useParts(props.config.model);
   const controls = useRef<any>(null);
   const s = parts.box.getSize(new THREE.Vector3());
-  const bag = canvasTote(props.config);
+  const standing = groundUrl(props.config);
   return (
     <>
       <Garment {...props} parts={parts} controls={controls} />
-      {(bag || (props.config.sample && props.config.fabric === "twill")) && <FloorContact floor={parts.box.min.y} tote={bag} />}
-      <Rig config={props.config} box={parts.box} cap={props.config.sample && props.config.fabric === "twill" ? parts.cloth : undefined} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} spin={props.spin} expanded={props.expanded} onDetail={props.onDetail} />
-      {!bag && !props.config.backdropShadow && <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={0.32} scale={Math.max(s.x, s.z) * 1.7} blur={2.55} far={Math.min(s.y*.5,3.2)} resolution={512} color="#2a221a" />}
+      <Rig config={props.config} box={parts.box} geometry={parts.cloth} view={props.view} controls={controls} onFacing={props.onFacing} zoomRef={props.zoomRef} spin={props.spin} expanded={props.expanded} onDetail={props.onDetail} />
+      {!standing && !props.config.backdropShadow && <ContactShadows frames={1} position={[parts.box.getCenter(new THREE.Vector3()).x, parts.box.min.y - (props.config.hang ? 1.6 : 0.02), 0]} opacity={0.32} scale={Math.max(s.x, s.z) * 1.7} blur={2.55} far={Math.min(s.y*.5,3.2)} resolution={512} color="#2a221a" />}
     </>
   );
 }
@@ -439,7 +481,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
     if (!box || !rig || !u ||
         placements.some((p,i) => u.uMeta.value[i].x !== p.piece)) throw Error("Wait for the 3D preview.");
     const ratio = gl.getPixelRatio(), size = gl.getSize(new THREE.Vector2());
-    const old = rig.quaternion.clone(), env = scene.environmentRotation.clone();
+    const env = scene.environmentRotation.clone();
     const selected = u.uMeta.value.map(m => m.z), guide = u.uGuide.value, colour = mesh.material.color.clone();
     const out = document.createElement("canvas");
     const scale = Math.min(2.5, 3200 / Math.max(size.x, size.y));
@@ -450,7 +492,8 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
       let lens: THREE.Camera = camera;
       if (view) {
         const mid = box.getCenter(new THREE.Vector3()), span = box.getSize(new THREE.Vector3());
-        const polar = THREE.MathUtils.degToRad(config.polar ?? 90), az = view === "front" ? 0 : Math.PI;
+        const az = view === "front" ? 0 : Math.PI;
+        const polar = THREE.MathUtils.degToRad(config.polar ?? 90);
         let height = Math.max(span.x * 1.25, span.y * Math.sin(polar) + span.z * Math.cos(polar)) * 1.12;
         if (closeUp) {
           // Re-render at native resolution around the artwork on the mesh.
@@ -462,7 +505,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
         lens = new THREE.OrthographicCamera(-height*.4, height*.4, height*.5, -height*.5, .1, 300);
         lens.position.setFromSphericalCoords(90, polar, az).add(mid);
         lens.lookAt(mid);
-        rig.quaternion.copy(lens.quaternion);
+        orientStudio(rig, config, az, Math.PI/2 - polar);
         scene.environmentRotation.copy(lens.rotation);
       } else {
         const g = x.createRadialGradient(out.width / 2, out.height * .35, 0, out.width / 2, out.height * .35, out.height * .8);
@@ -482,7 +525,7 @@ function Capture({ handleRef, zoomRef, config, hex, placements }: Pick<GarmentSt
       x.drawImage(gl.domElement, 0, 0);
       if (gl.getContext().isContextLost()) throw Error("Reload the 3D preview.");
     } finally {
-      rig.quaternion.copy(old); scene.environmentRotation.copy(env);
+      orientStudio(rig, config, env.y, -env.x); scene.environmentRotation.copy(env);
       u.uMeta.value.forEach((m,i) => { m.z = selected[i]; }); u.uGuide.value = guide;
       mesh.material.color.copy(colour); gl.setDrawingBufferSize(size.x, size.y, ratio); invalidate();
     }
@@ -520,7 +563,7 @@ export default function GarmentStage(props: GarmentStageProps) {
   const lost = useRef(props.onError); lost.current = props.onError;
   return (
     <div className={`stage3d${props.config.backdropShadow ? " has-backdrop" : ""}${props.editable && props.placements.length ? " is-editing" : ""}`} role="img" aria-label={`${props.label ?? "Garment"} in 3D. Drag to turn it.`}>
-      <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear(clothTextures(props.config)); lost.current?.(); }}><Canvas
+      <StageGuard key={props.config.model} onError={() => { useGLTF.clear(props.config.model); useTexture.clear(clothTextures(props.config)); const ground = groundUrl(props.config); if (ground) useTexture.clear(ground); lost.current?.(); }}><Canvas
         flat frameloop="demand" dpr={[1, 2]} camera={{ fov: fieldOfView(props.config), near: 1, far: 4096, position: [0, 0, 90] }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }}
         onCreated={({ gl }) => {
           gl.domElement.addEventListener("webglcontextlost", (e) => { e.preventDefault(); lost.current?.(); });

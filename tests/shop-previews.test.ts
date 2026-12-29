@@ -26,13 +26,22 @@ it("shows the five-panel cap, hooded jacket and quarter zip in sandbox with two 
     const fabric=doc.meshes[0].primitives.find((p:{material:number})=>doc.materials[p.material].name==="fabric");
     const pos=doc.accessors[fabric.attributes.POSITION];
     // Without the directional bake the sleeves and the collar lose their contact shadows.
-    expect(doc.accessors[fabric.attributes._BEND]).toMatchObject({normalized:true,type:"VEC4",count:pos.count});
+    // The existing twill preview uses the original hemisphere bake.
+    const fields = item.fabric === "twill" ? ["_BEND"] : ["_BEND","_KEY0","_KEY1","_SCATTER"];
+    for (const key of fields) {
+      expect(doc.accessors[fabric.attributes[key]]).toMatchObject({
+        normalized:true, type:"VEC4", componentType:5121, count:pos.count,
+      });
+    }
+    if (item.fabric !== "twill") expect(doc.accessors[fabric.attributes._GRAIN]).toMatchObject({
+      normalized:true, type:"VEC2", componentType:5123, count:pos.count,
+    });
     expect(doc.materials.some((m:{name:string})=>m.name==="metal")).toBe(item.fabric!=="twill");
     // The camera is fit to the garment, excluding the surrounding plate
     // and the visor's contact shadow. Catch regressions in the cuts too.
-    // The hooded jacket's sleeves fall in beside the chest, at nearly
-    // the same pitch as the quarter zip. Keep the cap silhouette fixed.
-    const ratios: Record<string,number> = {CAP101:.775, HJK101:1.137, QZP101:1.126};
+    // The two fleece styles share cut panels but hang differently in the
+    // approved photos. Test the projected outline of the display mesh.
+    const ratios: Record<string,number> = {CAP101:.775, HJK101:1.142, QZP101:1.126};
     const mask=await sharp("public"+card.front).resize(512).extractChannel("alpha").raw().toBuffer();
     let x1=Infinity,x2=0,y1=Infinity,y2=0;
     mask.forEach((v,i)=>{

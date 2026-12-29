@@ -75,49 +75,49 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-4acf8c85ac.webp",
+  "card": "card-94e942f4ea.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-1184e3c0e1.webp",
+  "cardBack": "cardback-e80d5b7abf.webp",
   "studioViews": {
    "front": {
     "w": 2400,
     "h": 3000,
-    "pxPerIn": 58.423167,
-    "hpsY": 927.785811,
-    "cfX": 1197.084219
+    "hpsY": 743.815292,
+    "cfX": 1199.164469,
+    "pxPerIn": 69.291222
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "pxPerIn": 58.423167,
-    "hpsY": 928.998301,
-    "cfX": 1202.943498
+    "hpsY": 743.815292,
+    "cfX": 1200.835531,
+    "pxPerIn": 69.291222
    }
   },
   "studioBlanks": {
    "#2D2C2F": {
-    "front": "card-4acf8c85ac.webp",
-    "back": "cardback-1184e3c0e1.webp"
+    "front": "card-94e942f4ea.webp",
+    "back": "cardback-e80d5b7abf.webp"
    },
    "#C5C6C7": {
-    "front": "studio-front-7c7a119865.webp",
-    "back": "studio-back-ef84e1f9cc.webp"
+    "front": "studio-front-4744b762ac.webp",
+    "back": "studio-back-9a1e40d17a.webp"
    },
    "#D6D1C0": {
-    "front": "studio-front-2aef30291b.webp",
-    "back": "studio-back-ff087a2b9c.webp"
+    "front": "studio-front-82570e55d0.webp",
+    "back": "studio-back-59a0274c5a.webp"
    },
    "#263556": {
-    "front": "studio-front-de280fd35e.webp",
-    "back": "studio-back-04ba6ed343.webp"
+    "front": "studio-front-e64a071156.webp",
+    "back": "studio-back-c57179c992.webp"
    },
    "#264E36": {
-    "front": "studio-front-e3714f6285.webp",
-    "back": "studio-back-5cf344fa4e.webp"
+    "front": "studio-front-a3cac27410.webp",
+    "back": "studio-back-594ee2cbde.webp"
    },
    "#70393F": {
-    "front": "studio-front-093e575732.webp",
-    "back": "studio-back-a737613e38.webp"
+    "front": "studio-front-2957f3f102.webp",
+    "back": "studio-back-eeb86b3ae1.webp"
    }
   }
  },
@@ -128,50 +128,50 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 486.054011,
-    "cfX": 1199.978157,
-    "pxPerIn": 69.721534
+    "hpsY": 477.401362,
+    "cfX": 1199.954833,
+    "pxPerIn": 69.802982
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 486.054011,
-    "cfX": 1200.021843,
-    "pxPerIn": 69.721534
+    "hpsY": 477.401362,
+    "cfX": 1200.045167,
+    "pxPerIn": 69.802982
    }
   },
   "base": "light",
-  "v": "e36682f3c2",
+  "v": "4dfb5810ee",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-925640a07e.webp",
+  "card": "card-fb029684d8.webp",
   "lead": "Bone",
-  "cardBack": "cardback-2967776bf1.webp",
+  "cardBack": "cardback-d436b393b4.webp",
   "studioBlanks": {
    "#D6D1C0": {
-    "front": "card-925640a07e.webp",
-    "back": "cardback-2967776bf1.webp"
+    "front": "card-fb029684d8.webp",
+    "back": "cardback-d436b393b4.webp"
    },
    "#2D2C2F": {
-    "front": "studio-front-89493b4756.webp",
-    "back": "studio-back-1a509ffde8.webp"
+    "front": "studio-front-a06e90127b.webp",
+    "back": "studio-back-7e9b5d107f.webp"
    },
    "#C5C6C7": {
-    "front": "studio-front-975f2bb781.webp",
-    "back": "studio-back-f4b972c49c.webp"
+    "front": "studio-front-9a37aa2215.webp",
+    "back": "studio-back-6c72b60588.webp"
    },
    "#263556": {
-    "front": "studio-front-7c116b7078.webp",
-    "back": "studio-back-195ef4cc91.webp"
+    "front": "studio-front-70110e3f23.webp",
+    "back": "studio-back-e320bdf8c7.webp"
    },
    "#264E36": {
-    "front": "studio-front-a66ae0b35d.webp",
-    "back": "studio-back-47f38247c6.webp"
+    "front": "studio-front-a926a906bf.webp",
+    "back": "studio-back-6db3a1837f.webp"
    },
    "#70393F": {
-    "front": "studio-front-debc23e7ba.webp",
-    "back": "studio-back-0dcf53dd92.webp"
+    "front": "studio-front-ade510441a.webp",
+    "back": "studio-back-518dfb12b8.webp"
    }
   }
  },
@@ -192,42 +192,42 @@
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-625aa01a91.webp",
+  "card": "card-ca6a3c8c17.webp",
   "lead": "Heather Gray",
-  "cardBack": "cardback-f8dee761ea.webp",
+  "cardBack": "cardback-8aeec4279d.webp",
   "studioViews": {
    "front": {
     "w": 2400,
     "h": 3000,
-    "pxPerIn": 225.023515,
-    "hpsY": 526.703822,
-    "cfX": 1199.67419
+    "hpsY": 522.940978,
+    "cfX": 1199.675157,
+    "pxPerIn": 223.322596
    }
   },
   "studioBlanks": {
    "#C5C6C7": {
-    "front": "card-625aa01a91.webp",
-    "back": "cardback-f8dee761ea.webp"
+    "front": "card-ca6a3c8c17.webp",
+    "back": "cardback-8aeec4279d.webp"
    },
    "#3C3F4A": {
-    "front": "studio-front-c7948e4aa7.webp",
-    "back": "studio-back-c52cc91a47.webp"
+    "front": "studio-front-5d5ffe29b3.webp",
+    "back": "studio-back-94e3b69cc1.webp"
    },
    "#2D2C2F": {
-    "front": "studio-front-b2a7efda68.webp",
-    "back": "studio-back-cb28b83e29.webp"
+    "front": "studio-front-b26a7d5ac6.webp",
+    "back": "studio-back-91b545e87a.webp"
    },
    "#263556": {
-    "front": "studio-front-9dae4909dd.webp",
-    "back": "studio-back-89a606f560.webp"
+    "front": "studio-front-18eefdf79d.webp",
+    "back": "studio-back-efdf9a0fc2.webp"
    },
    "#264E36": {
-    "front": "studio-front-6b6aa2c7b4.webp",
-    "back": "studio-back-44f1f5cca5.webp"
+    "front": "studio-front-ab55bb7a7c.webp",
+    "back": "studio-back-be1b056b0c.webp"
    },
    "#CBC3B4": {
-    "front": "studio-front-6ae467a357.webp",
-    "back": "studio-back-ae0744c657.webp"
+    "front": "studio-front-b5ecffdcb3.webp",
+    "back": "studio-back-23488b5035.webp"
    }
   }
  },
@@ -238,38 +238,38 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 1040.90585,
-    "cfX": 1200.41923,
-    "pxPerIn": 107.585783
+    "hpsY": 1046.085566,
+    "cfX": 1200.379506,
+    "pxPerIn": 107.276086
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 1040.90585,
-    "cfX": 1199.58077,
-    "pxPerIn": 107.585783
+    "hpsY": 1046.085566,
+    "cfX": 1199.620494,
+    "pxPerIn": 107.276086
    }
   },
   "base": "light",
-  "v": "7c5b5a5d0c",
+  "v": "fd2b6143f3",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-6e8a2d0066.webp",
+  "card": "card-b2ed318afc.webp",
   "lead": "Natural",
-  "cardBack": "cardback-44eac6225b.webp",
+  "cardBack": "cardback-38bd0b8fb3.webp",
   "studioBlanks": {
    "#CBC3B4": {
-    "front": "card-6e8a2d0066.webp",
-    "back": "cardback-44eac6225b.webp"
+    "front": "card-b2ed318afc.webp",
+    "back": "cardback-38bd0b8fb3.webp"
    },
    "#776A5F": {
-    "front": "studio-front-6b5f430109.webp",
-    "back": "studio-back-db7ae22a8d.webp"
+    "front": "studio-front-d7f763e598.webp",
+    "back": "studio-back-5d4fc100bc.webp"
    },
    "#2D2C2F": {
-    "front": "studio-front-c15dfa6a59.webp",
-    "back": "studio-back-7cc61278af.webp"
+    "front": "studio-front-548470f7d7.webp",
+    "back": "studio-back-101b3d36cb.webp"
    }
   }
  },
@@ -280,42 +280,42 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 446.56424,
-    "cfX": 1200.02836,
-    "pxPerIn": 74.814613
+    "hpsY": 453.389753,
+    "cfX": 1201.212644,
+    "pxPerIn": 74.400977
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 446.56424,
-    "cfX": 1199.97164,
-    "pxPerIn": 74.814613
+    "hpsY": 453.389753,
+    "cfX": 1198.787356,
+    "pxPerIn": 74.400977
    }
   },
   "base": "light",
-  "v": "0f4270fa2f",
+  "v": "c847f896b6",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-b673f23983.webp",
+  "card": "card-c64a660228.webp",
   "lead": "Jet Black",
-  "cardBack": "cardback-9526264c50.webp",
+  "cardBack": "cardback-ca4bdd50d1.webp",
   "studioBlanks": {
    "#2D2C2F": {
-    "front": "card-b673f23983.webp",
-    "back": "cardback-9526264c50.webp"
+    "front": "card-c64a660228.webp",
+    "back": "cardback-ca4bdd50d1.webp"
    },
    "#263556": {
-    "front": "studio-front-03c8d02fcd.webp",
-    "back": "studio-back-a6f6d7cb36.webp"
+    "front": "studio-front-a3c7015939.webp",
+    "back": "studio-back-8a6caead4c.webp"
    },
    "#3C3F4A": {
-    "front": "studio-front-7909d15381.webp",
-    "back": "studio-back-d504b77c84.webp"
+    "front": "studio-front-a2b5c0dfcf.webp",
+    "back": "studio-back-da9598aab2.webp"
    },
    "#264E36": {
-    "front": "studio-front-69522d8442.webp",
-    "back": "studio-back-6899c2cf45.webp"
+    "front": "studio-front-42c62ddf81.webp",
+    "back": "studio-back-3871ef1d62.webp"
    }
   }
  },
@@ -326,50 +326,50 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 420.524059,
-    "cfX": 1200.004257,
-    "pxPerIn": 80.424002
+    "hpsY": 401.759113,
+    "cfX": 1199.967587,
+    "pxPerIn": 81.114659
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 420.524059,
-    "cfX": 1199.995743,
-    "pxPerIn": 80.424002
+    "hpsY": 401.759113,
+    "cfX": 1200.032413,
+    "pxPerIn": 81.114659
    }
   },
   "base": "light",
-  "v": "56e17dbea5",
-  "card": "card-16c98520eb.webp",
+  "v": "a7245b533d",
+  "card": "card-2d4615f291.webp",
   "colours": {
    "light": "#C8C8C8"
   },
   "lead": "Jet Black",
-  "cardBack": "cardback-292ec8f248.webp",
+  "cardBack": "cardback-ca81afac24.webp",
   "studioBlanks": {
    "#D6D1C0": {
-    "front": "studio-front-e00c1b9bfb.webp",
-    "back": "studio-back-d7eb913270.webp"
+    "front": "studio-front-440d7f67a1.webp",
+    "back": "studio-back-6e099a45b0.webp"
    },
    "#2D2C2F": {
-    "front": "card-16c98520eb.webp",
-    "back": "cardback-292ec8f248.webp"
+    "front": "card-2d4615f291.webp",
+    "back": "cardback-ca81afac24.webp"
    },
    "#C5C6C7": {
-    "front": "studio-front-4f34947e47.webp",
-    "back": "studio-back-2df5a027c7.webp"
+    "front": "studio-front-848f0b3581.webp",
+    "back": "studio-back-d596c6feb0.webp"
    },
    "#263556": {
-    "front": "studio-front-fea4509a00.webp",
-    "back": "studio-back-e289602ce3.webp"
+    "front": "studio-front-0631cf8a33.webp",
+    "back": "studio-back-d9b9ea751e.webp"
    },
    "#264E36": {
-    "front": "studio-front-2ecd3a6fe4.webp",
-    "back": "studio-back-f288198381.webp"
+    "front": "studio-front-c96e729872.webp",
+    "back": "studio-back-0b0e60667e.webp"
    },
    "#70393F": {
-    "front": "studio-front-a7693c31e5.webp",
-    "back": "studio-back-b0bd6da09f.webp"
+    "front": "studio-front-d4c4315109.webp",
+    "back": "studio-back-f82529e024.webp"
    }
   }
  },
@@ -380,42 +380,42 @@
    "front": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 657.55603,
-    "cfX": 1198.71629,
-    "pxPerIn": 60.202266
+    "hpsY": 656.86039,
+    "cfX": 1199.455746,
+    "pxPerIn": 60.110765
    },
    "back": {
     "w": 2400,
     "h": 3000,
-    "hpsY": 657.55603,
-    "cfX": 1201.28371,
-    "pxPerIn": 60.202266
+    "hpsY": 656.86039,
+    "cfX": 1200.544254,
+    "pxPerIn": 60.110765
    }
   },
   "base": "light",
-  "v": "2c715b2008",
+  "v": "2153ae3959",
   "colours": {
    "light": "#C8C8C8"
   },
-  "card": "card-2a512e12d2.webp",
+  "card": "card-715f86c3db.webp",
   "lead": "Walnut",
-  "cardBack": "cardback-8bbb110b77.webp",
+  "cardBack": "cardback-57f449a40b.webp",
   "studioBlanks": {
    "#776A5F": {
-    "front": "card-2a512e12d2.webp",
-    "back": "cardback-8bbb110b77.webp"
+    "front": "card-715f86c3db.webp",
+    "back": "cardback-57f449a40b.webp"
    },
    "#2D2C2F": {
-    "front": "studio-front-8b0b052391.webp",
-    "back": "studio-back-f7c6613ff7.webp"
+    "front": "studio-front-9cd0008ae7.webp",
+    "back": "studio-back-43465e5ec9.webp"
    },
    "#CBC3B4": {
-    "front": "studio-front-cc7128f0bc.webp",
-    "back": "studio-back-1148cfb760.webp"
+    "front": "studio-front-316b2cf4c3.webp",
+    "back": "studio-back-6f0c93b2c8.webp"
    },
    "#264E36": {
-    "front": "studio-front-f5a516a157.webp",
-    "back": "studio-back-f5ca0c7637.webp"
+    "front": "studio-front-105a1ce16c.webp",
+    "back": "studio-back-cb37be2ae9.webp"
    }
   }
  }

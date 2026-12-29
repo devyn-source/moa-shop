@@ -1,3 +1,4 @@
+import { cutPoint, restoreCutForRaycast } from "./garment-cut";
 import { readFile } from "node:fs/promises";
 import { Box3, DoubleSide, Mesh, Raycaster, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -24,7 +25,7 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
   const { position, color } = fabric.geometry.attributes;
   const triangles = fabric.geometry.index!.array;
   const points = Array.from({ length: position.count }, (_, i) =>
-    new Vector3().fromBufferAttribute(position, i).applyMatrix4(fabric.matrixWorld));
+    cutPoint(fabric, i));
 
   // Sum the segments cut by a horizontal tape through the outer torso.
   // Sleeve, facing and trim triangles have neither front nor back print flags.
@@ -56,6 +57,8 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
 
   // A grazing lining used to leave a dark patch below the back collar.
   // Shoot from behind the cloth, with both faces visible as in the studio.
+  const box = new Box3().setFromObject(fabric, true);
+  restoreCutForRaycast(fabric);
   if (Array.isArray(fabric.material)) throw Error("Expected one cloth material");
   fabric.material.side = DoubleSide;
   for (const x of [-1.2, 0, 1.2]) {
@@ -224,7 +227,6 @@ it("keeps the shipped jacket at size M and in register with its tech pack", asyn
   expect(points.some((_,i) => bend.getX(i) > .6)).toBe(true);
   expect(points.some((_,i) => bend.getX(i) < .4)).toBe(true);
 
-  const box = new Box3().setFromPoints(points);
   const mid = box.getCenter(new Vector3());
   for (const side of ["front", "back"] as const) {
     const plate = manifests["work-jacket"].views[side];

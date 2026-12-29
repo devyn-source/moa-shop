@@ -1,0 +1,55 @@
+{
+  "heavyweight-tee": {
+    "code": "TEE101",
+    "hex": "#D6D1C0",
+    "mid": 190
+  },
+  "vintage-cut-tee": {
+    "code": "TEE102",
+    "hex": "#263556",
+    "mid": 46
+  },
+  "heavyweight-hoodie": {
+    "code": "HDY101",
+    "side": "HDYprofile",
+    "hex": "#3C3F4A",
+    "mid": 58,
+    "sideMid": 60
+  },
+  "quarter-zip": {
+    "code": "QZP101",
+    "side": "QZPprofile",
+    "preview": true,
+    "hex": "#263556",
+    "mid": 48,
+    "sideMid": 37
+  },
+  "track-jacket": {
+    "code": "TKJ101",
+    "side": "TKJprofile",
+    "hex": "#2D2C2F",
+    "mid": 42,
+    "sideMid": 41
+  },
+  "work-jacket": {
+    "code": "JKT101",
+    "side": "JKTprofile",
+    "hex": "#264E36",
+    "mid": 66,
+    "sideMid": 63
+  },
+  "hooded-petrol-jacket": {
+    "code": "HJK101",
+    "side": "HJKprofile",
+    "preview": true,
+    "hex": "#C9AE8B",
+    "mid": 170,
+    "sideMid": 168
+  },
+  "rib-knit-beanie": {
+    "code": "BNI101",
+    "tilt": 6,
+    "hex": "#C5C6C7",
+    "mid": 146
+  }
+}
