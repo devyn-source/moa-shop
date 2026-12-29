@@ -76,6 +76,12 @@ export const studyFragment = /* glsl */ `
     // fabric response. Keep the photographic lighting on the front face.
     float forward = smoothstep(.42,.998,viewMatrix[2].z);
     float frontal = smoothstep(.882,.996,viewMatrix[2].z);
+    #ifdef WORK_JACKET
+      // The raised collar hides the lining and placket in the source view.
+      // Preserve the baked occlusion there even a few degrees off axis.
+      float neckline = smoothstep(19.5,21.5,pos.y)*(1.-smoothstep(4.5,5.5,abs(pos.x)));
+      frontal *= 1.-neckline;
+    #endif
     vec4 a = studyCloth(uPhoto,vec3(vPhoto.xy,mix(vPhoto.z,1.,frontal)),uMid.x,dye);
     // Exposed returns have their own materials. In particular, the neck
     // visible through a crew neck opening is the reverse of its back.
@@ -109,7 +115,6 @@ export const studyFragment = /* glsl */ `
     #endif
     float power = mix(.80,.986,forward);
     #ifdef TRACK_JACKET
-      // Preserve the dry finish of the shell, even over the elbows.
       power = mix(.54,.978,forward);
       a.rgb -= .57*(1.-forward)*max(a.rgb-1.21*dye,vec3(0.));
     #elif defined(VINTAGE_CUT)
@@ -126,17 +131,38 @@ export const studyFragment = /* glsl */ `
       float cosine=dot(lens,vec3(viewMatrix[0].z,viewMatrix[1].z,viewMatrix[2].z));
       float incidence=smoothstep(.802,.998,cosine);
       float direct=smoothstep(.975,.999,cosine);
+      #ifdef WORK_JACKET
+        direct *= 1.-neckline;
+      #endif
       vec4 angleStudy=studyCloth(uProfile,vec3(vAngle.xy,mix(vAngle.z,1.,direct)),uMid.y,dye);
       float wOther=incidence*angleStudy.a;
-      #ifdef TRACK_JACKET
-        // Roll off the specular band in the nylon profile.
-        angleStudy.rgb -= .37*max(angleStudy.rgb-1.39*dye,vec3(0.));
-      #endif
       float sum=a.a*(1.-wOther)+wOther;
       a.rgb=(a.rgb*a.a*(1.-wOther)+angleStudy.rgb*wOther)/max(.0001,sum);
       a.a=sum;
       forward=max(forward,incidence);
       power=mix(power,.959,incidence);
+    #endif
+    #ifdef WORK_JACKET
+      // These pieces have their own material and remain visible through
+      // the neck. Neither camera can project the outer collar onto them.
+      bool inside = panel==96. || panel==92. || (panel==112. && pos.y>24.);
+      if (inside) a.a = 0.;
+      if (panel==64.) a.a *= smoothstep(-.25,1.65,pos.z);
+      // Let the brass slider cast onto the tape without a second printed pull.
+      float slider = smoothstep(20.25,21.6,pos.y)*(1.-smoothstep(.9,1.32,abs(pos.x)));
+      if (panel!=64. && pos.z>0.) a.a *= 1.-slider;
+    #endif
+    #ifdef TRACK_JACKET
+      // The studio photos have a hard reflection across the front and
+      // sleeves. Use the same diffuse nylon as the back for the broad
+      // light, retaining the shadow detail where the fabric gathers.
+      float face = smoothstep(-.42,.32,viewMatrix[2].z);
+      float arm = float(panel == 8.);
+      float hem = float(panel == 12. || panel == 32.);
+      float crease = 1.-smoothstep(.67,1.19,dot(a.rgb,luminanceWeights)/max(.04,dot(dye,luminanceWeights)));
+      float relief = .13+.115*arm+.13*hem+.07*crease;
+      power = mix(power,relief,face);
+      a.rgb -= .72*face*max(a.rgb-1.13*dye,vec3(0.));
     #endif
     // Keep the light moving over the garment as it turns. Work in
     // display space for the photographs and return scene-linear colour.
