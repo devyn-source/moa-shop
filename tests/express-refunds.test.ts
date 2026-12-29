@@ -7,15 +7,15 @@ vi.mock("@/lib/order-access", () => ({ ownsOrder: (o: { contactEmail: string }, 
 vi.mock("@/lib/express-payment", () => ({ checkoutTotalCents: (orders: { totalUsd: number }[]) => orders.reduce((n, o) => n + Math.round(o.totalUsd * 100), 0) }));
 vi.mock("@/lib/stripe", () => ({ getStripe: mocks.stripe }));
 import { cancelExpressCheckout, processExpressRefund, reconcileExpressRefunds } from "@/lib/express-refunds";
-const ticket: RefundTicket = { checkout_id: "checkout", order_number: "EXP-QA", payment_id: "cs_test", mode: "express_stripe", amount_cents: 10800, status: "requested", refund_id: null };
+const ticket: RefundTicket = { checkout_id: "checkout", order_number: "EXP-QA", payment_id: "cs_live_fixture", mode: "express_stripe", amount_cents: 10800, status: "requested", refund_id: null };
 const refund = { id: "re_test", payment_intent: "pi_test", currency: "usd", amount: 10800, status: "succeeded", metadata: { expressCheckoutId: "checkout" } };
-const orders = [{ id: "a", checkoutId: "checkout", checkoutMode: "express_stripe", stripeSessionId: "cs_test", contactEmail: "owner@example.com", totalUsd: 70, paymentStatus: "paid", fulfillment: { mode: "express", catalogOrderId: "EXP-QA" } }, { id: "b", checkoutId: "checkout", checkoutMode: "express_stripe", stripeSessionId: "cs_test", contactEmail: "owner@example.com", totalUsd: 38, paymentStatus: "paid", fulfillment: { mode: "express", catalogOrderId: "EXP-QA" } }];
+const orders = [{ id: "a", checkoutId: "checkout", checkoutMode: "express_stripe", stripeSessionId: "cs_live_fixture", contactEmail: "owner@example.com", totalUsd: 70, paymentStatus: "paid", fulfillment: { mode: "express", catalogOrderId: "EXP-QA" } }, { id: "b", checkoutId: "checkout", checkoutMode: "express_stripe", stripeSessionId: "cs_live_fixture", contactEmail: "owner@example.com", totalUsd: 38, paymentStatus: "paid", fulfillment: { mode: "express", catalogOrderId: "EXP-QA" } }];
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv("EXPRESS_SANDBOX", "0"); vi.stubEnv("MOAOS_EXPRESS_URL", "https://ops.test"); vi.stubEnv("EXPRESS_SECRET", "mock-only");
   fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })); vi.stubGlobal("fetch", fetchMock);
   mocks.stripe.mockReturnValue({ checkout: { sessions: { retrieve: mocks.retrieveSession } }, refunds: { create: mocks.createRefund, list: mocks.listRefunds, retrieve: mocks.retrieveRefund } });
-  mocks.retrieveSession.mockResolvedValue({ payment_intent: "pi_test", payment_status: "paid", currency: "usd", amount_total: 10800, metadata: { expressCheckoutId: "checkout" } });
+  mocks.retrieveSession.mockResolvedValue({ id: ticket.payment_id, livemode: true, payment_intent: "pi_test", payment_status: "paid", currency: "usd", amount_total: 10800, metadata: { expressCheckoutId: "checkout" } });
   mocks.listRefunds.mockResolvedValue({ has_more: false, data: [] }); mocks.createRefund.mockResolvedValue(refund); mocks.retrieveRefund.mockResolvedValue(refund);
   mocks.rpc.mockImplementation(async (_name, b) => ({ error: null, data: { ...ticket, mode: b.p_mode, status: b.p_status, refund_id: b.p_refund_id } }));
   mocks.getOrders.mockResolvedValue(orders);
@@ -23,6 +23,11 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe("whole-checkout refund orchestration", () => {
+  it("rejects a test payment before attempting a live refund", async () => {
+    mocks.retrieveSession.mockResolvedValueOnce({ id: ticket.payment_id, livemode: false, payment_intent: "pi_test", payment_status: "paid", currency: "usd", amount_total: 10800, metadata: { expressCheckoutId: "checkout" } });
+    await expect(processExpressRefund(ticket)).rejects.toThrow("mode mismatch");
+    expect(mocks.createRefund).not.toHaveBeenCalled();
+  });
   it("reserves cancellation before refunding all items and reconciles the result", async () => {
     const result = await cancelExpressCheckout("EXP-QA", "owner@example.com");
     expect(result.status).toBe("succeeded");

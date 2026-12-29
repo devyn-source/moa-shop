@@ -5,7 +5,7 @@ import { ownsOrder } from "./order-access";
 import { checkoutTotalCents } from "./express-payment";
 import type { ShopOrder } from "./types";
 import type Stripe from "stripe";
-import { activeCheckoutMode, stripeTestMode, type ExpressCheckoutMode } from "./express-payment-mode";
+import { activeCheckoutMode, matchesStripeSession, type ExpressCheckoutMode } from "./express-payment-mode";
 
 export type RefundState = NonNullable<ShopOrder["refundStatus"]>;
 export type RefundTicket = { checkout_id: string; order_number: string; payment_id: string; mode: ExpressCheckoutMode; amount_cents: number; status: RefundState; refund_id: string | null; backend_synced_at?: string | null };
@@ -53,7 +53,7 @@ export async function processExpressRefund(ticket: RefundTicket): Promise<Refund
   const stripe = getStripe();
   const requestOptions = { timeout: 8000, maxNetworkRetries: 0 };
   const session = await stripe.checkout.sessions.retrieve(ticket.payment_id, {}, requestOptions);
-  if (stripeTestMode() && session.livemode !== false) throw new RefundError("Live refunds are forbidden in rehearsal", 409);
+  if (session.id !== ticket.payment_id || !matchesStripeSession(session, ticket.mode)) throw new RefundError("Refund payment mode mismatch", 409);
   const pi = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
   if (!pi || session.metadata?.expressCheckoutId !== ticket.checkout_id || session.payment_status !== "paid" || session.currency !== "usd" || session.amount_total !== Number(ticket.amount_cents)) throw new RefundError("Payment does not match cancellation. Contact support.", 409);
   let refund: Stripe.Refund;

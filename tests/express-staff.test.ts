@@ -10,6 +10,18 @@ beforeEach(() => {
   vi.stubGlobal("fetch", state.fetch); vi.stubEnv("EXPRESS_SANDBOX", "1"); vi.stubEnv("MOAOS_EXPRESS_URL", "https://moa-shop-express-service.vercel.app"); vi.stubEnv("EXPRESS_SECRET", "test-secret");
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+it("separates the paid queue and allows named proof work only", async () => {
+  vi.stubEnv("EXPRESS_SANDBOX", "0"); vi.stubEnv("EXPRESS_CHECKOUT", "1"); vi.stubEnv("VERCEL_ENV", "production");
+  expect((await POST(request())).status).toBe(403);
+  expect(state.fetch).not.toHaveBeenCalled();
+  const endpoint = "https://shop.magnumopus.agency/api/admin/express-staff";
+  state.fetch.mockResolvedValueOnce(Response.json({ mode: "sandbox", orders: [] }));
+  expect((await GET(new Request(endpoint))).status).toBe(503);
+  state.fetch.mockResolvedValueOnce(Response.json({ mode: "live", orders: [] }));
+  expect((await GET(new Request(endpoint))).status).toBe(200);
+  state.fetch.mockResolvedValueOnce(Response.json({ order: { mode: "live", number: "EXP-1011" } }));
+  expect((await POST(request({ kind: "proof", number: "EXP-1011" }))).status).toBe(200);
+});
 it("blocks unauthorized reads before reaching the backend", async () => { state.admin = false; expect((await GET(new Request("https://shop.magnumopus.agency/api/admin/express-staff"))).status).toBe(401); expect(state.fetch).not.toHaveBeenCalled(); });
 it.each([["", "devyn@magnumopus.agency", 401], ["user", null, 403], ["user", "customer@example.com", 403]])("blocks unnamed, unverified and customer mutations", async (user, email, status) => { state.user = user as string; state.email = email as string | null; expect((await POST(request())).status).toBe(status); expect(state.fetch).not.toHaveBeenCalled(); });
 it.each(["https://attacker.example", "null", ""])("rejects cross-origin writes: %s", async origin => { expect((await POST(request(undefined, origin))).status).toBe(403); expect(state.fetch).not.toHaveBeenCalled(); });

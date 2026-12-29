@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { getOrderById, getCheckoutOrders } from "./store";
-import { activeCheckoutMode } from "./express-payment-mode";
+import { activeCheckoutMode, matchesStripeSession } from "./express-payment-mode";
 import { sandboxToken } from "./express-payment";
 import { getStripe } from "./stripe";
 
@@ -28,6 +28,7 @@ export async function oncePerCart(payload: string, email: string, count: number,
     if (mode==="express_sandbox") return Response.json({url:origin+"/checkout/payment?checkout="+key+"&token="+sandboxToken(key)});
     if (!first.stripeSessionId || !orders.every(o=>o.stripeSessionId===first.stripeSessionId)) return pending();
     const session = await getStripe().checkout.sessions.retrieve(first.stripeSessionId);
+    if (!matchesStripeSession(session, mode) || session.metadata?.expressCheckoutId !== key) return pending();
     if (session.status==="expired") return Response.json({error:"Payment expired. Please try again.",resetAttempt:true},{status:409});
     return Response.json({url:session.url || origin+"/orders"});
   } finally { busy.delete(key); }

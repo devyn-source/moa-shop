@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useCart } from "@/components/CartProvider";
 import { analytics } from "@/lib/analytics";
 import { currency } from "@/lib/pricing";
+import { productionNotice } from "@/lib/delivery";
+import { needsRepricing } from "@/lib/shop-offers";
 import { InvoiceRequestDialog } from "@/components/InvoiceRequestDialog";
 import { useUser } from "@clerk/nextjs";
 
@@ -146,6 +148,7 @@ export function CheckoutClient({ express = false, sandbox = false }: { express?:
 
   if (!hydrated) return <main className="page checkout-page" aria-busy="true"><p>Loading your order…</p></main>;
   if (!items.length) return <main className="hx checkout-page"><div className="empty-state">Your cart is empty. <Link href="/shop" className="link-button">Browse the shop</Link></div></main>;
+  if (express && items.some(needsRepricing)) return <main className="hx checkout-page"><div className="empty-state">Pricing has changed. <Link href="/cart" className="link-button">Review your cart</Link></div></main>;
 
   return (
     <main className="hx checkout-page">
@@ -201,7 +204,8 @@ export function CheckoutClient({ express = false, sandbox = false }: { express?:
           {error ? <p className="co-error" role="alert">{error}</p> : null}
           <button className="button button--lg button--full co-pay" type="submit" form="checkout-form" disabled={submitting || !ipAttested}>{sandbox ? (submitting ? "Testing..." : "Continue to test payment") : submitting ? "Opening payment…" : "Continue to payment"}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
           {!sandbox && <>
-          <p className="co-payment-note">Applicable sales tax is calculated at payment. Pay for your order, then review your production proof. Nothing is made until you approve.</p>
+          <p className="co-payment-note">{express && "US delivery is included. "}Stripe shows the total with applicable sales tax before you pay. Review your proof in your account before production.</p>
+          {express && productionNotice() && <p className="co-payment-note">{productionNotice()}</p>}
           <div className="co-next"><span>After payment</span><h3>Your proof</h3><p>{express ? "We check every placement and prepare your proof by the end of the next business day. Review it or request a change from your account." : "We check your artwork and prepare your production proof for approval in your account."}</p></div>
           <div className="co-help"><InvoiceRequestDialog prefillEmail={accountEmail ?? ""} /><BespokeLine from="checkout" className="trust-note" /></div>
           </>}

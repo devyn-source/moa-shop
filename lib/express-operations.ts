@@ -1,6 +1,7 @@
 import { getSupabase } from "./supabase";
-import { getStripe } from "./stripe";
-import { configurationChecks, webhookCoverage, type OperationCheck } from "./express-operations-model";
+import { paidOrderService, stripeAccountCheck, stripeEndpointCheck, stripeTaxCheck } from "./express-stripe-readiness";
+import { backendSandbox, liveShop, SHOP_SERVICE, stripeTestMode } from "./express-payment-mode";
+import { configurationChecks, type OperationCheck } from "./express-operations-model";
 
 export type OperationIncident = { reference: string; mode: string; issue: string; since: string; action: string };
 export type OperationsReport = { checkedAt: string; mode: string; checks: OperationCheck[]; incidents: OperationIncident[]; truncated: boolean };
@@ -23,24 +24,19 @@ export async function getExpressOperations(): Promise<OperationsReport> {
     })(),
     (async (): Promise<OperationCheck> => {
       const base = env.MOAOS_EXPRESS_URL?.replace(/\/$/, "");
-      if (!base || !env.EXPRESS_SECRET) return { id: "backend-access", label: "Backend connectivity and mode", state: "blocked", detail: "Express backend configuration is missing." };
-      const sandbox = env.EXPRESS_SANDBOX === "1";
-      const response = await fetch(`${base}/api/express/engine-order?sandbox=${sandbox ? "1" : "0"}`, { headers: { "x-express-secret": env.EXPRESS_SECRET, ...(env.MOAOS_BYPASS ? { "x-vercel-protection-bypass": env.MOAOS_BYPASS } : {}) }, cache: "no-store", signal: AbortSignal.timeout(5000) });
+      if (!base || !env.EXPRESS_SECRET || (env.VERCEL_ENV === "production" && base !== SHOP_SERVICE)) return { id: "backend-access", label: "Backend connectivity and mode", state: "blocked", detail: "Check the order service address and credentials." };
+      const sandbox = backendSandbox();
+      const response = await fetch(`${base}/api/express/engine-order?sandbox=${sandbox ? "1" : "0"}`, { headers: { "x-express-secret": env.EXPRESS_SECRET, ...(env.MOAOS_BYPASS ? { "x-vercel-protection-bypass": env.MOAOS_BYPASS } : {}) }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000) });
       const data = await response.json();
       const target = checks.find(check => check.id === "backend-target")!;
       if (target.state === "unknown" && response.ok && data.ok === true && data.serviceOnly === true && data.deploymentEnvironment === "production") {
         target.state = "pass";
         target.detail = "Authenticated restricted Express service confirms production deployment. Rollback and schema evidence are recorded separately.";
       }
-      const valid = response.ok && data.payBeforeProof === true && data.mode === (sandbox ? "sandbox" : "live");
+      const valid = response.ok && (sandbox ? data.payBeforeProof === true && data.mode === "sandbox" : liveShop() && paidOrderService(data));
       return { id: "backend-access", label: "Backend connectivity and mode", state: valid ? "pass" : "blocked", detail: valid ? "Authenticated readiness probe matches the shop payment mode." : "Backend readiness, authentication, or payment mode does not match." };
     })(),
-    (async (): Promise<OperationCheck> => {
-      const target = env.STRIPE_WEBHOOK_URL || `${(env.NEXT_PUBLIC_SITE_ORIGIN || "https://shop.magnumopus.agency").replace(/\/$/, "")}/api/webhooks/stripe`;
-      const endpoints = await getStripe().webhookEndpoints.list({ limit: 100 }, { timeout: 5000, maxNetworkRetries: 0 });
-      if (endpoints.has_more) return unavailable("stripe-events", "Stripe lifecycle subscriptions", "Endpoint list exceeds the audit limit. Review subscriptions in Stripe.");
-      return webhookCoverage(endpoints.data, target);
-    })(),
+    stripeEndpointCheck(), stripeAccountCheck(), stripeTaxCheck(),
     (async (): Promise<OperationCheck> => {
       const db = getSupabase();
       const [refunds, handoffs] = await Promise.all([
@@ -74,15 +70,19 @@ export async function getExpressOperations(): Promise<OperationsReport> {
     ["rate-limit", "Shared rate limiter", "The database rate limit probe failed. Check the rate_limits table and take_rate_limit function."],
     ["backend-access", "Backend connectivity and mode", "Readiness probe failed. Verify the Express deployment, credentials, and mode."],
     ["stripe-events", "Stripe lifecycle subscriptions", "Could not inspect Stripe subscriptions. Verify credentials and service availability."],
+    ["stripe-account", "Card payments and payouts", "Could not read Stripe account status."],
+    ["stripe-tax", "Live Stripe Tax", "Could not read live tax settings."],
     ["queues", "Payment and refund exception queues", "Could not read exception queues. An unavailable queue must not be treated as empty."],
     ["job-monitor", "Independent scheduler watchdog", "Could not read durable monitoring state. Verify the database watchdog."],
   ];
   tasks.forEach((task, i) => {
     const [id, label, detail] = failures[i];
     if (task.status === "fulfilled") checks.push(task.value);
-    else if (id === "stripe-events" && task.reason?.statusCode === 401) {
+    else if (id.startsWith("stripe-") && task.reason?.statusCode === 401) {
       checks.push({ id, label, state: "blocked", detail: "Stripe rejected the API key. Update the Shop key in Vercel and redeploy." });
     } else checks.push(unavailable(id, label, detail));
   });
-  return { checkedAt: new Date().toISOString(), mode: env.EXPRESS_SANDBOX === "1" ? "Sandbox simulation" : "Stripe payments", checks, incidents, truncated };
+  const mode = liveShop() ? (env.EXPRESS_CHECKOUT_PAUSED === "1" ? "Stripe payments paused" : "Live Stripe configuration") :
+    stripeTestMode() ? "Test payments" : "Quotes only";
+  return { checkedAt: new Date().toISOString(), mode, checks, incidents, truncated };
 }

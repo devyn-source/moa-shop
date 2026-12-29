@@ -16,8 +16,8 @@ import { productionNotice } from "@/lib/delivery";
 import { PR_BOX_PROMO, isPromoWithinWindow } from "@/lib/promo";
 
 function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string) => void }) {
-  const { byQuote } = useCart();
-  const stale = byQuote && needsRepricing(item);
+  const { express } = useCart();
+  const stale = express && needsRepricing(item);
   const sizes = Object.entries(item.sizeQty).filter(([,n]) => n > 0);
   return (
     <div className="cart-line">
@@ -71,8 +71,8 @@ function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string)
 }
 
 export default function CartPage() {
-  const { items, total, count, removeItem, removeBundle, hydrated, byQuote } = useCart();
-  const stale = byQuote && items.some(needsRepricing);
+  const { items, total, count, removeItem, removeBundle, hydrated, byQuote, express } = useCart();
+  const stale = express && items.some(needsRepricing);
   const { bundles, singles } = useMemo(() => groupCartItems(items), [items]);
 
   return (
@@ -92,7 +92,7 @@ export default function CartPage() {
         </div>
       ) : (
         <>
-        {!byQuote && isPromoWithinWindow(PR_BOX_PROMO) && singles.length > 0 ? (
+        {!express && isPromoWithinWindow(PR_BOX_PROMO) && singles.length > 0 ? (
           <Link href="/p/pr-box" className="cart-upsell">
             <div className="cart-upsell-text">
               <span className="cart-upsell-tag">{PR_BOX_PROMO.label}</span>
@@ -175,11 +175,11 @@ export default function CartPage() {
                 {stale ? <span className="price-total-sub">Pricing changed since your last visit. Reopen your design for an updated total or request a quote below.</span> : <>
                 <span className="from-label">Order total</span>
                 <span className="price-total-num">{currency(total)}</span>
-                <span className="price-total-sub">Before tax. {byQuote ? "US delivery included." : "Sign in at checkout to review proofs and track delivery."}</span>
+                <span className="price-total-sub">Before tax. {express ? "US delivery included." : "Sign in at checkout to review proofs and track delivery."}</span>
                 </>}
               </div>
-              {byQuote && productionNotice() && <p className="trust-note">{productionNotice()}</p>}
-              {byQuote ? (
+              {express && productionNotice() && <p className="trust-note">{productionNotice()}</p>}
+              {byQuote || stale ? (
                 <QuoteRequest from="cart" summary={items.map(item => [
                   item.displayName, item.colorLabel, item.fabricLabel, item.quantity + " pieces",
                   Object.entries(item.sizeQty).filter(([, n]) => n).map(([size, n]) => size + " " + n).join(" / "),

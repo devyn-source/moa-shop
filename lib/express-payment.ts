@@ -5,7 +5,8 @@ import { checkoutTaxBreakdown, stripeTaxCode, taxableLineItems } from "./express
 import { pushExpressOrder, type ExpressPayment } from "@/lib/express-bridge";
 import type { ShopOrder } from "@/lib/types";
 import type Stripe from "stripe";
-import { activeCheckoutMode, assertRehearsalCustomer, backendSandbox, stripeTestMode } from "./express-payment-mode";
+import { activeCheckoutMode, assertRehearsalCustomer, backendSandbox, matchesStripeSession, SHOP_ORIGIN, stripeTestMode } from "./express-payment-mode";
+import { assertLiveStripeReady, paidOrderService } from "./express-stripe-readiness";
 
 export const checkoutTotalCents = (orders: ShopOrder[]) => orders.reduce((sum, o) => sum + Math.round(o.totalUsd * 100), 0);
 
@@ -26,18 +27,19 @@ export function validSandboxToken(checkoutId: string, token: string): boolean {
 }
 
 export async function assertExpressPaymentReady(): Promise<void> {
-  activeCheckoutMode();
+  const mode = activeCheckoutMode();
   if (process.env.EXPRESS_CHECKOUT_PAUSED === "1") throw new Error("New orders are temporarily paused. Your cart is saved. Please try again later.");
   const base = process.env.MOAOS_EXPRESS_URL?.replace(/\/$/, "");
   if (!base || !process.env.EXPRESS_SECRET) throw new Error("Checkout is being prepared. Please try again shortly.");
   const sandbox = backendSandbox();
-  const response = await fetch(`${base}/api/express/engine-order?sandbox=${sandbox ? "1" : "0"}`, {
+  const [response] = await Promise.all([fetch(`${base}/api/express/engine-order?sandbox=${sandbox ? "1" : "0"}`, {
     headers: { "x-express-secret": process.env.EXPRESS_SECRET, ...(process.env.MOAOS_BYPASS ? { "x-vercel-protection-bypass": process.env.MOAOS_BYPASS } : {}) },
-    cache: "no-store", signal: AbortSignal.timeout(15_000),
-  });
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+  }), mode === "express_stripe" ? assertLiveStripeReady() : undefined]);
   const data = await response.json().catch(() => null);
   if (!response.ok || data?.payBeforeProof !== true) throw new Error("Payment checkout is being prepared. Your cart is saved. Please try again shortly.");
   if (data.mode !== (sandbox ? "sandbox" : "live")) throw new Error("Payment checkout is not ready for this order. Your cart is saved.");
+  if (!sandbox && !paidOrderService(data)) throw new Error("Paid order service is not ready");
   if (stripeTestMode() && (data.stripeTest !== true || data.rehearsalNoSend !== true)) throw new Error("Stripe rehearsal backend is not enabled with messages disabled");
   if (process.env.EXPRESS_SANDBOX !== "1") {
     if (process.env.STRIPE_TAX_ENABLED !== "true") throw new Error("Tax checkout is being prepared. Please try again shortly.");
@@ -49,6 +51,7 @@ export async function beginExpressPayment(orders: ShopOrder[], origin: string): 
   if (process.env.EXPRESS_CHECKOUT_PAUSED === "1") throw new Error("New orders are temporarily paused. Your cart is saved. Please try again later.");
   const checkoutId = orders[0].id;
   const mode = activeCheckoutMode();
+  if (mode === "express_stripe" && origin !== SHOP_ORIGIN) throw new Error("Invalid checkout origin");
   for (const order of orders) assertRehearsalCustomer(order.contactEmail);
   const sandbox = process.env.EXPRESS_SANDBOX === "1";
   for (const o of orders) await setOrderCheckout(o.id, { checkoutId, checkoutMode: mode });
@@ -59,7 +62,9 @@ export async function beginExpressPayment(orders: ShopOrder[], origin: string): 
   for (const order of orders) {
     const product = await getProductById(order.productId);
     if (!product) throw new Error("Product not found");
-    lines.push(...taxableLineItems(order, stripeTaxCode(product.category)));
+    const colour = product.variants.find(variant => variant.id === order.variantId)?.colorLabel;
+    const style = [product.displayName, colour].filter(Boolean).join(" / ");
+    lines.push(...taxableLineItems(order, stripeTaxCode(product.category), style));
   }
   const address = orders[0].shipToAddress;
   const country = ["United States", "USA", "US"].includes(address.country) ? "US" : address.country;
@@ -78,8 +83,11 @@ export async function beginExpressPayment(orders: ShopOrder[], origin: string): 
     success_url: `${origin}/checkout/success?checkout=${checkoutId}&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/cart?payment=cancelled`,
   }, { idempotencyKey: `express-checkout-${checkoutId}` });
-  if (!session.url) throw new Error("Payment could not start. Please try again.");
   try {
+    if (!session.url || !matchesStripeSession(session, mode) || session.metadata?.expressCheckoutId !== checkoutId ||
+        session.automatic_tax?.enabled !== true || session.currency !== "usd" || session.amount_subtotal !== checkoutTotalCents(orders)) {
+      throw new Error("Payment could not start. Please try again.");
+    }
     for (const o of orders) await setOrderCheckout(o.id, { checkoutId, checkoutMode: mode, stripeSessionId: session.id });
   } catch (error) {
     await stripe.checkout.sessions.expire(session.id).catch(() => null);
@@ -122,9 +130,10 @@ export async function handleExpressStripeSession(session: Stripe.Checkout.Sessio
   if (session.currency !== "usd" || !session.metadata?.expressCheckoutId || session.amount_total == null) throw new Error("Invalid Express payment");
   if (process.env.EXPRESS_SANDBOX === "1") throw new Error("Live payment handoff is disabled in sandbox");
   const mode = activeCheckoutMode();
-  if (stripeTestMode() && session.livemode !== false) throw new Error("Live Stripe events are forbidden in rehearsal");
+  if (!matchesStripeSession(session, mode) || session.mode !== "payment") throw new Error("Payment mode mismatch");
+  if (!session.automatic_tax?.enabled && mode === "express_stripe") throw new Error("Missing checkout tax calculation");
   const orders = await getCheckoutOrders(session.metadata.expressCheckoutId);
-  if (!orders.length || orders.some((o) => o.stripeSessionId !== session.id || o.checkoutMode !== mode)) throw new Error("Payment session does not match checkout");
+  if (!orders.length || orders.some((o) => o.checkoutId !== session.metadata!.expressCheckoutId || o.stripeSessionId !== session.id || o.checkoutMode !== mode)) throw new Error("Payment session does not match checkout");
   if (session.automatic_tax?.enabled) {
     const lineItems = await getStripe().checkout.sessions.listLineItems(session.id, { limit: 100, expand: ["data.price.product"] });
     if (lineItems.has_more) throw new Error("Checkout has too many tax lines");

@@ -72,7 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="skip-link">Skip to content</a>
         <HeaderScroll />
         <ProximityFX />
-        <CartProvider byQuote={quoteOrdering()}>
+        <CartProvider byQuote={quoteOrdering()} express={launchMode()}>
         <ToastProvider>
         {launchMode() ? null : <PromoBanner />}
         <header className="site-header">

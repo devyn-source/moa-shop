@@ -13,7 +13,7 @@ import { setOrderProof, updateOrderStatus } from "@/lib/store";
 import { calculateOrderPrice, getPriceTier, round2 } from "@/lib/pricing";
 import { isPromoWithinWindow, PR_BOX_PROMO } from "@/lib/promo";
 import { apiError } from "@/lib/errors";
-import { isLaunchSlug } from "@/lib/launch";
+import { isLaunchSlug, quoteOrdering } from "@/lib/launch";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { currentCustomerEmail } from "@/lib/order-access";
 import { assertRehearsalCustomer } from "@/lib/express-payment-mode";
@@ -70,6 +70,9 @@ export async function POST(request: Request) {
     if (expressCheckoutEnabled() && process.env.EXPRESS_CHECKOUT_PAUSED === "1") {
       return NextResponse.json({ error: "New orders are temporarily paused. Your cart is saved. Please try again later." }, { status: 503, headers: { "Retry-After": "900" } });
     }
+    if (process.env.VERCEL_ENV === "production" && quoteOrdering()) {
+      return NextResponse.json({ error: "Request a quote from your cart. Card payments are currently unavailable." }, { status: 503 });
+    }
     if (!(await rateLimit("checkout", clientIp(request)))) {
       return NextResponse.json({ error: "Too many checkout attempts. Please wait a few minutes." }, { status: 429 });
     }
@@ -101,9 +104,12 @@ export async function POST(request: Request) {
     // Confirm the paid-order receiver is ready before creating a checkout.
     const express = expressCheckoutEnabled();
     const stripe = express ? null : getStripe();
-    if (express) await assertExpressPaymentReady();
+    if (express) {
+      try { await assertExpressPaymentReady(); }
+      catch { return NextResponse.json({ error: "Card payments are temporarily unavailable. Your cart is saved. Please try again shortly." }, { status: 503 }); }
+    }
 
-    const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN || new URL(request.url).origin;
+    const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN?.replace(/\/$/, "") || new URL(request.url).origin;
     if (express) {
       if (!["United States","USA","US"].includes(contact.shipToAddress.country)) return NextResponse.json({error:"Delivery is available in the United States."},{status:400});
       const catalog = await getCheckoutCatalog();

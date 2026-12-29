@@ -5,7 +5,7 @@ import { getCheckoutOrders } from "@/lib/store";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
-  if (process.env.EXPRESS_SANDBOX !== "1") return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (process.env.VERCEL_ENV === "production" || process.env.EXPRESS_SANDBOX !== "1") return NextResponse.json({ error: "Not found" }, { status: 404 });
   if (!(await rateLimit("checkout", clientIp(request)))) return NextResponse.json({ error: "Please wait a moment and try again." }, { status: 429 });
   const { checkoutId, token } = await request.json().catch(() => ({}));
   if (typeof checkoutId !== "string" || typeof token !== "string" || !validSandboxToken(checkoutId, token)) return NextResponse.json({ error: "This test checkout has expired. Return to your cart to continue." }, { status: 400 });

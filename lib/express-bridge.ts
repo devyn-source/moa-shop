@@ -9,7 +9,7 @@
 
 import { getProductById } from "./store";
 import type { ShopOrder } from "./types";
-import { backendSandbox } from "./express-payment-mode";
+import { backendSandbox, liveShop } from "./express-payment-mode";
 
 export const expressCheckoutEnabled = () => process.env.EXPRESS_CHECKOUT === "1";
 
@@ -21,6 +21,7 @@ export async function pushExpressOrder(orders: ShopOrder[], contact: Contact, sh
   const base = (process.env.MOAOS_EXPRESS_URL || "").replace(/\/$/, "");
   const secret = process.env.EXPRESS_SECRET || "";
   if (!base || !secret) return { ok: false, error: "Express bridge is not configured" };
+  if (payment?.method === "stripe" && !liveShop()) return { ok: false, error: "Live order service is not configured" };
 
   const lines = [];
   for (const o of orders) {
@@ -67,6 +68,8 @@ export async function pushExpressOrder(orders: ShopOrder[], contact: Contact, sh
 
   const res = await fetch(`${base}/api/express/engine-order`, {
     method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(30000),
     headers: {
       "Content-Type": "application/json",
       "x-express-secret": secret,
@@ -82,7 +85,8 @@ export async function pushExpressOrder(orders: ShopOrder[], contact: Contact, sh
       lines,
     }),
   });
-  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; orderNumber?: string; paymentRecorded?: boolean; error?: string; errors?: Record<string, string> };
+  const data = (await res.json().catch(() => ({}))) as { ok?: boolean; mode?: string; orderNumber?: string; paymentRecorded?: boolean; error?: string; errors?: Record<string, string> };
+  if (payment?.method === "stripe" && data.mode !== "live") return { ok: false, error: "Live order service unavailable" };
   if (!res.ok || !data.ok || !data.orderNumber) return { ok: false, error: data.error || JSON.stringify(data.errors || {}).slice(0, 300) || `MoaOS ${res.status}` };
   if (payment && !data.paymentRecorded) return { ok: false, error: "Payment handoff is not ready" };
   return { ok: true, orderNumber: data.orderNumber };

@@ -3,6 +3,7 @@
 // part of the Express flow. The products table is shared with the live shop, so
 // scope is enforced here in code, never by editing product rows.
 import type { CatalogProduct } from "./types";
+import { liveShop, stripeTestMode } from "./express-payment-mode";
 
 export const LAUNCH_STYLES = [
   "heavyweight-tee",
@@ -24,7 +25,8 @@ export function launchMode(): boolean {
 // Make real enquiries available instead of directing buyers through
 // a simulated transaction. Order history and payment recovery are separate.
 export function quoteOrdering(): boolean {
-  return launchMode() && (process.env.EXPRESS_SANDBOX === "1" || process.env.EXPRESS_CHECKOUT_PAUSED === "1");
+  return launchMode() && (process.env.EXPRESS_CHECKOUT_PAUSED === "1" ||
+    (!liveShop() && !(stripeTestMode() && process.env.VERCEL_ENV === "preview")));
 }
 
 export function isLaunchSlug(slug: string): boolean {

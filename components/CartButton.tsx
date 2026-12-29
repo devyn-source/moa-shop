@@ -12,8 +12,8 @@ import { currency } from "@/lib/pricing";
 const EASE = [0.22, 1, 0.36, 1] as const;
 
 export function CartButton() {
-  const { items, count, total, hydrated, byQuote } = useCart();
-  const stale = byQuote && items.some(needsRepricing);
+  const { items, count, total, hydrated, byQuote, express } = useCart();
+  const stale = express && items.some(needsRepricing);
   const { bundles, singles } = useMemo(() => groupCartItems(items), [items]);
   const [open, setOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,7 +95,7 @@ export function CartButton() {
                         {it.image ? <Image src={it.image} alt="" width={1600} height={2000} sizes="34px" /> : null}
                       </span>
                       <span className="cart-pop-name">{it.displayName} · {it.quantity.toLocaleString()} units</span>
-                      <span className="cart-pop-price">{byQuote && needsRepricing(it) ? "Price on request" : currency(it.totalUsd)}</span>
+                      <span className="cart-pop-price">{express && needsRepricing(it) ? "Price on request" : currency(it.totalUsd)}</span>
                     </div>
                   ))}
                 </div>
@@ -105,7 +105,7 @@ export function CartButton() {
                 </div>
                 <div className="cart-pop-actions">
                   <Link href="/cart" className="button button--full">{byQuote ? "Review cart and request a quote" : "View cart"}</Link>
-                  {!byQuote && <Link href="/checkout" className="cart-pop-checkout">Checkout</Link>}
+                  {!byQuote && !stale && <Link href="/checkout" className="cart-pop-checkout">Checkout</Link>}
                 </div>
               </>
             )}

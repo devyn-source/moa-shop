@@ -9,7 +9,7 @@ import { generateProof } from "@/lib/proof";
 import { pushOrderToMoaOS } from "@/lib/catalog-fulfillment";
 import { trackServer } from "@/lib/analytics-server";
 import { handleExpressRefundUpdate } from "@/lib/express-refunds";
-import { stripeTestMode } from "@/lib/express-payment-mode";
+import { activeCheckoutMode, matchesStripeSession, stripeTestMode } from "@/lib/express-payment-mode";
 
 export const runtime = "nodejs";
 
@@ -28,31 +28,45 @@ export async function POST(request: Request) {
   let event;
   try {
     event = stripe.webhooks.constructEvent(raw, sig, secret);
-  } catch (error) {
-    return NextResponse.json({ error: `Signature verification failed: ${error instanceof Error ? error.message : ""}` }, { status: 400 });
+  } catch {
+    return NextResponse.json({ error: "Signature verification failed" }, { status: 400 });
   }
 
+  const express = process.env.EXPRESS_CHECKOUT === "1" || stripeTestMode();
+  const tagged = (event.data.object as Stripe.Checkout.Session).metadata?.expressCheckoutId;
+  // The MOA account can receive payments from other channels. Only this
+  // shop's sessions and refunds should enter the Express order workflow.
+  if (express && !tagged) return NextResponse.json({ received: true });
+  if (tagged) {
+    let mode;
+    try { mode = activeCheckoutMode(); }
+    catch { return NextResponse.json({ error: "Order service unavailable" }, { status: 503 }); }
+    if (mode === "express_sandbox" || event.livemode !== (mode === "express_stripe")) {
+      return NextResponse.json({ error: "Unexpected payment mode" }, { status: 400 });
+    }
+    if (event.type.startsWith("checkout.session.") && !matchesStripeSession(event.data.object as Stripe.Checkout.Session, mode)) {
+      return NextResponse.json({ error: "Unexpected session mode" }, { status: 400 });
+    }
+  }
   if (["refund.created", "refund.updated", "refund.failed"].includes(event.type)) {
     try { await handleExpressRefundUpdate(event.data.object as Stripe.Refund); return NextResponse.json({ received: true }); }
     catch { return NextResponse.json({ error: "Refund reconciliation needs retry" }, { status: 500 }); }
   }
   const checkoutEvent = event.data.object as Stripe.Checkout.Session;
-  // The test endpoint never invokes legacy order email/fulfillment paths.
-  if (stripeTestMode() && !checkoutEvent.metadata?.expressCheckoutId) return NextResponse.json({ received: true });
   if (checkoutEvent.metadata?.expressCheckoutId) {
     try {
       if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
         await handleExpressStripeSession(checkoutEvent);
       } else if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
         for (const order of await getCheckoutOrders(checkoutEvent.metadata.expressCheckoutId)) {
-          if (order.paymentStatus === "unpaid" && order.stripeSessionId === checkoutEvent.id) {
+          if (order.paymentStatus === "unpaid" && order.status === "awaiting_payment" && order.checkoutMode === activeCheckoutMode() && order.stripeSessionId === checkoutEvent.id) {
             await updateOrderStatus(order.id, "cancelled", "Payment was not completed. No charge was made.");
           }
         }
       }
       return NextResponse.json({ received: true });
-    } catch (error) {
-      console.error("[stripe-webhook] Express handoff failed", error instanceof Error ? error.message : "unknown");
+    } catch {
+      console.error("[stripe-webhook] Express handoff failed", event.id);
       return NextResponse.json({ error: "Paid order handoff needs retry" }, { status: 500 });
     }
   }

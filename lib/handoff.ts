@@ -37,7 +37,7 @@ export async function prepareIfReady(number: string): Promise<boolean> {
   const reply = await staffService(number);
   if (!reply.ok) return false;
   const { order } = (await reply.json()) as { order?: StaffOrder };
-  if (!order?.approved || !order.paid || order.cancelled || order.fulfillment || !order.lines.length) return false;
+  if (!order?.approved || order.mode === "live" || !order.paid || order.cancelled || order.fulfillment || !order.lines.length) return false;
   const routing = await routingFor(order.lines), factories: Record<string, string> = {};
   for (const line of order.lines) {
     const r = routing[line.ref];

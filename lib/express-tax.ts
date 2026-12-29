@@ -9,7 +9,7 @@ export function stripeTaxCode(category: string): string {
   return code;
 }
 
-export function taxableLineItems(order: ShopOrder, taxCode: string): Stripe.Checkout.SessionCreateParams.LineItem[] {
+export function taxableLineItems(order: ShopOrder, taxCode: string, style?: string): Stripe.Checkout.SessionCreateParams.LineItem[] {
   const cents = Math.round((order.totalUsd - order.taxUsd) * 100);
   if (!Number.isSafeInteger(order.quantity) || order.quantity <= 0 || cents <= 0) throw new Error("Invalid order quantity or price");
   // Preserve actual unit quantities for per-item clothing thresholds, while
@@ -17,7 +17,7 @@ export function taxableLineItems(order: ShopOrder, taxCode: string): Stripe.Chec
   const unit = Math.floor(cents / order.quantity), remainder = cents % order.quantity;
   return [[order.quantity - remainder, unit], [remainder, unit + 1]].filter(([quantity]) => quantity > 0).map(([quantity, amount]) => ({
     quantity, price_data: { currency: "usd", unit_amount: amount, tax_behavior: "exclusive", product_data: {
-      name: order.orderNumber, tax_code: taxCode, metadata: { shopOrderId: order.id },
+      name: style || order.orderNumber, description: style ? order.orderNumber : undefined, tax_code: taxCode, metadata: { shopOrderId: order.id },
     } },
   }));
 }

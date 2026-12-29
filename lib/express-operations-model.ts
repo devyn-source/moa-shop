@@ -13,7 +13,7 @@ export function configurationChecks(env: Record<string, string | undefined>): Op
     { id: "backend-target", label: "Stable production backend target", state: backendProduction ? "unknown" : "blocked", detail: "Requires a stable HTTPS target and authenticated confirmation of its restricted production deployment." },
     check("tax", "Tax configuration", env.STRIPE_TAX_ENABLED === "true" && !missingCodes.length, missingCodes.length ? `Missing classifications: ${missingCodes.join(", ")}. Finance review and Stripe Tax rehearsal remain required.` : "Codes are configured; this does not certify classifications, registrations, or tax results."),
     check("cron-auth", "Recovery job authorization", !!env.CRON_SECRET, "Secret presence only. Scheduler execution and missed-run monitoring need separate evidence."),
-    check("webhook-secret", "Webhook signature configuration", !!env.STRIPE_WEBHOOK_SECRET, "Secret presence only. Signed event delivery must be rehearsed."),
+    check("webhook-secret", "Webhook signature configuration", !!env.STRIPE_WEBHOOK_SECRET?.startsWith("whsec_"), "Confirm delivery with a signed event from the shop endpoint."),
   ];
 }
 
