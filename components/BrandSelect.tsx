@@ -70,6 +70,8 @@ export function BrandSelect({
   }, [open, active]);
 
   function show(index = selected) {
+    // Safari leaves the button unfocused after a pointer or touch activation.
+    trigger.current?.focus({ preventScroll: true });
     setActive(index);
     setOpen(true);
   }
