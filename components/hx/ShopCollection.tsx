@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { motion } from "motion/react";
+import { BrandSelect } from "@/components/BrandSelect";
 import { currency, round2 } from "@/lib/pricing";
 import { deliveryEstimate, productionNotice } from "@/lib/delivery";
 import { RUNS, volumeUnit } from "@/lib/shop-offers";
@@ -27,19 +29,6 @@ function family(label: string) {
   return label;
 }
 
-function Filter({ name, value, choices, onChange }: {
-  name: string; value: string; choices: string[]; onChange: (v: string) => void;
-}) {
-  return <label className={css.filter} data-active={!!value}>
-    {value || name}
-    <svg width="10" height="7" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1.5 5 5.5 9 1.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
-    <select aria-label={name} value={value} onChange={e => onChange(e.target.value)}>
-      <option value="">{name === "Sort by" ? sorts[0] : name === "Colour" ? "All colours" : "Any price"}</option>
-      {choices.map(x => <option key={x}>{x}</option>)}
-    </select>
-  </label>;
-}
-
 function Item({ card, quantity, unit, colour, first, today }: {
   card: StyleCard; quantity: number; unit: number; colour: string; first: boolean; today: string;
 }) {
@@ -51,9 +40,11 @@ function Item({ card, quantity, unit, colour, first, today }: {
   const [reverse, turn] = useState(false);
   const variant = card.colours[index] ?? card.colours[0];
   const front = variant.front ?? card.front, back = variant.back ?? card.back;
-  const href = variant.href + "&qty=" + quantity + (card.preview && reverse ? "&view=back" : "");
+  const href = variant.href + "&qty=" + quantity + (back && reverse ? "&view=back" : "");
   const eta = card.leadTimeDays ? deliveryEstimate(card.leadTimeDays, today) : null;
-  return <article className={css.item} data-style={card.slug} aria-label={card.name}>
+  return <motion.article layout="position" initial={false}
+    transition={{ layout: { duration: 0.36, ease: [0.22, 1, 0.36, 1] } }}
+    className={css.item} data-style={card.slug} aria-label={card.name}>
     <div className={css.photo}>
       <Link className={css.turntable} data-side={reverse ? "back" : "front"} href={href} prefetch={false} aria-label={card.name + " in " + variant.label}>
         {front && <Image src={front} alt="" width={900} height={1000} priority={first} sizes="(max-width: 900px) 48vw, 32vw" />}
@@ -77,7 +68,7 @@ function Item({ card, quantity, unit, colour, first, today }: {
       </button>)}
       <span aria-live="polite">{variant.label}</span>
     </div>
-  </article>;
+  </motion.article>;
 }
 
 export function ShopCollection({ cards, today }: { cards: StyleCard[]; today: string }) {
@@ -98,10 +89,13 @@ export function ShopCollection({ cards, today }: { cards: StyleCard[]; today: st
     window.history.replaceState(null, "", url);
   }
   function reset() { update({ category: "", colour: "", price: "", sort: "" }); }
-  const items = cards.map(card => ({
+  const priced = cards.map(card => ({
     card, unit: card.tiers ? volumeUnit(card.tiers, quantity) : card.preview ? 0 : card.from,
-  })).filter(({ card, unit }) => unit > 0 && (!category || categories[category].includes(card.slug))
-    && (!colour || card.colours.some(v => family(v.label) === colour)) && (!budget || unit <= budgets[budget]));
+  })).filter(({ card, unit }) => unit > 0 && (!category || categories[category].includes(card.slug)));
+  const hasColour = (card: StyleCard, name: string) => !name || card.colours.some(v => family(v.label) === name);
+  const items = priced.filter(({ card, unit }) => hasColour(card, colour) && (!budget || unit <= budgets[budget]));
+  const swatches = cards.flatMap(card => card.colours);
+  const count = (n: number) => n === 1 ? "1 style" : n + " styles";
   if (sort === sorts[1]) items.sort((a,b) => a.unit - b.unit);
   if (sort === sorts[2]) items.sort((a,b) => b.unit - a.unit);
   if (sort === sorts[3]) items.sort((a,b) => a.card.name.localeCompare(b.card.name));
@@ -125,14 +119,23 @@ export function ShopCollection({ cards, today }: { cards: StyleCard[]; today: st
         </button>)}
       </div>
       <div className={css.filters}>
-        <Filter name="Colour" value={colour} choices={colours} onChange={v => update({ colour: v })} />
-        <Filter name="Price" value={budget} choices={Object.keys(budgets)} onChange={v => update({ price: v })} />
-        <Filter name="Sort by" value={sort} choices={sorts.slice(1)} onChange={v => update({ sort: v })} />
+        <BrandSelect variant="filter" ariaLabel="Colour" placeholder="Colour" value={colour} onChange={v => update({ colour: v })}
+          options={[{ value: "", label: "All colours" }, ...colours.map(name => ({
+            value: name, label: name, swatch: swatches.find(s => family(s.label) === name)?.hex,
+            detail: count(priced.filter(({card, unit}) => hasColour(card, name) && (!budget || unit <= budgets[budget])).length)
+          }))]} />
+        <BrandSelect variant="filter" ariaLabel="Price" placeholder="Price" value={budget} onChange={v => update({ price: v })}
+          options={[{ value: "", label: "Any price" }, ...Object.keys(budgets).map(name => ({
+            value: name, label: name,
+            detail: count(priced.filter(({card, unit}) => hasColour(card, colour) && unit <= budgets[name]).length)
+          }))]} />
+        <BrandSelect variant="filter" ariaLabel="Sort by" placeholder="Sort by" value={sort} onChange={v => update({ sort: v })}
+          options={sorts.map((label, i) => ({ value: i === 0 ? "" : label, label }))} />
       </div>
     </div>
     <div className={css.count} data-visible={!!(category || budget || colour || sort)}>
-      <span role="status">{items.length} {items.length === 1 ? "style" : "styles"} at {quantity.toLocaleString("en-US")} pieces</span>
-      {(category || budget || colour || sort) && <button type="button" onClick={reset}>Clear filters</button>}
+      <span role="status">{count(items.length)} at {quantity.toLocaleString("en-US")} pieces</span>
+      {(category || budget || colour || sort) && <button type="button" onClick={reset}>Clear filters <svg aria-hidden="true" width="11" height="11" viewBox="0 0 12 12"><path d="m1 1 10 10M1 11 11 1" stroke="currentColor" strokeWidth="1.5"/></svg></button>}
     </div>
     {items.length ? <div className={css.grid}>
       {items.map(({card,unit},i) => <Item key={card.slug + colour} card={card} today={today} quantity={quantity} unit={unit} colour={colour} first={i < 2} />)}

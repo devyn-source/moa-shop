@@ -65,7 +65,7 @@ export default function SampleViewer({style,initial,initialQuantity,initialSide,
     </section>
     <section className={css.info}>
       <div>Style {style.code}{!tiers && " / " + style.fit}</div><h1>{style.name}</h1>
-      {tiers && <RunPrice unit={volumeUnit(tiers,qty)} today={today} quantity={qty} onChange={setQty} />}
+      {tiers && <RunPrice tiers={tiers} unit={volumeUnit(tiers,qty)} today={today} quantity={qty} onChange={setQty} />}
       <p>{style.description}</p>
       <h2>Colour</h2>
       <div className={css.swatches}>{card.colours.map((v,i)=>

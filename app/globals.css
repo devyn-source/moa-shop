@@ -760,73 +760,54 @@ button {
   text-overflow: ellipsis;
 }
 
-.brand-select-chevron {
-  flex-shrink: 0;
-  width: 8px;
-  height: 8px;
-  margin-top: -3px;
-  border-right: 1.5px solid var(--muted-foreground);
-  border-bottom: 1.5px solid var(--muted-foreground);
-  transform: rotate(45deg);
-  transition: transform 160ms ease, border-color 120ms ease;
-}
+.brand-select-arrow { flex: none; transition: transform .3s var(--ease); }
+.brand-select-trigger[aria-expanded="true"] .brand-select-arrow { transform: rotate(180deg); }
 
-.brand-select-trigger--open .brand-select-chevron {
-  margin-top: 2px;
-  border-color: var(--terracotta);
-  transform: rotate(-135deg);
-}
-
+/* Portaled so lists can clear sticky previews and the order bar. */
 .brand-select-panel {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  z-index: 40;
-  min-width: 100%;
+  position: fixed;
+  z-index: 65;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   margin: 0;
   padding: 6px;
+  background: #fff;
+  color: var(--ink);
   list-style: none;
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  box-shadow: var(--shadow-lg);
+  box-shadow: 0 8px 32px rgb(38 28 14 / 12%), 0 1px 4px rgb(38 28 14 / 5%);
+  font: 500 11px/1.4 var(--font-display);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  --offset: -5px;
 }
-
+.brand-select-panel[data-placement=above] { --offset: 5px; }
 .brand-select-option {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 9px 10px 8px;
-  border-radius: 6px;
-  color: var(--ink);
-  font-size: 0.86rem;
-  white-space: nowrap;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
   cursor: pointer;
-  transition: background 100ms ease, color 100ms ease;
+  transition: background-color .16s var(--ease);
 }
-
-.brand-select-option--active {
-  background: var(--cream);
+.brand-select-option--active { background: var(--page); }
+.brand-select-option i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 6%); }
+.brand-select-option span { margin-right: auto; }
+.brand-select-option small { font: 400 10px/1.4 var(--font-display); padding-left: 12px; }
+.brand-select-option svg { visibility: hidden; color: var(--red); }
+.brand-select-option[aria-selected=true] { font-weight: 700; }
+.brand-select-option[aria-selected=true] svg { visibility: visible; }
+@keyframes menu-reveal {
+  from { opacity: 0; transform: translateY(var(--offset)); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
-.brand-select-option--selected {
-  color: var(--terracotta);
-  font-weight: 600;
+@media (prefers-reduced-motion: no-preference) {
+  .brand-select-panel { animation: menu-reveal .23s var(--ease); }
 }
-
-.brand-select-option--selected.brand-select-option--active {
-  background: rgba(176, 71, 49, 0.1);
-}
-
-.brand-select-check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  flex-shrink: 0;
-  color: var(--terracotta);
-  font-size: 0.78rem;
-  font-weight: 700;
+@media (prefers-reduced-motion: reduce) {
+  .brand-select-arrow, .brand-select-option { transition: none; }
 }
 
 .filter-icons {
@@ -5195,17 +5176,6 @@ a.stat-card:hover {
   opacity: 0.85;
 }
 
-.pdpx-step-num {
-  font-family: var(--font-display);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  color: rgba(30, 30, 30, 0.55);
-}
-
-.pdpx-step.is-done .pdpx-step-num {
-  color: var(--color-terracotta);
-}
-
 .pdpx-step-label {
   font-family: var(--font-display);
   font-weight: 700;
@@ -5213,34 +5183,6 @@ a.stat-card:hover {
   letter-spacing: 0.01em;
   text-transform: uppercase;
   color: var(--color-charcoal);
-}
-
-.pdpx-step.is-open .pdpx-step-label {
-  color: var(--color-charcoal);
-}
-
-.pdpx-step-value {
-  font-size: 14px;
-  color: var(--color-charcoal);
-  text-align: right;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 14ch;
-}
-
-.pdpx-step.is-done .pdpx-step-value {
-  color: var(--color-charcoal);
-}
-
-.pdpx-step-body {
-  padding: 4px 4px 22px;
-  /* open/close animated by Motion (height + fade) in PdpConfigurator */
-}
-
-@keyframes pdpx-body-in {
-  0% { opacity: 0; transform: translateY(-4px); }
-  100% { opacity: 1; transform: translateY(0); }
 }
 
 /* Color step */
@@ -6131,10 +6073,6 @@ a.stat-card:hover {
   }
   .pdpx-step-head {
     padding: 16px 4px;
-  }
-  .pdpx-step-value {
-    max-width: 10ch;
-    font-size: 12px;
   }
 }
 
@@ -7979,7 +7917,6 @@ html.lp-motion [data-reveal].lp-in { opacity: 1; transform: none; }
 .size-cell--size,
 .size-breakdown-chip b,
 .tracker-seg__num,
-.pdpx-step-num,
 .pdpx-matrix-input,
 .pdpx-total,
 .wl-price,
@@ -8944,14 +8881,6 @@ input::placeholder, textarea::placeholder { text-transform: uppercase; }
 .pdpx-sizecell-name { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: rgba(30, 30, 30, 0.55); }
 .pdpx-min { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--color-success); }
 .pdpx-min.is-warn { color: var(--color-terracotta); }
-
-/* Step rows: number, label, chosen value right-aligned on one line. */
-.pdpx-step-head { display: grid !important; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 12px; }
-.pdpx-step-value { justify-self: end; max-width: 60vw !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; text-align: right; line-height: 1.3; }
-@media (min-width: 901px) { .pdpx-step-value { max-width: 220px !important; } }
-
-/* Every chosen value reads the same: ink, not grey. */
-.pdpx-step .pdpx-step-value { color: var(--color-charcoal) !important; }
 
 /* Photoreal plate compositor */
 .platex { position: relative; width: 100%; }

@@ -45,12 +45,10 @@ function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string)
         <div className="cart-line-top">
           <div>
             <h3>{item.displayName}</h3>
-            <Link className="cart-edit" href={`/p/${item.slug}?edit=${item.lineId}`}>{item.design ? "Edit design" : "Finish design"}</Link>
             <p className="cart-line-meta">
               Style {item.skuCode} · {item.colorLabel} · {item.decorationLabel}
             </p>
           </div>
-          <button type="button" className="cart-remove" onClick={() => onRemove(item.lineId)} aria-label={`Remove ${item.displayName}`}>Remove</button>
         </div>
         {sizes.length > 0 ? (
           <div className="cart-line-sizes">
@@ -64,6 +62,15 @@ function SingleLine({ item, onRemove }: { item: CartItem; onRemove: (id: string)
             {item.quantity.toLocaleString()} units{!stale && " · " + currency(round2(item.perUnitUsd + item.decorationAdderUsd)) + "/unit"}
           </span>
           <strong className="cart-line-total">{stale ? "Price on request" : currency(item.totalUsd)}</strong>
+        </div>
+        <div className="cart-line-actions">
+          <Link className="cart-edit" href={`/p/${item.slug}?edit=${item.lineId}`}>
+            <svg width="13" height="13" viewBox="0 0 12 12" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.35">
+              <path d="M1 11 2 8l7-7 2 2-7 7-3 1ZM7.5 2.5l2 2"/>
+            </svg>
+            {item.design ? "Edit design" : "Finish design"}
+          </Link>
+          <button type="button" className="cart-remove" onClick={() => onRemove(item.lineId)} aria-label={`Remove ${item.displayName}`}>Remove</button>
         </div>
       </div>
     </div>
@@ -162,7 +169,10 @@ export default function CartPage() {
             ))}
             </AnimatePresence>
 
-            <Link href="/shop" className="ghost-button cart-add-more">Add another style</Link>
+            <Link href="/shop" className="ghost-button cart-add-more">
+              <svg aria-hidden width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.6"><path d="M8 1v14M1 8h14"/></svg>
+              Add another style
+            </Link>
           </div>
 
           <aside className="cart-summary panel">

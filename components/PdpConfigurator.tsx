@@ -6,8 +6,9 @@ import nextDynamic from "next/dynamic";
 import { studioStyle } from "@/lib/studio3d";
 import type { StageHandle } from "./studio3d/GarmentStage";
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { savedMix, sizeRun, type SizeMix, type SizeRun } from "@/lib/size-run";
 import { ProductShot } from "./ProductShot";
 import { useToast } from "./ToastProvider";
 import { METHOD_MEDIA } from "@/lib/method-media";
@@ -56,30 +57,6 @@ type ExtraPlacement = {
 };
 
 type Step = "color" | "fabric" | "decoration" | "placement" | "size";
-
-// Spreads a MOQ across every available size as evenly as possible.
-// The size curve most orders follow (M and L heavy). Used for the default run.
-function typicalSplit(sizes: string[], total: number): Record<string, number> {
-  if (sizes.length <= 1) return sizes.length ? { [sizes[0]]: total } : {};
-  const W: Record<string, number> = { XS: 0.05, S: 0.15, M: 0.3, L: 0.3, XL: 0.15, XXL: 0.05, "2XL": 0.05, "3XL": 0.03 };
-  const w = sizes.map((s) => W[s] ?? 1 / sizes.length);
-  const sum = w.reduce((a, b) => a + b, 0);
-  const out: Record<string, number> = {};
-  sizes.forEach((s, i) => (out[s] = Math.round((total * w[i]) / sum)));
-  const mid = sizes.includes("M") ? "M" : sizes[Math.floor(sizes.length / 2)];
-  out[mid] = Math.max(0, out[mid] + total - Object.values(out).reduce((a, b) => a + b, 0));
-  return out;
-}
-
-function distributeAcross(sizes: string[], total: number): Record<string, number> {
-  if (!sizes.length) return {};
-  const base = Math.floor(total / sizes.length);
-  const remainder = total - base * sizes.length;
-  return sizes.reduce<Record<string, number>>((acc, s, i) => {
-    acc[s] = base + (i < remainder ? 1 : 0);
-    return acc;
-  }, {});
-}
 
 const STEPS: { key: Step; label: string }[] = [
   { key: "color", label: "Colour" },
@@ -158,6 +135,7 @@ export function PdpConfigurator({
   plate,
   printAreas,
   initialVariantId,
+  initialView = "front",
   initialQuantity,
   today = shopDay(),
   cartLineId
@@ -173,6 +151,7 @@ export function PdpConfigurator({
   plate?: PlateRef | null;
   printAreas?: PrintAreas;
   initialVariantId?: string;
+  initialView?: PlateView;
   initialQuantity?: number;
   today?: string;
   cartLineId?: string;
@@ -237,8 +216,8 @@ export function PdpConfigurator({
     .filter((s) => s.key !== "fabric")
     .map((s) => (isPackaging && s.key === "decoration" ? { ...s, label: "Finish" } : s));
   const [variantId, setVariantId] = useState(seed0?.variantId ?? defaultVariant?.id ?? "");
-  const [view, setView] = useState<"front" | "back">(seed0?.view ?? "front");
-  const [step, setStep] = useState<Step>(
+  const [view, setView] = useState<"front" | "back">(seed0?.view ?? initialView);
+  const [step, setStep] = useState<Step | null>(
     isPackaging ? (product.variants.length > 1 ? "color" : "placement") : seed0 ? "placement" : "color"
   );
   const [decorationIds, setDecorationIds] = useState<string[]>(seed0?.decorationIds ?? []);
@@ -263,9 +242,11 @@ export function PdpConfigurator({
     }
     setArtTransform({ ox: 0, oy: 0, sx: 1, sy: 1 });
   }, [placementId, view]);
-  const [sizeQty, setSizeQty] = useState<Record<string, number>>(() =>
-    seed0?.sizeQty ?? (bundle ? distributeAcross(product.sizes, Math.max(product.moq, bundle.boxQty)) : typicalSplit(product.sizes, Math.max(product.moq, initialQuantity ?? 0)))
+  const [sizeQty, setSizeQty] = useState<SizeRun>(() =>
+    seed0?.sizeQty ?? sizeRun(product.sizes, Math.max(product.moq, bundle?.boxQty ?? initialQuantity ?? 0), bundle ? "even" : "curve")
   );
+  const [sizeMix, setSizeMix] = useState<SizeMix>(seed0?.sizeQty ? "custom" : "curve");
+  const customRun = useRef(sizeQty);
   const [submitting, setSubmitting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   // 2D recolor mock vs the rotatable 3D model. Policy: where a SKU has a GLB,
@@ -407,7 +388,7 @@ export function PdpConfigurator({
       })();
   // Always correct to the colour's target value (even an exact plate's photo can sit off-target).
   const plateTint = variant?.colorHex ?? null;
-  const [plateView, setPlateView] = useState<PlateView>("front");
+  const [plateView, setPlateView] = useState<PlateView>(initialView);
   // Studio styles share the same calibrated print grid as checkout.
   const studio = plateOn ? studioStyle(product.slug) : null;
   const [studioFailed, setStudioFailed] = useState(false);
@@ -513,10 +494,15 @@ export function PdpConfigurator({
         if (saved.fabricOptionId && product.fabricOptions?.some((f) => f.id === saved.fabricOptionId)) setFabricOptionId(saved.fabricOptionId);
         setDecorationIds(saved.decorationIds.filter((id) => product.decorations.some((d) => d.id === id && d.isAvailable !== false)));
         const restored = Object.fromEntries(product.sizes.map(size => [size, saved.sizeQty[size] ?? 0]));
-        if (!initialQuantity || initialQuantity === Object.values(restored).reduce((a,b) => a+b,0)) setSizeQty(restored);
+        const mix = savedMix(product.sizes, restored);
+        customRun.current = restored;
+        setSizeMix(mix);
+        setSizeQty(initialQuantity && initialQuantity !== Object.values(restored).reduce((a,b) => a+b,0)
+          ? sizeRun(product.sizes, initialQuantity, mix, restored) : restored);
         const accepted = saved.placements.filter((p) => presets.some((pr) => pr.id === p.id && (pr.view === "front" ? 1 : 2) === p.piece));
         setPlateP(accepted);
         const art = accepted[0];
+        if (cartLineId && art) setPlateView(art.piece === 1 ? "front" : "back");
         if (art) { setArtworkUrl(art.artUrl); setArtworkSourceUrl(art.fileUrl ?? art.artUrl); setArtworkName(art.fileName ?? "Artwork"); setArtMeta(art.pixelWidth && art.pixelHeight ? { width: art.pixelWidth, height: art.pixelHeight } : null); setArtIsVector(Boolean(art.isVector)); setPlateActive(art.id); }
         setDraftMessage(cartLineId ? "Editing the item in your order" : requested && requested.id !== saved.variantId ? `Your saved design in ${requested.colorLabel}` : "Your saved design is restored");
       }
@@ -698,27 +684,27 @@ export function PdpConfigurator({
   const lowRes = effDpi != null && effDpi < 150;
   const blockRes = effDpi != null && effDpi < 100;
 
-  const stepDone = (s: Step): boolean => {
-    if (s === "color") return Boolean(variant);
-    if (s === "decoration") return decorationIds.length > 0;
-    if (s === "placement") return placementCount > 0;
-    if (s === "size") return qty >= product.moq;
-    return false;
-  };
-
-  // The row shows what has been chosen, never an instruction; empty until chosen.
-  const stepValue = (s: Step): string => {
-    if (s === "color") return variant?.colorLabel ?? "";
-    if (s === "fabric") return fabricOption?.label ?? "";
-    if (s === "decoration") return decoSelected.map((d) => d.label).join(", ");
+  function stepValue(s: Step) {
+    if (s === "color") return variant?.colorLabel ?? "Choose colour";
+    if (s === "fabric") return fabricOption?.label;
+    if (s === "decoration") return decoSelected.map(d => d.label).join(", ") || (isPackaging ? "Choose finish" : "Choose method");
     if (s === "placement") {
-      if (!artworkUrl) return "";
-      const labels = plateOn ? plateP.map((q) => presets.find((pr) => pr.id === q.id)?.label ?? q.id) : use3dPlacement ? [...new Set(place3d.map((p) => p.zoneLabel))] : [placement?.label, ...savedPlacements.map((p) => p.zoneLabel)].filter(Boolean);
-      return labels.join(", ");
+      if (uploading) return "Uploading…";
+      if (uploadError) return "Check file";
+      if (plateBlocked) return "Adjust placement";
+      if (blockRes) return "Replace file";
+      if (placementCount > 1) return `${placementCount} placements`;
+      if (plateOn && plateP.length) {
+        return presets.find(p => p.id === plateP[0].id)?.label ?? (plateP[0].piece === 1 ? "Front" : "Back");
+      }
+      if (use3dPlacement && place3d.length) return place3d[0].zoneLabel;
+      if (savedPlacements.length) return savedPlacements[0].zoneLabel;
+      return artworkUrl && !plateOn ? placement?.label ?? "Choose position" : "Upload file";
     }
-    if (s === "size") return `${qty.toLocaleString()} units`;
-    return "";
-  };
+    if (s === "size") return belowMoq
+      ? `Add ${(product.moq - qty).toLocaleString("en-US")} more`
+      : `${qty.toLocaleString("en-US")} pieces`;
+  }
 
   const [uploading, setUploading] = useState(false);
   const uploadController = useRef<AbortController | null>(null);
@@ -846,38 +832,23 @@ export function PdpConfigurator({
     }
   };
 
-  const [sizeMix, setSizeMix] = useState<"curve" | "even" | "custom">(seed0?.sizeQty ? "custom" : "curve");
+  function chooseRun(total: number) {
+    setSizeQty(sizeRun(product.sizes, total, sizeMix, customRun.current));
+  }
 
-  // Quick size-run presets — fill the matrix to MOQ instead of typing each size.
-  const applyPreset = (kind: "even" | "curve" | "clear") => {
-    const sizes = product.sizes;
-    if (kind === "clear") return setSizeQty({});
-    const target = Math.max(product.moq, qty || 0);
-    if (sizes.length === 1) return setSizeQty({ [sizes[0]]: target });
-    const next: Record<string, number> = {};
-    if (kind === "even") {
-      const base = Math.floor(target / sizes.length);
-      sizes.forEach((s) => (next[s] = base));
-    } else {
-      const W: Record<string, number> = { XS: 0.05, S: 0.15, M: 0.3, L: 0.3, XL: 0.15, XXL: 0.05, "2XL": 0.05, "3XL": 0.03 };
-      const w = sizes.map((s) => W[s] ?? 1 / sizes.length);
-      const sum = w.reduce((a, b) => a + b, 0);
-      sizes.forEach((s, i) => (next[s] = Math.round((target * w[i]) / sum)));
-    }
-    // true up rounding so the run hits the target exactly, on the middle size
-    const mid = sizes.includes("M") ? "M" : sizes[Math.floor(sizes.length / 2)];
-    next[mid] = Math.max(0, (next[mid] || 0) + (target - Object.values(next).reduce((a, b) => a + b, 0)));
+  function changeMix(mix: SizeMix) {
+    if (mix === sizeMix) return;
+    if (mix === "custom") customRun.current = sizeQty;
+    else setSizeQty(sizeRun(product.sizes, Math.max(product.moq, qty), mix));
+    setSizeMix(mix);
+  }
+
+  function setSize(size: string, n: number) {
+    const next = { ...sizeQty, [size]: Math.max(0, n) };
+    customRun.current = next;
+    setSizeMix("custom");
     setSizeQty(next);
-  };
-
-  // Fill the size run to an exact total (clicking a tier, or a custom quantity).
-  const fillToTotal = (total: number) => {
-    setSizeQty(typicalSplit(product.sizes, Math.max(0, Math.round(total || 0))));
-  };
-  const chooseRun = (total: number) => {
-    if (sizeMix === "even") setSizeQty(distributeAcross(product.sizes, total));
-    else { fillToTotal(total); setSizeMix("curve"); }
-  };
+  }
 
   // Download the live preview as a PNG mockup. Flatten the 3D tilt first for a
   // clean capture; lazy-load html-to-image so it's off the main bundle.
@@ -1167,6 +1138,46 @@ export function PdpConfigurator({
     return () => { document.body.style.overflow = overflow; document.removeEventListener("keydown", onKey); trigger?.focus({ preventScroll: true }); };
   }, [reviewOpen]);
 
+  const railId = useId();
+  const reduceMotion = useReducedMotion();
+  const [navigation, navigate] = useState<{ key: Step; top?: number } | null>(null);
+
+  function showStep(key: Step, trigger?: HTMLButtonElement) {
+    const collapse = trigger && step === key;
+    navigate(collapse ? null : { key, top: trigger?.getBoundingClientRect().top });
+    setStep(collapse ? null : key);
+  }
+
+  // Stabilise the heading as the previous section disappears. Start the
+  // native scroll after the tap has finished so touch browsers honour it.
+  useLayoutEffect(() => {
+    if (!navigation) return;
+    const el = document.getElementById(railId + navigation.key);
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (!bundle && navigation.top !== undefined && top < navigation.top - 1) {
+      window.scrollBy({ top: top - navigation.top, behavior: "instant" });
+    }
+    const frame = requestAnimationFrame(() => {
+      el.focus({ preventScroll: true });
+      const behavior = reduceMotion ? "instant" : "smooth";
+      if (bundle) {
+        el.scrollIntoView({ block: "nearest", behavior });
+        return;
+      }
+      const stage = viewer.current;
+      const pinned = stage && window.matchMedia("(max-width: 900px)").matches && getComputedStyle(stage).position === "sticky";
+      const header = document.querySelector(".site-header")?.getBoundingClientRect().bottom ?? 0;
+      const min = header + (pinned ? stage.offsetHeight : 0) + 8;
+      const bottom = document.querySelector(".pdpx-bottombar")?.getBoundingClientRect().top ?? window.innerHeight;
+      const max = Math.max(min, bottom - el.offsetHeight - 220);
+      const here = el.getBoundingClientRect().top;
+      const goal = pinned ? min : Math.min(max, Math.max(min, here));
+      if (Math.abs(here - goal) > 1) window.scrollBy({ top: here - goal, behavior });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [navigation, railId, reduceMotion, bundle]);
+
   if (done) {
     return (
       <section className="pdpx">
@@ -1181,41 +1192,64 @@ export function PdpConfigurator({
     );
   }
 
-  const onCta = bundle ? handleAddToBox : editOrder ? handleUpdate : () => {
-    if (plateBlocked && invalidArt) {
-      setStep("placement"); setPlateView(invalidArt.piece===1 ? "front":"back"); setPlateActive(invalidArt.id);
-      if (fitWidth) setPlateP(all=>all.map(q=>q.id===invalidArt.id ? {...q,widthIn:fitWidth,belowHpsIn:fitTop ?? q.belowHpsIn} : q));
-      else setTimeout(()=>document.querySelector(".pdpx-active-head")?.scrollIntoView({block:"center"}),250);
+  // A single decision drives both the button text and its destination.
+  const next: { key: Step; label: string } | null =
+    plateOn && !plateP.length ? { key: "placement", label: "Add artwork" }
+    : plateBlocked ? { key: "placement", label: fitTop ? fitLabel : fitWidth ? "Fit to " + fitWidth + " in" : "Adjust placement" }
+    : blockRes ? { key: "placement", label: "Replace low-res art" }
+    : plateOn && !decoSelected.length && product.decorations.length ? { key: "decoration", label: "Choose decoration" }
+    : belowMoq && !bundle && !isPackaging ? { key: "size", label: "Adjust quantity" }
+    : null;
+
+  function onCta() {
+    if (next) {
+      if (next.key === "placement" && plateBlocked && invalidArt) {
+        setPlateView(invalidArt.piece === 1 ? "front" : "back");
+        setPlateActive(invalidArt.id);
+        if (fitWidth) setPlateP(all => all.map(q => q.id === invalidArt.id
+          ? { ...q, widthIn: fitWidth, belowHpsIn: fitTop ?? q.belowHpsIn } : q));
+      } else if (next.key === "placement" && step === "placement" && fileRef.current) {
+        fileRef.current.click();
+        return;
+      }
+      showStep(next.key);
       return;
     }
-    if (blockRes) { setStep("placement"); return; }
-    if (belowMoq) { setStep("size"); return; }
-    if (plateOn && !plateP.length) { setStep("placement"); return; }
-    if (plateOn && !decoSelected.length) { setStep("decoration"); return; }
-    void reviewDesign();
-  };
+    if (!previewReady || rendering || submitting || uploading) return;
+    if (bundle) handleAddToBox();
+    else if (editOrder) void handleUpdate();
+    else void reviewDesign();
+  }
 
-  // One CTA definition, rendered in the rail and in the pinned bottom bar.
+  function reviewEdit(key: Step, label: string) {
+    return <button type="button" className="rv-edit" aria-label={label} disabled={submitting}
+      onClick={() => { setReviewOpen(false); showStep(key); }}>
+      Edit
+      <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.35">
+        <path d="M1 11 2 8l7-7 2 2-7 7-3 1ZM7.5 2.5l2 2"/>
+      </svg>
+    </button>;
+  }
+
+  const buttonText = rendering ? "Rendering your design…"
+    : uploading ? "Uploading artwork…"
+    : submitting ? (editOrder ? "Updating proof…" : "Adding to order…")
+    : next ? next.label
+    : failedView ? "Reload preview to continue"
+    : !previewReady ? "Preparing preview…"
+    : bundle ? (bundle.editing ? "Save changes" : "Add to box")
+    : editOrder ? "Update proof"
+    : "Review order";
+
   const ctaButton = (className: string) => (
-    <button type="button" className={className} onClick={onCta} disabled={rendering || submitting || uploading || !previewReady}>
-
-            {rendering ? "Rendering your design..." : uploading ? "Uploading artwork..." : failedView ? "Reload preview to continue" : !previewReady ? "Preparing preview..." : plateOn && !plateP.length ? "Add artwork" : plateOn && !decoSelected.length ? "Choose decoration" : plateBlocked
-              ? fitTop ? fitLabel : fitWidth ? "Fit to " + fitWidth + " in" : "Adjust placement"
-              : blockRes
-              ? "Replace low-res art"
-              : belowMoq
-              ? "Adjust quantity"
-              : bundle
-              ? bundle.editing
-                ? "Save changes"
-                : "Add to box"
-              : editOrder
-              ? submitting
-                ? "Updating proof…"
-                : "Update proof"
-              : submitting
-              ? "Adding to order…"
-              : "Review order"}
+    <button type="button" className={className} onClick={onCta}
+      disabled={rendering || submitting || uploading || (!previewReady && !next)}>
+      <span key={buttonText}>{buttonText}</span>
+      {!rendering && !submitting && !uploading && (previewReady || next) && (
+        <svg width="17" height="14" viewBox="0 0 17 14" fill="none" aria-hidden="true">
+          <path d="M0 7h15M9 1l6 6-6 6" stroke="currentColor" strokeWidth="1.65"/>
+        </svg>
+      )}
     </button>
   );
 
@@ -1289,11 +1323,12 @@ export function PdpConfigurator({
         >
           {plateOn ? (
             <>
-            {studioOn && !studioReady ? <div className="studio-loading" role="status">
-              {poster && !plateList.length ?
-                <div style={{backgroundImage:`url(${plate!.base}/${poster})`}}/> : null}
-              <span>Loading 3D</span>
-            </div> : null}
+            {studioOn && !studioReady ? (
+              <div className="studio-loading" role="status" data-style={product.slug}>
+                {poster && !plateList.length ? <div style={{ backgroundImage: `url(${plate!.base}/${poster})` }} /> : null}
+                <span>Loading 3D</span>
+              </div>
+            ) : null}
             {studioOn ? (
               <div className={`pdpx-studio${studioReady ? " is-ready" : ""}`}>
                 <GarmentStage
@@ -1440,57 +1475,49 @@ export function PdpConfigurator({
           <p className="pdpx-style">Style {product.skuCode}</p>
           <h1 className="pdpx-title">{product.displayName}</h1>
           {product.volumePricing && !bundle && !editOrder && (
-            <RunPrice unit={displayUnit} quantity={qty} today={today} leadTimeDays={product.leadTimeDays} included={lowestMethod?.label} onChange={chooseRun} />
+            <RunPrice tiers={product.priceTiers} unit={displayUnit} quantity={qty} today={today} leadTimeDays={product.leadTimeDays} included={lowestMethod?.label} onChange={chooseRun} />
           )}
           <p className="pdpx-lede">{product.headline}</p>
-          {draftLoaded && plateOn ? <p className="pdpx-draft" role="status">{draftMessage ?? "Your design saves in this browser"}</p> : null}
+          {draftLoaded && plateOn && (draftMessage || plateP.length > 0) ? <p className="pdpx-draft" role="status">{draftMessage ?? "Your design saves in this browser"}</p> : null}
         </div>
 
         <div className="pdpx-steps">
-          {visibleSteps.map((s, i) => {
+          {visibleSteps.map(s => {
             const open = step === s.key;
-            const done = stepDone(s.key);
+            const id = railId + s.key;
+            const attention = (s.key === "size" && belowMoq) || (s.key === "placement" && (uploadError || blockRes || plateBlocked));
             return (
-              <div key={s.key} className={`pdpx-step${open ? " is-open" : ""}${done ? " is-done" : ""}`}>
+              <div key={s.key} className={`pdpx-step${open ? " is-open" : ""}`}>
                 <button
-                  type="button"
-                  className="pdpx-step-head"
-                  aria-expanded={open}
-                  aria-controls={`pdpx-panel-${s.key}`}
-                  onClick={(e) => {
-                    // Keep the tapped header where it is while the step above collapses. On phones
-                    // it glides up under the garment instead, so the opened step is in view.
-                    const el = e.currentTarget, before = el.getBoundingClientRect().top;
-                    setStep(s.key);
-                    const start = performance.now(), until = start + 700; // follow the collapse animation
-                    const goal = window.innerWidth <= 900 ? Math.min(before, (document.querySelector(".pdpx-stage")?.getBoundingClientRect().bottom ?? before) + 8) : before;
-                    const settle = () => {
-                      const drift = el.getBoundingClientRect().top - (before + (goal - before) * (1 - (1 - Math.min(1, (performance.now() - start) / 450)) ** 3));
-                      if (Math.abs(drift) > 1) window.scrollBy({ top: drift, behavior: "instant" as ScrollBehavior });
-                      if (performance.now() < until) requestAnimationFrame(settle);
-                    };
-                    requestAnimationFrame(settle);
-                  }}
+                  type="button" id={id} className="pdpx-step-head"
+                  aria-expanded={open} aria-controls={id + "-panel"}
+                  aria-labelledby={id + "-name"} aria-describedby={id + "-value"}
+                  onClick={event => showStep(s.key, event.currentTarget)}
                 >
-                  <span className="pdpx-step-num">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="pdpx-step-label">{s.label}</span>
-                  <span className="pdpx-step-value">{stepValue(s.key)}</span>
+                  <span className="pdpx-step-copy">
+                    <span className="pdpx-step-label" id={id + "-name"}>{s.label}</span>
+                    <span className="pdpx-step-summary" data-attention={!!attention} id={id + "-value"}>
+                      {s.key === "color" && variant && <i aria-hidden style={{ background: variant.colorHex }} />}
+                      {stepValue(s.key)}
+                    </span>
+                  </span>
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.75">
+                    <path d="M1 9h16"/><path d="M9 1v16"/>
+                  </svg>
                 </button>
 
+                <div id={id + "-panel"} role="region" aria-labelledby={id + "-name"} inert={!open}
+                  hidden={!open && step !== null}>
                 <AnimatePresence initial={false}>
-                {open ? (
+                {open && (
                   <motion.div
-                    key="body"
                     style={{ overflow: "hidden" }}
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
-                    transition={{
-                      height: { duration: 0.42, ease: [0.22, 1, 0.36, 1] },
-                      opacity: { duration: 0.26, ease: [0.22, 1, 0.36, 1] }
-                    }}
+                    transition={{ duration: reduceMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
                   >
-                  <div id={`pdpx-panel-${s.key}`} role="region" aria-label={s.label} className="pdpx-step-body">
+                  <div className="pdpx-step-body">
                     {s.key === "color" ? (
                       <div className="pdpx-colors">
                         {product.variants.map((v) => (
@@ -1545,6 +1572,7 @@ export function PdpConfigurator({
                               key={d.id}
                               type="button"
                               className={`pdpx-deco${on ? " is-on" : ""}`}
+                              aria-pressed={on}
                               onClick={() => {
                                 if (!on) analytics.decorationSelected({ slug: product.slug, method: d.label });
                                 // One decoration method per order line: picking one replaces the other.
@@ -1573,6 +1601,8 @@ export function PdpConfigurator({
                           ref={fileRef}
                           type="file"
                           accept="image/png,image/jpeg,image/webp,application/pdf"
+                          aria-label="Artwork file"
+                          tabIndex={-1}
                           className="pdpx-file"
                           onChange={(e) => handleFile(e.target.files?.[0])}
                         />
@@ -1597,6 +1627,9 @@ export function PdpConfigurator({
                           onDragLeave={() => setDragOver(false)}
                           onDrop={(e) => { e.preventDefault(); setDragOver(false); handleFile(e.dataTransfer.files?.[0]); }}
                         >
+                          <svg className="pdpx-upload-icon" width="21" height="21" viewBox="0 0 21 21" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+                            <path d="M10.5 14V2m-5 5 5-5 5 5M2 13v6h17v-6"/>
+                          </svg>
                           <span className="pdpx-drop-eyebrow">{plateOn ? `${plateView} artwork` : "Your artwork"}</span>
                           <span className="pdpx-drop-cta">
                             {uploading ? "Preparing artwork..." : plateOn ? activeP?.fileName ?? "Upload artwork" : artworkName ?? "Upload artwork"}
@@ -1608,7 +1641,7 @@ export function PdpConfigurator({
                               ? uploadWarning
                               : artworkUrl && !uploading
                               ? "Artwork uploaded"
-                              : "PNG, JPG, WEBP or single-page PDF. Up to 4 MB."}
+                              : "PNG, JPG, WebP or single-page PDF up to 4 MB."}
                           </span>
                         </button>
                         {plateOn && activeP ? <div className="pdpx-art-actions"><button type="button" onClick={() => fileRef.current?.click()} disabled={uploading}>Replace {plateView} artwork</button><button type="button" onClick={removeArtwork} disabled={uploading}>Remove</button></div> : null}
@@ -1721,7 +1754,7 @@ export function PdpConfigurator({
                             </div>
                           ) : (
                             <p className="pdpx-place-hint">
-                              {artworkUrl ? "Drag the artwork on the garment to place it." : "Upload your artwork and it goes straight onto the garment at our standard placement."}
+                              {artworkUrl ? "Drag the artwork on the garment to place it." : "Upload a file to preview its size and position."}
                             </p>
                           )
                         ) : (
@@ -1817,12 +1850,7 @@ export function PdpConfigurator({
                     {s.key === "size" ? (() => {
                       const tiers = [...product.priceTiers].sort((x, y) => x.minQty - y.minQty);
                       const next = tiers.find((t) => t.minQty > qty);
-                      const bump = (n: number) => {
-                        const t = Math.max(product.moq, qty + n);
-                        if (sizeMix === "even") setSizeQty(distributeAcross(product.sizes, t));
-                        else { fillToTotal(t); if (sizeMix === "custom") setSizeMix("curve"); }
-                      };
-                      const setSize = (size: string, n: number) => { setSizeMix("custom"); setSizeQty((prev) => ({ ...prev, [size]: Math.max(0, n) })); };
+                      const bump = (n: number) => chooseRun(Math.max(product.moq, qty + n));
                       return (
                       <div className="pdpx-size pdpx-size2">
                         <div className="pdpx-ladder" role="group" aria-label="Price per unit by quantity">
@@ -1844,13 +1872,13 @@ export function PdpConfigurator({
                           <div className="pdpx-sizerow-wrap">
                             <div className="pdpx-sizerow-head">
                               <span className="pdpx-place-label">Size mix</span>
-                              <span className="pdpx-mix" role="radiogroup" aria-label="Size mix">
+                              <span className="pdpx-mix" role="group" aria-label="Size mix">
                                 {([["curve", "Popular"], ["even", "Equal"], ["custom", "Custom"]] as const).map(([k, label]) => (
-                                  <button key={k} type="button" role="radio" aria-checked={sizeMix === k} className={sizeMix === k ? "is-on" : undefined} onClick={() => { if (k !== "custom") applyPreset(k); setSizeMix(k); }}>{label}</button>
+                                  <button key={k} type="button" aria-pressed={sizeMix === k} className={sizeMix === k ? "is-on" : undefined} onClick={() => changeMix(k)}>{label}</button>
                                 ))}
                               </span>
                             </div>
-                            <p className="pdpx-mix-note">{sizeMix === "curve" ? "Weighted to M and L, the way most orders sell." : sizeMix === "even" ? "The same number in every size." : "Your own numbers. Type any size below."}</p>
+                            <p className="pdpx-mix-note">{sizeMix === "curve" ? "More pieces in M and L." : sizeMix === "even" ? "Split as evenly as possible across sizes." : "Edit each size below. Changing the total keeps your proportions."}</p>
                             <div className="pdpx-sizerow" style={{ gridTemplateColumns: `repeat(${product.sizes.length}, minmax(0, 1fr))` }}>
                               {product.sizes.map((size) => (
                                 <label key={size} className="pdpx-sizebox">
@@ -1870,7 +1898,7 @@ export function PdpConfigurator({
                             <button type="button" aria-label="Fewer" onClick={() => bump(-10)} disabled={qty <= product.moq}>
                               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M3 7h8" stroke="currentColor" strokeWidth="1.8" /></svg>
                             </button>
-                            <input type="number" min={product.moq} step={1} value={qty || ""} onChange={(e) => fillToTotal(parseInt(e.target.value || "0", 10) || 0)} aria-label="Total units" />
+                            <input type="number" min={product.moq} step={1} value={qty || ""} onChange={(e) => chooseRun(parseInt(e.target.value || "0", 10) || 0)} aria-label="Total units" />
                             <button type="button" aria-label="More" onClick={() => bump(10)}>
                               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden><path d="M3 7h8M7 3v8" stroke="currentColor" strokeWidth="1.8" /></svg>
                             </button>
@@ -1881,18 +1909,19 @@ export function PdpConfigurator({
                     })() : null}
                   </div>
                   </motion.div>
-                ) : null}
+                )}
                 </AnimatePresence>
+                </div>
               </div>
             );
           })}
         </div>
 
         <div className="pdpx-extras">
-          <div className="pdpx-eta">
+          {(!product.volumePricing || bundle || editOrder) && <div className="pdpx-eta">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden><rect x="1.5" y="3" width="13" height="11.5" rx="2" stroke="currentColor" strokeWidth="1.4" /><path d="M1.5 6.5h13M5 1.5v3M11 1.5v3" stroke="currentColor" strokeWidth="1.4" /></svg>
             <span><strong>Estimated delivery in {deliveryTime}</strong><em>From proof approval{delivery.pauseDays ? ", including the Chinese New Year break" : ""}</em></span>
-          </div>
+          </div>}
 
           {/* Woven-label add-on: garments only (boxes/packaging don't take labels) */}
           {supportsNeckLabel ? (
@@ -1988,7 +2017,12 @@ export function PdpConfigurator({
               {variant?.colorLabel}
             </strong>
           </div>
-          {(use3dPlacement ? place3d.length > 0 && artworkUrl : placement) ? (
+          {plateOn && placementCount > 0 ? (
+            <div className="pdpx-bb-cell pdpx-bb-cell--hide-sm">
+              <span>Artwork</span>
+              <strong>{stepValue("placement")}</strong>
+            </div>
+          ) : (use3dPlacement ? place3d.length > 0 && artworkUrl : placement) ? (
             <div className="pdpx-bb-cell pdpx-bb-cell--hide-sm">
               <span>Placement</span>
               <strong>{use3dPlacement ? [...new Set(place3d.map((p) => p.zoneLabel))].join(" + ") : placement?.label}</strong>
@@ -2001,8 +2035,8 @@ export function PdpConfigurator({
             </div>
           ) : null}
           <div className="pdpx-bb-cell pdpx-bb-cell--right">
-            <span>{qty.toLocaleString()} units{!decoSelected.length && lowestMethod ? " with decoration" : ""}</span>
-            <strong className="pdpx-bb-price">{displayTotal}</strong>
+            <span>{qty.toLocaleString("en-US")} pieces <span className="pdpx-price-each">at {currency(displayUnit)} each</span></span>
+            <strong className="pdpx-bb-price" aria-live="polite">{displayTotal}</strong>
           </div>
           {ctaButton("pdpx-bb-cta")}
         </div>
@@ -2035,6 +2069,11 @@ export function PdpConfigurator({
         return (
         createPortal(<div ref={reviewRef} tabIndex={-1} className="rv" role="dialog" aria-modal="true" aria-label="Review your order" onClick={() => { if (!submitting) setReviewOpen(false); }}>
           <div className="rv-card" onClick={(e) => e.stopPropagation()}>
+            <button className="rv-close" type="button" disabled={submitting} aria-label="Close review" onClick={() => setReviewOpen(false)}>
+              <svg aria-hidden width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" strokeWidth="1.6">
+                <path d="m2 2 14 14M2 16 16 2" />
+              </svg>
+            </button>
             <div className={`rv-stage${shown.length > 1 ? " is-two" : ""}${reviewZoom ? " is-zoom" : ""}`}>
               {plateOn ? shown.map((v) => (
                 <figure key={v} className="rv-view">
@@ -2058,14 +2097,28 @@ export function PdpConfigurator({
               <div className="rv-head">
                 <p className="rv-eyebrow">Your order</p>
                 <h2 className="rv-title">{product.displayName}</h2>
-                <p className="rv-colour"><span style={{ background: variant?.colorHex }} aria-hidden />{variant?.colorLabel}</p>
+                <div className="rv-row">
+                  <p className="rv-colour"><span style={{ background: variant?.colorHex }} aria-hidden />{variant?.colorLabel}</p>
+                  {reviewEdit("color", "Edit colour")}
+                </div>
               </div>
 
               <section className="rv-block">
-                <p className="rv-label">Decoration</p>
+                <div className="rv-row">
+                  <p className="rv-label">Decoration</p>
+                  {reviewEdit("decoration", "Edit decoration")}
+                </div>
                 {plateOn && plateP.length ? plateP.map((q) => (
                   <div key={q.id} className="rv-print">
-                    <strong>{presets.find((p) => p.id === q.id)?.label ?? q.id}</strong>
+                    <div className="rv-row">
+                      <strong>{presets.find((p) => p.id === q.id)?.label ?? (q.piece === 1 ? "Front" : "Back")}</strong>
+                      <button type="button" className="rv-edit" disabled={submitting} onClick={() => {
+                        setPlateActive(q.id);
+                        setPlateView(q.piece === 1 ? "front" : "back");
+                        setReviewOpen(false);
+                        showStep("placement");
+                      }}>Edit artwork</button>
+                    </div>
                     <span>{methodLabel} · {q.widthIn} × {Number((q.widthIn / placementAspect(q, artAspect)).toFixed(3))} in</span>
                     <span>{q.belowHpsIn} in below the {["headwear","bag","accessory"].includes(product.category) ? "top" : "shoulder"} · {sideWords(q)}</span>
                     <span>{q.pantones?.length ? q.pantones.map(c=>c.code).join(", ") : "Colours to confirm on proof"}</span>
@@ -2077,7 +2130,10 @@ export function PdpConfigurator({
               </section>
 
               <section className="rv-block">
-                <p className="rv-label">Sizes</p>
+                <div className="rv-row">
+                  <p className="rv-label">Sizes</p>
+                  {reviewEdit("size", "Edit sizes")}
+                </div>
                 <div className="rv-sizes">
                   {product.sizes.filter((z) => (sizeQty[z] ?? 0) > 0).map((z) => (
                     <span key={z}><em>{z}</em><b>{sizeQty[z]}</b></span>
@@ -2100,7 +2156,10 @@ export function PdpConfigurator({
                 <span>{submitting ? "Saving your design..." : cartLineId ? "Update order" : "Add to order"}</span><span>{currency(subtotal)}</span>
               </button>
               {saveError ? <p className="pdpx-save-error" role="alert">{saveError}</p> : null}
-              <button type="button" className="rv-back" disabled={submitting} onClick={() => { if (!submitting) setReviewOpen(false); }}>Back to editing</button>
+              <button type="button" className="rv-back" disabled={submitting} onClick={() => setReviewOpen(false)}>
+                <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" fill="none" strokeWidth="1.5" aria-hidden><path d="M13 7H1m5 5L1 7l5-5"/></svg>
+                Back to editing
+              </button>
             </div>
           </div>
         </div>, document.body)

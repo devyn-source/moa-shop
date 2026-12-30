@@ -67,10 +67,10 @@ export default async function ProductPage({
   searchParams
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ preview?: string; kit?: string; plates?: string; edit?: string; colour?: string; qty?: string }>;
+  searchParams: Promise<{ preview?: string; kit?: string; plates?: string; edit?: string; colour?: string; qty?: string; view?: string }>;
 }) {
   const { slug } = await params;
-  const { preview, kit, plates, edit, colour, qty } = await searchParams;
+  const { preview, kit, plates, edit, colour, qty, view } = await searchParams;
   const run = !edit ? requestedQuantity(qty) : undefined;
   const product = await getDisplayProduct(slug);
 
@@ -155,7 +155,8 @@ export default async function ProductPage({
       {await (async () => {
         // Studio models are deployed with the shop and need no storage lookup.
         const plate = await getPlate(product.slug, { preview: plates === "preview" });
-        return <PdpConfigurator today={shopDay()} key={`${product.id}:${edit ?? initialVariant?.id ?? "new"}:${run ?? ""}`} initialQuantity={run} initialVariantId={initialVariant?.id} cartLineId={edit} product={customerProduct(product)} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} printAreas={printAreas[product.slug as keyof typeof printAreas]} />;
+        const side = !edit && view === "back" && (plate?.manifest.kind === "2d" ? plate.manifest.views?.back : plate?.manifest.hpsUv?.back) ? "back" : "front";
+        return <PdpConfigurator initialView={side} today={shopDay()} key={`${product.id}:${edit ?? initialVariant?.id ?? "new"}:${run ?? ""}:${side}`} initialQuantity={run} initialVariantId={initialVariant?.id} cartLineId={edit} product={customerProduct(product)} modelUrl={plate ? null : await getModelUrl(product.slug)} plate={plate} printAreas={printAreas[product.slug as keyof typeof printAreas]} />;
       })()}
 
       {launchMode() ? null : (
